@@ -1,4 +1,4 @@
--- zipfit:function revision_same_attachments(text) acl={postgres=X/postgres} secdef=false
+-- zipfit:function revision_same_attachments(text) acl={postgres=X/postgres,service_role=X/postgres} secdef=false
 -- zipfit:function analysis_dispatch_tick(boolean) acl={postgres=X/postgres,service_role=X/postgres} secdef=false
 -- 정정 몫 첨부 같음(sha) → 세션 없이 끝(2026-11-30 · 우편함 「코드·운영 — 서른째」 할 일 3 · 다운님 판정 11:37 「정정공고 줄이기 안 (나)+(다)」 · 백로그 4288aaa7e15581afb826).
 --   새 함수 revision_same_attachments(정정본) — 정정본·원공고 첨부 sha 가 모두 같으면 원공고 id.
