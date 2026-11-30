@@ -458,6 +458,22 @@ try {
                                where g.k = rp.k and (g.apply_end = rp.apply_end or g.linked)
                                  and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))))
             and not exists (select 1 from analysis_dispatch_queue q where q.announcement_id = rp.announcement_id and q.state in ('waiting', 'sent', 'claimed'))),
+      -- 🔵 2026-11-30(우편함 「코드·운영 — 서른째」 2 · GH_855) — 접수 끝(apply_end) 없는 열린 대표 중 미분석 ∧ 대기열 밖.
+      --    dispatch_orphan 과 발송기 후보는 「apply_end ≥ 오늘」이라 NULL 은 둘 다 밖이다 — SH 「접수기간 없음」 갈래(발송기 reps: SH ∧ 원문 페이지 「모집중」)가 잡는 것만 빼고 센다.
+      --    열림 = status 공고중·접수중 · 미분석 = 같은 묶음(링크 키 포함)에 완료 계열 분석 0 · 대기열 = waiting·sent·claimed 행 없음.
+      'noend_orphan', (with lm as (select distinct on (l.linked_announcement_id) l.linked_announcement_id aid, announcement_dedup_key(lh.title) lh_key
+             from announcement_post_links l join announcements lh on lh.announcement_id = l.lh_announcement_id
+            where lh.title is not null and lh.hidden_from_listing is not true order by l.linked_announcement_id, l.lh_announcement_id),
+           kd as materialized (select a.announcement_id, coalesce(lm.lh_key, announcement_dedup_key(a.title)) k
+             from announcements a left join lm on lm.aid = a.announcement_id where a.title is not null and a.hidden_from_listing is not true),
+           rp as materialized (select d.announcement_id, d.source, kd.k from get_announcements_deduped() d join kd using (announcement_id)
+            where d.apply_end is null and d.status in ('공고중', '접수중'))
+         select coalesce(json_agg(json_build_object('id', rp.announcement_id, 'src', rp.source) order by rp.announcement_id), '[]'::json) from rp
+          where not (rp.source = 'SH' and (select c.page_status from source_page_checks c
+                       where c.source = 'SH' and c.card_id = rp.announcement_id and c.error is null order by c.checked_at desc limit 1) = '모집중')
+            and not exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
+                             where g.k = rp.k and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))
+            and not exists (select 1 from analysis_dispatch_queue q where q.announcement_id = rp.announcement_id and q.state in ('waiting', 'sent', 'claimed'))),
       -- 🔵 2026-10-28(우편함 「코드·운영 — 런칭 뒤 첫 주 DB 쪽 묶음」 2 · 백로그 「첨부를 못 받는 공고는 …」) — 첨부 0 · 미분석 열린 대표.
       --    발송기 후보(analysis_dispatch_tick cand)와 dispatch_orphan 이 같은 「묶음 첨부 > 0」 조건이라, 첨부를 못 받는 호스트의 공고는 어디에도 안 잡힌다.
       --    열린 대표(apply_end ≥ 오늘) ∧ 같은 묶음(링크 키 포함) 첨부 0 ∧ 완료 계열 분석 0 ∧ 접수 시작이 오늘+14일 안(이미 시작 포함 · NULL 은 빼지 않고 센다).
@@ -638,6 +654,16 @@ try {
     add('dispatch_orphan', '분석할 것이 있는 열린 대표인데 대기열에 없음(발송기 누락)', ids.length === 0 ? 'pass' : 'fail',
       ids.length ? `${ids.length}: ${ids.slice(0, 5).join(', ')}` : 0,
       '0 — 대표 ∧ 들어온·정정된 지 60분 ∧ 묶음 첨부 > 0 ∧ (정정본 분석 없음(apply_end ≥ 오늘) ∨ 같은 회차 완료 분석 없음(apply_end ≥ 오늘+3)) ∧ 대기열 waiting·sent·claimed 행 없음 · 넘으면 ❌(health-ops-soft — 루틴 착수를 막지 않는다)')
+  }
+  // ⑧-2a′ 접수 끝 없는 열린 대표 · 미분석 · 대기열 밖(2026-11-30 · 우편함 「코드·운영 — 서른째」 2 · GH_855 apply_end NULL → 발송기 후보 밖).
+  //    🔴 ⚠️ 경고만(안 멈춤 · gate.mjs HARD 밖 · 이슈 0) — 고치는 길은 수집(접수기간 읽기)이나 손 분석이라 루틴을 멈출 까닭이 없다.
+  //    SIMULATE=noend_orphan 이면 가짜 한 줄을 더해 ⚠️ 가 되는지 본다(시험).
+  {
+    const xs = [...(d.noend_orphan || [])]
+    if (process.env.SIMULATE === 'noend_orphan') xs.push({ id: 'SIMULATE_NOEND', src: 'GH' })
+    add('noend_orphan', '접수 끝(apply_end) 없는 열린 대표 · 미분석 · 대기열 밖', xs.length === 0 ? 'pass' : 'warn',
+      xs.length ? `${xs.length}: ${xs.slice(0, 6).map(x => `${x.id}(${x.src})`).join(', ')}` : 0,
+      '0 — get_announcements_deduped 대표 ∧ apply_end NULL ∧ status 공고중·접수중 ∧ 같은 묶음 완료 계열 분석 0 ∧ 대기열 waiting·sent·claimed 없음 · SH 「접수기간 없음」 갈래(원문 페이지 모집중)는 뺌 · 넘으면 ⚠️(경고만)')
   }
   // ⑧-2a″ 분석 뒤 첨부 변경 대기열 빈틈(2026-11-21 · 우편함 「코드·운영 — 첫 묶음」 A (나) · 백로그 「분석 뒤 LH가 공고문을 조용히 바꿔도 …」).
   //    🔴 ⚠️ 경고만이다(이슈를 열지 않는다 · gate.mjs HARD 밖) — 고치는 길이 재확인 회차(루틴 reverify 「첨부 변경」)라 루틴 착수를 막으면 스스로 풀리지 않는다.
