@@ -515,6 +515,8 @@ body.theme-dark .hu-x-chip{background:#1f2229;border-color:#2c2f38;color:var(--i
 .hu-ug-area{color:#888;flex:0 0 auto}
 .hu-ug-price{color:#333;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .hu-sqm{color:#6a6a6a;font-size:var(--t-xs);white-space:nowrap}
+.zf-rent-note{display:block;color:var(--ink-3,#5F5F57)}   /* 🔵 2026-11-30 판 L 시안 1 C — 판정어 기준 한 줄 */
+body.theme-dark .zf-rent-note{color:var(--ink-3,#9aa0aa)}
 .zf-rent-basis{color:var(--ink-3,#5F5F57)}   /* 🔵 2026-11-10(12월 재편 ④ ①) — #777(4.48:1) 은퇴 · 보조 글자 토큰 */
 body.theme-dark .zf-rent-basis{color:var(--ink-3,#9aa0aa)}
 .hu-ug-sub{font-size:var(--t-xs);color:#888;margin-top:2px}
@@ -2622,10 +2624,18 @@ function zfRouteDefaultWin(row){
   const W = zfRouteWinsAll(row);
   if(!W || W.bySite) return null;   // 🔴 2026-11-17 — 단지로 갈린 창은 기본 창이 없다(카드 전체 범위 · 단추 0 · 검은 상자 종전 「접수기간」)
   const M = W.merged, t = W.today;
-  let i = M.findIndex(m => m.x <= t && t <= m.y);
-  if(i < 0) i = M.findIndex(m => m.x > t);
+  // 🔵 2026-11-30(우편함 「표시층 — 판 L」 시안 3 = B · 다운님 11-26 10:38) — 오늘이 창 마지막 날이고 원문 끝 시각(zfEndHmOf — 알약 「다음 창 대기」와 같은 재료)이
+  //    지났으면 그 창은 끝난 창 → 다음 창이 기본. 끝 시각을 모르는 창은 그날 끝까지 그 창(종전). 창 안 → 그 창 · 사이 → 다음 창은 그대로(끝나지 않은 첫 창).
+  let i = M.findIndex(m => m.y >= t && !zfWinEnded(row, m, t));
   if(i < 0) i = M.length - 1;
   return { W, i };
+}
+// 창 m 이 끝났나 — 마지막 날이 오늘 전이면 끝 · 오늘이면 원문 끝 시각이 지났을 때만(한국 시각 · 기기 시계와 무관한 절대 시각으로 견준다).
+function zfWinEnded(row, m, t){
+  if(m.y < t) return true;
+  if(m.y > t) return false;
+  const e = zfEndHmOf(zfDedupKey(row['공고명'] ?? row.title), m.de);
+  return !!e && Date.now() >= Date.parse(m.de + 'T' + e.hm + ':00+09:00');
 }
 // 🔵 2026-10-19(우편함 「표시층 — 노선 발표·계약 역 = 기본 창」 1) — 창 i 의 결과발표·계약 = 일정 표(announcement_schedule) 행 중
 //    그 창 경로 행의 공고(같은 제목 키 — 정정 카드는 원공고 행일 수 있다)에서 scope_text 가 그 창 phase_text(원문 그대로)와 같은 행.
@@ -2675,7 +2685,8 @@ function zfWinBoxHTML(row, pick){
     : `${ws.length}개 ${md(ws[0].d)}~${md(ws[ws.length - 1].de)}`) + ` · ${tag}`;
   const others = M.filter((m, j) => j !== k);
   // 🔵 S1 PR-2 — 단추로 다른 창을 고르면 지금 열린 창이 「다른 창」이 될 수 있다 → 「접수 중」 묶음(기본 창이면 생기지 않는다 — 기본 = 지금 창).
-  const line = [grp(others.filter(m => m.y < t), '끝남'), grp(others.filter(m => m.x <= t && t <= m.y), '접수 중'), grp(others.filter(m => m.x > t), '시작 전')].filter(Boolean).join(' / ');
+  const ended = m => zfWinEnded(row, m, t);   // 🔵 판 L 시안 3 — 끝 시각 지난 오늘 창도 「끝남」(기본 창 규칙과 같은 판정)
+  const line = [grp(others.filter(ended), '끝남'), grp(others.filter(m => m.x <= t && t <= m.y && !ended(m)), '접수 중'), grp(others.filter(m => m.x > t), '시작 전')].filter(Boolean).join(' / ');
   return escapeHtml(main) + (line ? `<br><small class="zf-win-other">다른 창 ${escapeHtml(line)}</small>` : '');
 }
 // 카드를 그린 뒤 · 경로 행이 온 뒤 채운다(data-zf-win = 카드 공고 id · 행을 못 찾거나 창이 하나면 종전 글자 그대로).
@@ -6251,6 +6262,7 @@ function zfSortPriceFill(rows){
 function zfLoadRentStats(){
   if(zfRentStatsState) return;
   zfRentStatsState = 1;
+  const snapP = zfAfterFirstList().then(zfLoadRentSnap);   // 🔵 판 L 시안 1 — 스냅숏(비교 값)과 가격 요약(카드 값·정렬 재료)을 나란히
   zfAfterFirstList().then(async () => {
     // 🔴 2026-11-02 — zfAfterFirstList 는 시간 상한(ZF_SIDE_DEFER_MAX_MS)으로도 풀린다 — 목록이 늦으면 빈 noticeData 를 보고 통계를 포기했다(배포본 v266 실측 · 줄 0).
     //    목록이 실제로 온 뒤(noticeLoaded ∧ 행 있음 · 최대 60초)에 센다.
@@ -6284,9 +6296,10 @@ function zfLoadRentStats(){
       v.sort((a, b) => a - b);
       zfRentStats.set(k, { n: v.length, med: zfQuantile(v, 0.5), q1: zfQuantile(v, 0.25), q3: zfQuantile(v, 0.75) });
     });
+    await snapP;
     zfRentStatsState = 2;
-    if(zfRentStats.size) zfFillSummarySlots();
-  }).catch(err => { zfRentStatsState = 2; console.warn('ZipFit ㎡당 통계 로드 실패(줄 없이 그린다):', err); });
+    if(zfRentStats.size || zfRentSnapFresh()) zfFillSummarySlots();
+  }).catch(async err => { await snapP; zfRentStatsState = 2; console.warn('ZipFit ㎡당 통계 로드 실패(줄 없이 그린다):', err); if(zfRentSnapFresh()) zfFillSummarySlots(); });
 }
 // 🔵 2026-11-23(판 B ④ ①) — 단지 여럿(매입임대 빼고)이면 ㎡당 줄에 「단지마다 ○~○원」 범위. 카드 값(공고 전체 중앙값) 하나가 단지 차이를 가렸다(사전 조사 — 열린 30장).
 //    재료 = 상세를 열면 오는 이번 회차 세대 행(huGroupsCache — 건물 묶음) · 묶음마다 월세 ÷ 전용면적 중앙값을 RPC rent_per_sqm_med 와 같은 거름으로
@@ -6321,15 +6334,42 @@ function zfRentRangeFromGroups(annId, groups){
     card.querySelectorAll('.zf-rent-line').forEach(l => { if(l.querySelector('.zf-rent-range')) return; const b = l.querySelector('.zf-rent-basis'); if(b) b.insertAdjacentHTML('afterend', zfRentRangeHtml(rg)); });
   });
 }
+// 🔵 2026-11-30(우편함 「표시층 — 판 L」 시안 1 = C · 다운님 11-26 10:38) — 비교 값을 서버 스냅숏 get_rent_per_sqm_quartiles()(지난 1년 · 마감 포함 · 30분 cron)에서 읽는다.
+//    시·도 × 유형 n ≥ 5 → 그 시·도 줄(판정어 = 스냅숏 q1·q3) · 아니면 스냅숏 전국 행(n ≥ 5 · 판정어 없음 — 11-23 규칙) · 괄호 「N곳 · 마감 M 포함」.
+//    refreshed_at 24시간 넘거나 받기 실패면 스냅숏을 쓰지 않는다(종전 화면 셈 줄 — 열린 공고만).
+const ZF_RENT_SNAP_MAX_MS = 24 * 3600 * 1000;
+const zfRentSnap = new Map();    // 유형 키(+ \u0002시·도 첫 마디) → { n, n_closed, med, q1, q3 }
+let zfRentSnapAt = null;         // refreshed_at(ms) — 받은 것 중 가장 이른 값
+function zfRentSnapFresh(){ return zfRentSnap.size > 0 && zfRentSnapAt != null && (Date.now() - zfRentSnapAt) <= ZF_RENT_SNAP_MAX_MS; }
+function zfLoadRentSnap(){
+  return fetch(`${SUPABASE_URL}/rest/v1/rpc/get_rent_per_sqm_quartiles`, { method: 'POST', headers: zfAnonHeaders(), body: '{}' })
+    .then(res => { if(!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(out => {
+      if(!Array.isArray(out)) throw new Error('예상치 못한 응답');
+      let at = null;
+      out.forEach(r => {
+        if(!r || !r.housing_type_std || r.med == null) return;
+        const k = String(r.housing_type_std) + (r.basis === 'na' ? '\u0001na' : '') + (r.sido_nm ? '\u0002' + String(r.sido_nm) : '');
+        zfRentSnap.set(k, { n: Number(r.n) || 0, n_closed: Number(r.n_closed) || 0, med: Number(r.med), q1: Number(r.q1), q3: Number(r.q3) });
+        const t = Date.parse(r.refreshed_at || '');
+        if(!isNaN(t) && (at == null || t < at)) at = t;
+      });
+      zfRentSnapAt = at;
+    })
+    .catch(err => { zfRentSnap.clear(); zfRentSnapAt = null; console.warn('ZipFit ㎡당 스냅숏 로드 실패(화면 셈으로 그린다):', err); });
+}
 function zfRentLineHtml(id, s){
-  if(!s || s.round_state !== 'current' || s.rent_per_sqm_med == null || !zfRentStats.size) return '';
+  if(!s || s.round_state !== 'current' || s.rent_per_sqm_med == null || !(zfRentStats.size || zfRentSnapFresh())) return '';
   const row = (noticeData || []).find(n => String(n['announcement_id']) === String(id));
   const tk = row && zfRentTypeKey(row, s.rent_basis);
   const sd = row ? zfCanonSido(row['sido_nm'] || '') : '';
   // 🔵 2026-11-03(같은 회차 D ①③ · 승인 11-04 — 카드 글은 줄임 꼴 「기본 임대조건 중앙값」 · 주택형·계층별 값은 세대 줄이 보여 준다) — 기준을 줄에 밝힌다: 이 공고 세대 행(주택형·계층마다)의 기본 임대조건 월세 ÷ 전용면적 중앙값 ·
   //    비교 = 같은 시·도 같은 유형(표본 5곳 이상일 때) → 아니면 전국 같은 유형. 표본 수 함께.
-  const stS = tk && sd && zfRentStats.get(tk + '\u0002' + sd);
-  const st = stS || (tk && zfRentStats.get(tk));
+  const snap = zfRentSnapFresh();
+  const sd1 = sd ? sd.split(' ')[0] : '';
+  const snapOk = x => (x && x.n >= 5) ? x : null;
+  const stS = snap ? (tk && sd1 && snapOk(zfRentSnap.get(tk + '\u0002' + sd1))) : (tk && sd && zfRentStats.get(tk + '\u0002' + sd));
+  const st = stS || (snap ? (tk && snapOk(zfRentSnap.get(tk))) : (tk && zfRentStats.get(tk)));
   if(!st) return '';
   const v = Number(s.rent_per_sqm_med);
   // 🔴 2026-11-23(우편함 「표시층 — 실사용 판 B 시안」 ④ ② · 다운님 14:31 「같은 시·도 비교일 때만 판정어 · 전국 비교는 숫자만」 · 사전 조사 4장) —
@@ -6340,7 +6380,10 @@ function zfRentLineHtml(id, s){
   const rg = zfRentRange.get(String(id));
   // 🔵 2026-11-26(판 L 2) — 영구 이름표 = 가격 요약 rent_basis_label(원문 글자 그대로 — 「나군」 · supply_target 원문 「일반 등」) · 없으면(한 등급 영구 'all') 붙이지 않는다.
   const bl = (s.rent_basis === 'na' || s.rent_basis === 'perm') ? String(s.rent_basis_label || (s.rent_basis === 'na' ? '나군' : '')).trim() : '';
-  return `<div class="zf-rent-line" data-zf-rent="${zfAttr(pos || 'none')}">㎡당 월 ${won(v)}${bl ? '(' + escapeHtml(bl) + ')' : ''}<span class="zf-rent-basis"> · 기본 임대조건 중앙값</span>${rg ? zfRentRangeHtml(rg) : ''} · ${escapeHtml(where)} 같은 유형 열린 공고 중앙값 ${won(st.med)}(${st.n}곳)${pos ? ` — <b>${pos}</b>` : ''}</div>`;
+  const cmp = snap
+    ? `${escapeHtml(where)} 같은 유형 공고 중앙값 ${won(st.med)}(${st.n}곳${st.n_closed ? ' · 마감 ' + st.n_closed + ' 포함' : ''})`
+    : `${escapeHtml(where)} 같은 유형 열린 공고 중앙값 ${won(st.med)}(${st.n}곳)`;
+  return `<div class="zf-rent-line" data-zf-rent="${zfAttr(pos || 'none')}" data-zf-rent-src="${snap ? 'snap' : 'open'}">㎡당 월 ${won(v)}${bl ? '(' + escapeHtml(bl) + ')' : ''}<span class="zf-rent-basis"> · 기본 임대조건 중앙값</span>${rg ? zfRentRangeHtml(rg) : ''} · ${cmp}${pos ? ` — <b>${pos}</b>` : ''}${snap ? '<span class="zf-rent-note">AI 정리 · 지난 1년 공고 기준</span>' : ''}</div>`;
 }
 function zfFillSummarySlots(){
   document.querySelectorAll('[data-sum-for]').forEach(el => {
@@ -15712,7 +15755,7 @@ function zf3WinMount(card, n){
   if(!card.dataset.zf3WinOrig) card.dataset.zf3WinOrig = JSON.stringify([card.dataset.winnerAnnounce || '', card.dataset.contractStart || '', card.dataset.contractEnd || '']);
   const t = S.W.today;
   route.insertAdjacentHTML('afterend', `<div class="zf3-wsw" role="group" aria-label="접수 창 고르기 — 노선과 접수기간이 고른 창의 날짜를 보여줘요">${S.labels.map((l, j) => {
-    const past = S.W.merged[j].y < t;
+    const past = zfWinEnded(n, S.W.merged[j], t);
     return `<button type="button" data-wi="${j}" aria-pressed="false"${past ? ' class="past"' : ''}>${escapeHtml(l)}${past ? ' <small>끝남</small>' : ''}</button>`; }).join('')}</div>`);
   route.nextElementSibling.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -15727,10 +15770,15 @@ function zf3WinMount(card, n){
 function zf3WinPaint(card, n){
   const S = zfWinSwitch(n);
   if(!S) return;
-  const past = S.W.merged[S.i].y < S.W.today;   // 끝난 창을 고르면 카드 안(노선 · 접수기간 상자)만 흐리게 — 카드 겉 회색(목록 상태)은 그대로
+  const past = zfWinEnded(n, S.W.merged[S.i], S.W.today);   // 🔵 판 L 시안 3 — 끝 시각 지난 오늘 창도 끝남 · 끝난 창을 고르면 카드 안(노선 · 접수기간 상자)만 흐리게 — 카드 겉 회색(목록 상태)은 그대로
   const route = card.querySelector('.zf3-route');
   if(route){ route.innerHTML = zf3LineHTML(zf3Stations(n)); route.classList.toggle('zf3-wpast', past); }
-  card.querySelectorAll('.zf3-wsw button[data-wi]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.wi) === S.i)));
+  card.querySelectorAll('.zf3-wsw button[data-wi]').forEach(b => {
+    b.setAttribute('aria-pressed', String(Number(b.dataset.wi) === S.i));
+    // 🔵 판 L 시안 3 — 열어 둔 채 끝 시각이 지나면 단추 「끝남」도 다시 단다(처음 그릴 때만 셌다)
+    const ended = zfWinEnded(n, S.W.merged[Number(b.dataset.wi)], S.W.today);
+    if(ended !== b.classList.contains('past')){ b.classList.toggle('past', ended); b.innerHTML = escapeHtml(S.labels[Number(b.dataset.wi)]) + (ended ? ' <small>끝남</small>' : ''); }
+  });
   const box = card.querySelector('[data-zf-win]'), h = box ? zfWinBoxHTML(n, S.i) : null;
   if(box && h){ box.innerHTML = h; box.dataset.zfWinDone = '1'; box.classList.toggle('zf3-wpast', past); }
   // 상세 「🗓️ 공급일정」 종전 칸(발표·계약) — 기본 창이면 처음 값(종전 식) · 다른 창이면 그 창 일정 표(없으면 비움 — 다른 창 날을 쓰지 않는다)
@@ -16042,6 +16090,15 @@ function zf3TickHour(pill){
     pill.classList.remove('open', 'hot', 'zf12-soon');
     pill.classList.add(...(nx ? ['before', 'zf13-wait'] : ['closed']));
     pill.textContent = nx ? `다음 창 대기 · ${zf3Md(nx).replace(/\(.\)$/, '')}` : '접수 마감';
+    // 🔵 2026-11-30(판 L 시안 3 B) — 화면 읽기 글도 글자와 같게(재편이 단 aria 「이번 차수 오늘 마감」이 남아 있었다 — 장성 …21071)
+    if(pill.hasAttribute('aria-label')) pill.removeAttribute('aria-label');
+    // 기본 창이 다음 창으로 넘어갔으면 노선·접수기간 상자·단추를 그 자리에서 다시 그린다(사용자가 고른 창이 있으면 그대로)
+    const card = pill.closest('.hcard'), id = card && card.dataset.announcementId;
+    if(card && pill.dataset.zf3WinRe !== '1' && card.querySelector('.zf3-wsw') && id && !zfWinPick.has(String(id))){
+      pill.dataset.zf3WinRe = '1';   // 한 번만(1분마다 다시 그리지 않는다)
+      const row = (noticeData || []).find(r => String(r['announcement_id'] || '') === String(id));
+      if(row) zf3WinPaint(card, row);
+    }
   }
 }
 let zf3HourT = null;
@@ -17277,7 +17334,7 @@ function zf12PillTidy(card){
   }
   pill.dataset.zf12Raw = raw;
   // 🔵 2026-11-19(기준 위반 고침 2) — 끝 시각 지난 알약(「다음 창 대기 · MM-DD」 · 「접수 마감」)은 글자 그대로 둔다(남은 날 조각 없음).
-  if(pill.classList.contains('zf13-wait') || (pill.dataset.zf3End && pill.classList.contains('closed'))){ pill.dataset.zf12Shown = raw; when && when.querySelector('.zf12-dd')?.remove(); zf12DropCurRound(when); return; }
+  if(pill.classList.contains('zf13-wait') || (pill.dataset.zf3End && pill.classList.contains('closed'))){ pill.removeAttribute('aria-label'); pill.dataset.zf12Shown = raw; when && when.querySelector('.zf12-dd')?.remove(); zf12DropCurRound(when); return; }
   const parts = raw.split(/\s·\s/);
   const cls = pill.classList;
   const status = cls.contains('open') ? '접수 중' : cls.contains('before') ? '접수 예정' : parts[0];

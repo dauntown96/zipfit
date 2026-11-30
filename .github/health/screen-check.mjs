@@ -935,8 +935,9 @@ try {
       w as (select aid, x, y, ph, rid from rt where aid not in (select aid from rt where x is null or y is null) and y >= s and x <= e),
       ${WAVE_G_SQL('rid')}
       isl as (select aid, gid, min(x) x, max(y) y from g group by aid, gid),
-      pick as (select aid, count(*) n, coalesce(min(gid) filter (where x <= t.d and t.d <= y), min(gid) filter (where x > t.d), max(gid)) gid from isl, today t group by aid),
-      res as (select p.aid, ${SCHED_DAY_SQL('p.aid', 'p.gid')} d from pick p where p.n >= 2)
+      pick as (select aid, count(*) n, coalesce(min(gid) filter (where x <= t.d and t.d <= y), min(gid) filter (where x > t.d), max(gid)) gid,
+                      bool_or(y = t.d and gid < (select max(gid) from isl i2 where i2.aid = isl.aid)) edge from isl, today t group by aid),
+      res as (select p.aid, ${SCHED_DAY_SQL('p.aid', 'p.gid')} d from pick p where p.n >= 2 and not p.edge)
       select coalesce(json_agg(json_build_object('aid', aid, 'd', d) order by aid), '[]'::json) j from res where d is not null`)
     const want = wq.j || []
     const got = await page.evaluate(async ([want, sim]) => {
@@ -966,6 +967,8 @@ try {
   //    처음 그릴 때 눌린 단추가 DB 로 **따로** 계산한 기본 창(route_win 과 같은 창 묶기 · 창 안 → 그 창 · 사이 → 다음 · 모두 끝 → 마지막)이어야 한다
   //    (그 창 대상 글자 집합이 같다 · 고른 창 없음). 발표 역은 route_win 이 잰다. 글자 없는 창이 낀 카드(매달 창 …19241)는 단추가 없어야 한다.
   //    SIMULATE=win_pick 이면 각 카드에 기본 밖 창을 골라 둔 채 잰다(실패해야 맞다).
+  //    🔵 2026-11-30(판 L 시안 3 B) — 화면은 오늘이 창 마지막 날이고 원문 끝 시각이 지나면 다음 창을 기본으로 한다(zfWinEnded). 끝 시각 글자는 DB 로 따로 셀 수 없어
+  //    마지막 아닌 창이 오늘 끝나는 카드(edge)는 route_win · win_pick 둘 다 그날 건너뛴다(창 사이·창 안 다른 날은 종전 그대로).
   {
     const [pq] = await sqlRead(`
       with today as (select (now() at time zone 'Asia/Seoul')::date d),
@@ -980,9 +983,10 @@ try {
       ${WAVE_G_SQL('')}
       isl as (select aid, gid, min(x) x, max(y) y, array_agg(distinct ph) filter (where ph is not null and ph <> '') phs from g group by aid, gid),
       pick as (select aid, count(*) n, bool_and(phs is not null) allph,
-                      coalesce(min(gid) filter (where x <= t.d and t.d <= y), min(gid) filter (where x > t.d), max(gid)) gid from isl, today t group by aid)
+                      coalesce(min(gid) filter (where x <= t.d and t.d <= y), min(gid) filter (where x > t.d), max(gid)) gid,
+                      bool_or(y = t.d and gid < (select max(gid) from isl i2 where i2.aid = isl.aid)) edge from isl, today t group by aid)
       select coalesce(json_agg(json_build_object('aid', p.aid, 'n', p.n, 'allph', p.allph, 'phs', i.phs) order by p.aid), '[]'::json) j
-        from pick p join isl i on i.aid = p.aid and i.gid = p.gid where p.n >= 2`)
+        from pick p join isl i on i.aid = p.aid and i.gid = p.gid where p.n >= 2 and not p.edge`)
     const want = pq.j || []
     const got = await page.evaluate(async ([want, sim]) => {
       if (typeof zfWinSwitch !== 'function') return { err: 'zfWinSwitch 없음' }
