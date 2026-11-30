@@ -32,6 +32,7 @@ const requireEnv = (key: string): string => {
 
 import { allowedPaths, seoulOnlyHosts, probeHosts, extraCaOf } from '../_shared/board-hosts.ts'
 import { looksLikeHtml, isContentTypeHtml } from './sniff.ts'
+import { ghImageKey, pickGhImageLabel, ghImageFileName } from './gh-image-name.ts'
 import { findEocd, parseCentralDirectory, refusalOf, dataOffsetFromLocalHeader, baseName, EOCD_TAIL_BYTES, type ZipEntry } from './zip.ts'
 
 // 기존 수집 EF와 같은 기준 — verify_jwt=false + x-cron-secret 게이트.
@@ -318,6 +319,25 @@ const findReusable = async (sha: string): Promise<{ hit: ReuseHit | null; error:
     return { hit: { ...rows[0], file_id: m ? m[1] : null }, error: null }
   } catch (e) {
     return { hit: null, error: `extras 읽기 실패: ${String(e instanceof Error ? e.message : e).slice(0, 120)}` }
+  }
+}
+// 🔵 2026-11-30(우편함 「코드·운영 — 서른째」 4) — GH 단지 이미지 이름(gh-image-name.ts 머리). 부른 쪽 filename · Content-Disposition 이 없을 때만 쓴다.
+//   gh_complex_images(수집기 탭 목록)에서 atchFileSn(+ dtl · 공고 id 있으면 그 공고)로 탭 이름 하나를 찾는다 · 못 찾거나 둘 이상 · 읽기 실패면 null(종전 이름).
+const ghImageNameFor = async (u: URL, announcementId: string | null, contentType: string | null): Promise<string | null> => {
+  const k = ghImageKey(u)
+  if (!k) return null
+  const base = Deno.env.get('SUPABASE_URL')
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!base || !key) return null
+  try {
+    const q = `${base}/rest/v1/gh_complex_images?select=tab_label,atch_file_dtl_sn&atch_file_sn=eq.${k.sn}`
+      + (announcementId ? `&announcement_id=eq.${encodeURIComponent(announcementId)}` : '')
+    const r = await fetch(q, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+    if (!r.ok) return null
+    const label = pickGhImageLabel(await r.json() as { tab_label: string | null; atch_file_dtl_sn: number | null }[], k.dtl)
+    return label ? ghImageFileName(label, contentType) : null
+  } catch {
+    return null
   }
 }
 const reusedDrive = (hit: ReuseHit) => ({
@@ -925,9 +945,11 @@ const handleResumable = async (
   }
   if (!res.body) return finish({ body_included: false, uploaded: false, reason: 'no_body' })
 
+  const dispName = filenameFromDisposition(res.headers.get('content-disposition'))
   const filename = safeName(
     p.nameOverride ||
-    filenameFromDisposition(res.headers.get('content-disposition')) ||
+    dispName ||
+    (await ghImageNameFor(p.current, p.announcementId, res.headers.get('content-type'))) ||
     p.current.pathname.split('/').pop() ||
     'attachment',
   )
@@ -1610,9 +1632,11 @@ const handleRequest = async (req: Request): Promise<Response> => {
       payload.uploaded = false
       payload.drive = reusedDrive(reuseHit)
     } else if (wantUpload) {
+      const dispName = filenameFromDisposition(res.headers.get('content-disposition'))
       const filename = safeName(
         nameOverride ||
-        filenameFromDisposition(res.headers.get('content-disposition')) ||
+        dispName ||
+        (!nameOverride && !dispName ? await ghImageNameFor(current, announcementId, res.headers.get('content-type')) : null) ||
         current.pathname.split('/').pop() ||
         'attachment',
       )
