@@ -28,6 +28,7 @@ DB가 바뀐 줄 알게 된다 — 안 바뀐다.
   둘 다 본다(2026-10-07 Z-2 9 — 그 전에는 `public` 만 봤다).
 - `triggers.sql` — 트리거 **바인딩** 9건(2026-10-09 `pg_trigger` 실측 8 · 2026-11-19 `trg_policy_plain_stale_clear` 더함 · public · 내부 트리거 제외). 바인딩은 테이블에 걸리는 것이라 함수 파일에 넣지 않는다
   (`update_updated_at`은 두 테이블에 걸려 있다).
+  🔵 2026-11-30부터 `health-ops` 「트리거 바인딩 = triggers.sql」(`trg_copy` · 멈춤)이 매 회차 `pg_get_triggerdef` 줄과 이 파일 줄을 대조한다 — 트리거를 바꾸는 마이그레이션은 같은 PR에서 이 파일도 고친다(꺼진 트리거도 걸린다).
 
 ## ⚠️ 이 덤프는 권한(GRANT)을 담지 않는다
 
@@ -483,7 +484,7 @@ alter table public.announcement_extras
 | 공고 | `unit_key` | 예 |
 |---|---|---|
 | 매입임대(건물 단위) | 건물 머리 키 `coalesce(nullif(btrim(building_name),''), address, '주소 정보 없음')` — 렌더러 `groupHousingUnits`와 같은 식 | `강남개포동(T&K개포)` |
-| 단지형(주택형 단위) | `건물 머리 키 || '::' || coalesce(unit_group, unit_type)` | `아산탕정LH7단지::37B` |
+| 단지형(주택형 단위) | `건물 머리 키 \|\| '::' \|\| coalesce(unit_group, unit_type)` | `아산탕정LH7단지::37B` |
 | 카드 단위 자료 · 아직 못 이은 행 | `NULL` | 팸플릿 · 조감도 · 배치도 |
 
 - `unit_key_source`: `string_match`(캡션 문자열 대조로 채움) · `supply_list`(공급주택목록·모집표로 확인) · `image_link`(이미지 연결 때 기록).

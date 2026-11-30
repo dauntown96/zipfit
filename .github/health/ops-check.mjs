@@ -33,6 +33,7 @@ import { thisRoundSql, judgeThisRound } from './this-round.mjs'
 import { URBAN_TOP_SQL, judgeIncomeYear } from './income-year.mjs'
 import { GROUP_MEMBER_GAP_SQL, judgeGroupMemberGap } from './group-member-gap.mjs'
 import { createHash } from 'node:crypto'
+import { TRIGGER_COPY_SQL, parseTriggerCopy, judgeTriggerCopy } from './trigger-copy.mjs'
 
 const now = new Date()
 const hourUtc = now.getUTCHours()
@@ -749,6 +750,16 @@ try {
     add('fn_copy', 'public·zipfit_ops 함수 정의 = supabase/rpc/ 사본', bad.length === 0 ? 'pass' : 'fail',
       bad.length ? bad.join(' · ') : `${fns.length}개 모두 같음 · ${Date.now() - t0}ms`,
       'DB 정의 md5 = 사본 md5(끝 줄바꿈 무시 — migrate.py 와 같은 규칙) · 사본 없는 함수·함수 없는 사본 0 · 확장 함수 제외')
+  }
+  // ⑦′ 트리거 바인딩 = supabase/rpc/triggers.sql(2026-11-30 · 우편함 「코드·운영 — 스물여덟째」 2) — 읽기만. 판정은 trigger-copy.mjs(시험 trigger-copy.test.mjs).
+  //    fn_copy 는 함수 본문만 본다 — 어느 표에 · BEFORE/AFTER · WHEN 조건은 이 줄이 본다. 꺼진 트리거도 걸린다. 멈춤(gate.mjs HARD — fn_copy 와 같은 까닭).
+  {
+    const t0 = Date.now()
+    const [tr] = await sqlRead(TRIGGER_COPY_SQL)
+    const j = judgeTriggerCopy(tr.j || [], parseTriggerCopy(readFileSync('supabase/rpc/triggers.sql', 'utf8')))
+    add('trg_copy', 'public·zipfit_ops 트리거 바인딩 = supabase/rpc/triggers.sql', j.bad.length === 0 ? 'pass' : 'fail',
+      j.bad.length ? j.bad.join(' · ') : `${j.n}개 모두 같음 · ${Date.now() - t0}ms`,
+      'pg_get_triggerdef 줄 md5 = 사본 줄 md5(끝 「;」·빈칸 무시) · 사본 없는 트리거·트리거 없는 사본·꺼진 트리거 0 · 내부 트리거 제외')
   }
   // ⑨ 점검 자체가 도는가(2026-10-02 · 우편함 「… health-ops 정기 실행」 4) — GitHub 가 예약 실행을 건너뛴다(10-02 00:25Z·01:25Z).
   //    이 워크플로의 직전 실행(main · 이번 실행 제외) 시작 뒤 경과를 내장 토큰(actions: read)으로 읽는다 — 새 비밀값 0.
