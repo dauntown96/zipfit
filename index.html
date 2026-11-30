@@ -2700,7 +2700,7 @@ function zfFillWinSlots(){
       || (typeof lastFiltered !== 'undefined' && Array.isArray(lastFiltered) ? lastFiltered : []).find(n => String(n['announcement_id'] || '') === id);
     const S = row ? zfWinSwitch(row) : null;
     const h = row ? zfWinBoxHTML(row, S ? S.i : undefined) : null;
-    if(h){ el.innerHTML = h; el.classList.toggle('zf3-wpast', !!(S && S.W.merged[S.i].y < S.W.today)); }
+    if(h){ el.innerHTML = h; el.classList.toggle('zf3-wpast', !!(S && zfWinEnded(row, S.W.merged[S.i], S.W.today))); }   // 🔵 판 M 판정 뒤 3 — 판 L 끝 시각 판정과 같은 축
   });
 }
 // 🔵 2026-10-19(우편함 「표시층 — 덧 셋」 ①) — 다음 창의 대상 순위(경로 행 phase_text 원문)와, 경로가 갈리는 카드면 그 창의 경로(route)도 함께 돌려준다.
@@ -6338,6 +6338,7 @@ function zfRentRangeFromGroups(annId, groups){
 //    시·도 × 유형 n ≥ 5 → 그 시·도 줄(판정어 = 스냅숏 q1·q3) · 아니면 스냅숏 전국 행(n ≥ 5 · 판정어 없음 — 11-23 규칙) · 괄호 「N곳 · 마감 M 포함」.
 //    refreshed_at 24시간 넘거나 받기 실패면 스냅숏을 쓰지 않는다(종전 화면 셈 줄 — 열린 공고만).
 const ZF_RENT_SNAP_MAX_MS = 24 * 3600 * 1000;
+const ZF_RENT_SMALL_N = 8;       // 🔵 판 M (가) — 판정어 문턱(시·도 표본 n 5~7 = 22묶음 · 8부터 꺾임 · 2026-11-30 분포)
 const zfRentSnap = new Map();    // 유형 키(+ \u0002시·도 첫 마디) → { n, n_closed, med, q1, q3 }
 let zfRentSnapAt = null;         // refreshed_at(ms) — 받은 것 중 가장 이른 값
 function zfRentSnapFresh(){ return zfRentSnap.size > 0 && zfRentSnapAt != null && (Date.now() - zfRentSnapAt) <= ZF_RENT_SNAP_MAX_MS; }
@@ -6374,7 +6375,9 @@ function zfRentLineHtml(id, s){
   const v = Number(s.rent_per_sqm_med);
   // 🔴 2026-11-23(우편함 「표시층 — 실사용 판 B 시안」 ④ ② · 다운님 14:31 「같은 시·도 비교일 때만 판정어 · 전국 비교는 숫자만」 · 사전 조사 4장) —
   //    전국 비교는 서울 행복주택을 지방 표본과 견주는 꼴이라(…21098) 「높은 편」이 공고가 비싼지가 아니라 지역 집값 차이를 말했다. 전국 줄은 중앙값·곳 수까지만.
-  const pos = stS ? (v < st.q1 ? '낮은 편' : (v > st.q3 ? '높은 편' : '비슷')) : '';
+  // 🔵 2026-11-30(우편함 「표시층 — 판 M」 판정 뒤 1 · 다운님 11:10 시안 1 (가)) — 시·도 표본이 ZF_RENT_SMALL_N 곳 미만이면 판정어 없이 숫자만(전국 줄 꼴 · 새 낱말 0).
+  //    n 5 · 마감 4 묶음은 열린 공고가 그 카드 하나라 자기 자신과 견주는 꼴이었다(…21131 서울 「5곳 · 마감 4 포함 — 높은 편」).
+  const pos = stS && st.n >= ZF_RENT_SMALL_N ? (v < st.q1 ? '낮은 편' : (v > st.q3 ? '높은 편' : '비슷')) : '';
   const won = x => Math.round(x).toLocaleString() + '원';
   const where = stS ? zf3ShortSido(sd.split(' ')[0]) : '전국';
   const rg = zfRentRange.get(String(id));
@@ -15431,12 +15434,16 @@ function zf3LineHTML(stns, label){
   else if(last >= 0){
     const j0 = stns.slice(last + 1).findIndex(x => x.d);
     if(j0 < 0) p = last / (n - 1);
-    else { const j = last + 1 + j0, f = zf3Days(stns[last].d, today) / Math.max(1, zf3Days(stns[last].d, stns[j].d)); p = (last + f * (j - last)) / (n - 1); moving = true; }
+    else { const j = last + 1 + j0;
+      // 🔵 판 M 판정 뒤 2(시안 2 C) — 끝 시각 뒤 다음 창 기본 노선은 깃발을 구간 가운데에(비율 자리는 다음 역 하루 전이면 그 역에 붙어 「오늘 = 다음 역 날」로 읽혔다 · …21003)
+      const f = stns.zfAfterEnd ? 0.5 : zf3Days(stns[last].d, today) / Math.max(1, zf3Days(stns[last].d, stns[j].d));
+      p = (last + f * (j - last)) / (n - 1); moving = true; }
   }
   const nextI = stns.findIndex(x => x.d && x.d > today);
   const st = stns.map((x, i) => `<span class="zf3-stn${!x.d ? ' unk' : x.d <= today ? ' past' : i === nextI ? ' next' : ''}"><i></i><span class="k">${escapeHtml(x.k)}</span><span class="v">${x.d && x.d.slice(0, 4) !== today.slice(0, 4) ? `<b class="yr">${x.d.slice(2, 4)}<span class="yd">-</span></b>` : ''}${x.d ? zf3Md(x.d, true) : escapeHtml(x.u || '원문 확인')}${x.sub ? `<small>${escapeHtml(x.sub)}</small>` : ''}</span></span>`).join('');
   const aria = stns.map(x => `${x.k} ${x.d ? (x.d.slice(0, 4) !== today.slice(0, 4) ? x.d.slice(0, 4) + '년 ' : '') + zf3Md(x.d, true) : (x.u || '원문 확인')}${x.sub ? ' ' + x.sub : ''}`).join(', ');
-  return `<div class="zf3-line" style="--n:${n};--p:${p.toFixed(3)}" role="img" aria-label="${zfAttr((label ? label + ' — ' : '') + aria)}"><span class="zf3-rail"></span><span class="zf3-done"></span>${st}${moving ? '<span class="zf3-today" aria-hidden="true"><b>오늘</b></span>' : ''}</div>`;
+  const tmd = zf3Md(today, true).replace(/\(.\)$/, '');   // 🔵 판 M — 「오늘 MM-DD」(KST · zf3Today)
+  return `<div class="zf3-line" style="--n:${n};--p:${p.toFixed(3)}" role="img" aria-label="${zfAttr((label ? label + ' — ' : '') + aria + ', 오늘 ' + tmd)}"><span class="zf3-rail"></span><span class="zf3-done"></span>${st}${moving ? `<span class="zf3-today" aria-hidden="true"><b>오늘${stns.zfAfterEnd ? ' ' + tmd : ''}</b></span>` : ''}</div>`;
 }
 // 🔵 2026-10-17(우편함 「표시층 — … 목록 카드 「발표 원문 확인」인데 상세에는 발표일」 2) — 목록 노선 「발표」 역은 수집 칸(winner_announce_date)만 읽어,
 //    칸이 빈 SH 수요자맞춤형 셋(SH_311521 · SH_311549 · SH_311349)이 상세 공급일정(공고문 일정 표)에는 발표일이 있는데 「원문 확인」이었다.
@@ -15505,12 +15512,15 @@ function zf3Stations(n){
   const other = !!(S && S.i !== S.def);
   const w = other ? zfRouteSchedOf(n, S.W, S.i).win : ((ds && ds.win) || zfWinnerTrusted(n) || zfWinFromSchedule(n['announcement_id']) || '');
   const m = S ? S.W.merged[S.i] : null;
-  return [
+  const out = [
     { k: '공고', d: ann, sub: rev ? '정정 ' + rev.slice(5) : '' },
     m ? { k: '접수', d: m.d, sub: S.labels[S.i], u: '미상' } : { k: '접수', d: s, u: '미상' },
     { k: '마감', d: m ? m.de : e, u: '미상' },
     { k: '발표', d: zf3Real(w), u: (!other && n['winner_announce_date'] && !zfWinnerTrusted(n) ? zfWinTextFromSchedule(n['announcement_id']) : '') || '원문 확인' }
   ];
+  // 🔵 2026-11-30(판 M 판정 뒤 2 · 시안 2 C) — 오늘 끝 시각이 지나 다음 창이 기본이 된 노선(판 L 시안 3 B 갈래: 기본 창 바로 앞 창이 오늘 끝남)만 표지 — zf3LineHTML 이 깃발을 구간 가운데 + 날짜로.
+  if(S && S.i === S.def && S.i > 0 && S.W.merged[S.i - 1].y === S.W.today && zfWinEnded(n, S.W.merged[S.i - 1], S.W.today)) out.zfAfterEnd = true;
+  return out;
 }
 let zf3CardRows = new Map();
 // 🔵 D-3 단계 e — 추천 탭 매칭 결과(#match-result · mcard-)도 같은 노선 카드로. 매칭 행은 RPC 행 그대로라
