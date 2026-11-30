@@ -40,6 +40,7 @@ export type GhDetail = {
   winnerRaw: string[]                        // 「당첨자발표일」 줄 원문
   addresses: string[]                        // 지구별 소재지 원문
   images: GhImage[]                          // 「단지 관련 이미지 정보」 탭(없으면 빈 배열)
+  noticeWindows: { kind: string; raw: string }[]  // 「안내사항」 상자 「□ 접수기간」 아래 「○ 이름 : 내용」 줄 원문(공급일정 없는 매입 공고 · 2026-11-30)
 }
 
 export const decode = (s: string) => s
@@ -106,6 +107,21 @@ export function parseDetail(html: string): GhDetail {
     if (/접수기간$/.test(kind)) windows.push({ kind, raw })
     else if (/당첨자\s*발표/.test(kind)) winnerRaw.push(raw)
   }
+  // 🔵 2026-11-30(우편함 「코드·운영 — 서른째」 1 · GH_855) — 매입 공고는 공급일정 줄(li.mt5)이 없고 접수기간을 「안내사항」 상자 글에만 적는다:
+  //   「□ 접수기간<br/> ○ 1순위 : 26.12.09.(수) 10:00~17:00<br/> ○ 2, 3순위 : 26.12.10.(목) 10:00 ~ 26.12.11.(금) 17:00<br/>□ 신청자격 …」
+  //   「□ 접수기간」 줄 다음부터 다음 「□」 줄 앞까지의 「○ 이름 : 내용」 줄을 그대로 모은다(판정은 applyWindow).
+  const noticeWindows: { kind: string; raw: string }[] = []
+  const box = h.match(/<div class="bg_box">\s*<span>([\s\S]*?)<\/span>/)
+  if (box) {
+    const lines = box[1].split(/<br\s*\/?>/i).map(x => decode(x.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim())
+    let inside = false
+    for (const ln of lines) {
+      if (/^□/.test(ln)) { inside = /^□\s*접수\s*기간\s*$/.test(ln); continue }
+      if (!inside || !ln) continue
+      const m = ln.match(/^[○◦·•-]\s*([^:]+?)\s*:\s*(.+)$/)
+      noticeWindows.push(m ? { kind: m[1], raw: m[2] } : { kind: '', raw: ln })
+    }
+  }
   const addresses = [...h.matchAll(/<th scope="row">소재지<\/th>\s*<td[^>]*>\s*<span>([\s\S]*?)<\/span>/g)].map(m => text(m[1])).filter(Boolean)
   // 「단지 관련 이미지 정보」 — 탭 단추 onclick="javascript:fn_chgSn('<bizCd>','<atchFileSn>','<atchFileDtlSn>','<ver>')" + 단추 글자(탭 표기).
   //   원본 받기 주소의 앞부분은 같은 페이지 스크립트 「var nextUrl = "https://apply-cdn.gh.or.kr/sr/<게시판>/selectCtlgFileDown.do?…"」에서 읽는다(게시판 경로를 짓지 않는다).
@@ -123,13 +139,41 @@ export function parseDetail(html: string): GhDetail {
   }
   return {
     title: th('공고명'), status: th('공고상태'), type: th('유형'), announceDate: ymd(th('공고일')),
-    files: files.length ? files : null, windows, winnerRaw, addresses, images,
+    files: files.length ? files : null, windows, winnerRaw, addresses, images, noticeWindows,
   }
 }
 
-/** 상세의 접수기간 줄들이 하나의 날짜 창일 때만 창을 낸다. */
+// 안내사항 날짜 한 개 — 「26.12.09.(수)」 · 「2026.12.09」 꼴(두 자리 연도는 20YY) · 요일 괄호·끝 점 허용.
+const NOTICE_DAY = String.raw`(\d{4}|\d{2})\.\s?(\d{1,2})\.\s?(\d{1,2})\.?(?:\s*\([월화수목금토일]\))?`
+const NOTICE_HM = String.raw`(?:\s*\d{1,2}:\d{2})?`
+const noticeYmd = (y: string, m: string, d: string) => `${y.length === 2 ? '20' + y : y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+
+/** 안내사항 「○ 이름 : 내용」 한 줄 → 날짜 창(하루면 시작 = 끝) · 못 읽으면 null. 시각은 버린다(지금 칸 꼴). */
+export function noticeLineWindow(raw: string): Window | null {
+  const t = raw.trim()
+  const range = t.match(new RegExp(`^${NOTICE_DAY}${NOTICE_HM}\\s*~\\s*${NOTICE_DAY}${NOTICE_HM}$`))
+  if (range) return { start: noticeYmd(range[1], range[2], range[3]), end: noticeYmd(range[4], range[5], range[6]) }
+  const day = t.match(new RegExp(`^${NOTICE_DAY}(?:\\s*\\d{1,2}:\\d{2}\\s*~\\s*\\d{1,2}:\\d{2})?$`))
+  if (day) { const x = noticeYmd(day[1], day[2], day[3]); return { start: x, end: x } }
+  return null
+}
+
+/** 상세의 접수기간 줄들이 하나의 날짜 창일 때만 창을 낸다.
+ *  🔵 2026-11-30 — 공급일정 줄이 없으면 안내사항 「□ 접수기간」 줄(순위별)을 본다: 줄마다 다 읽혀야 하고 · 창 = 가장 이른 시작 ~ 가장 늦은 끝(순위 사이 빈 날 포함). 하나라도 못 읽으면 null(추측 0). */
 export function applyWindow(d: GhDetail): { window: Window | null; why: string } {
-  if (!d.windows.length) return { window: null, why: '공급일정 접수기간 줄 없음' }
+  if (!d.windows.length) {
+    const nw = d.noticeWindows ?? []
+    if (!nw.length) return { window: null, why: '공급일정 접수기간 줄 없음' }
+    const ws: Window[] = []
+    for (const w of nw) {
+      const x = noticeLineWindow(w.raw)
+      if (!x) return { window: null, why: `안내사항 접수기간 줄을 날짜로 읽지 못함: ${w.kind ? w.kind + ' : ' : ''}「${w.raw}」` }
+      if (x.end < x.start) return { window: null, why: `안내사항 끝이 시작보다 앞: ${w.raw}` }
+      ws.push(x)
+    }
+    const start = ws.map(x => x.start).sort()[0], end = ws.map(x => x.end).sort().at(-1)!
+    return { window: { start, end }, why: `안내사항 접수기간 ${ws.length}줄 → 첫 시작 ~ 마지막 끝` }
+  }
   const set = new Set<string>()
   for (const w of d.windows) {
     const m = w.raw.match(/^(\d{4}\.\d{1,2}\.\d{1,2})(?:\s+\d{1,2}:\d{2})?\s*~\s*(\d{4}\.\d{1,2}\.\d{1,2})(?:\s+\d{1,2}:\d{2})?$/)
