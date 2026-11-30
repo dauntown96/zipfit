@@ -12295,6 +12295,12 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
         u.zfRoundLabel = (u.zfRoundCurrent ? '이번 회차 · ' : '다른 회차 · ') + u.zfRoundDate;
       });
     }
+    // 🔵 2026-11-30(우편함 「표시층 — 판 O」) — 세대 행이 속한 공고의 공고일(announcement_date · 회차를 물었으면 그 행 공고 · 아니면 카드 자신의 행일 때만 카드 공고일) — 영구 예비 본문 첫 줄 title 재료.
+    if(Array.isArray(units)) units.forEach(u => {
+      const r = roundMap && u && roundMap[u.announcement_id];
+      const d = r ? r.announcement_date : (cardEl && u && String(u.announcement_id || '') === String(cardEl.dataset.announcementId || '') ? cardEl.dataset.announcementDate : '');
+      u.zfAnnDate = /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? String(d).slice(0, 10) : '';
+    });
     // 🔴 지난 회차를 거르지 않고 계층을 나눈다 — 바깥에는 이번 회차만, 지난 회차는 접어서 그대로 둔다.
     // 양쪽이 다 있을 때만 나눈다. 이번 회차 행이 하나도 없는 블록(orphan)을 나누면 바깥이 비어버려
     // 정보가 사라진 것처럼 보이므로, 그때는 종전대로 통째로 보이고 배너도 종전 문구를 쓴다.
@@ -13079,7 +13085,10 @@ function zfPermStockHtml(units){
   const build = one((units || []).map(u => { const a = u && u.extracted_facts && u.extracted_facts['건설호수']; return Array.isArray(a) && a.length === 1 && a[0] && a[0].value != null ? Number(a[0].value) : null; }));
   const vac = one((units || []).map(u => { const m = /현재\s*공가\s*호수\s*:?\s*([\d,]+)\s*호?(?![\d가-힣])/.exec((u && u.extra_note) || ''); return m ? Number(m[1].replace(/,/g, '')) : null; }));
   const parts = [build != null ? `건설 ${build.toLocaleString()}호` : '', vac != null ? `현재 공가 ${vac.toLocaleString()}호` : ''].filter(Boolean);
-  return parts.length ? `<p class="hu-perm-stock" title="공고문 기준">${escapeHtml(parts.join(' · '))}</p>` : '';
+  // 🔵 2026-11-30(판 O · 다운님 16:16) — title 「YYYY-MM-DD 공고문 기준」(묶음 행 공고일이 한 값일 때만 · 모르면 종전 「공고문 기준」) — 상시·수시 모집은 공가 값이 공고일 기준이라 낡는다.
+  const ds = (units || []).map(u => (u && u.zfAnnDate) || '');
+  const day = ds.length && ds.every(Boolean) && new Set(ds).size === 1 ? ds[0] : '';
+  return parts.length ? `<p class="hu-perm-stock" title="${zfAttr((day ? day + ' ' : '') + '공고문 기준')}">${escapeHtml(parts.join(' · '))}</p>` : '';
 }
 function zfPickReserveHtml(pick){
   return `<span class="chip hu-wait-badge hu-pick-badge" title="${zfAttr('원문: ' + pick.texts.join(' / '))}">이번에 뽑는 예비자 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
