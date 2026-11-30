@@ -458,6 +458,14 @@ try {
                                where g.k = rp.k and (g.apply_end = rp.apply_end or g.linked)
                                  and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))))
             and not exists (select 1 from analysis_dispatch_queue q where q.announcement_id = rp.announcement_id and q.state in ('waiting', 'sent', 'claimed'))),
+      -- 🔵 2026-11-30(우편함 「코드·운영 — 서른둘째」 3 · 서른한째 ⑦ 2) — 원문이 모바일 청약·신청 불가를 밝혔는데 접수 경로가 「인터넷·모바일」인 열린 공고.
+      --    좁은 꼴만 — 「※·*·(·:」 바로 뒤 「모바일 청약/신청 불가」(GH 원문 꼴). 「중복청약 불가」·「인터넷 또는 모바일 신청 불가」(기존거주자)·「사용이 불가능한 경우」는 걸리지 않는다
+      --    (서른한째 0장 1 LH 4건 — 2026-11-30 전 정책 행 실측: 걸린 것 GH_850·GH_855 둘뿐).
+      'route_nomobile', (select coalesce(json_agg(distinct x.announcement_id), '[]'::json) from (
+           select r.announcement_id from announcement_apply_routes r join announcements a using (announcement_id)
+            where r.route = '인터넷·모바일' and a.apply_end >= (now() at time zone 'Asia/Seoul')::date
+              and exists (select 1 from announcement_policies p where p.announcement_id = r.announcement_id
+                           and p.content_raw ~ '(※|\\*|\\(|:)\\s*모바일\\s*(청약|신청)\\s*불가')) x),
       -- 🔵 2026-11-30(우편함 「코드·운영 — 서른째」 2 · GH_855) — 접수 끝(apply_end) 없는 열린 대표 중 미분석 ∧ 대기열 밖.
       --    dispatch_orphan 과 발송기 후보는 「apply_end ≥ 오늘」이라 NULL 은 둘 다 밖이다 — SH 「접수기간 없음」 갈래(발송기 reps: SH ∧ 원문 페이지 「모집중」)가 잡는 것만 빼고 센다.
       --    열림 = status 공고중·접수중 · 미분석 = 같은 묶음(링크 키 포함)에 완료 계열 분석 0 · 대기열 = waiting·sent·claimed 행 없음.
@@ -654,6 +662,15 @@ try {
     add('dispatch_orphan', '분석할 것이 있는 열린 대표인데 대기열에 없음(발송기 누락)', ids.length === 0 ? 'pass' : 'fail',
       ids.length ? `${ids.length}: ${ids.slice(0, 5).join(', ')}` : 0,
       '0 — 대표 ∧ 들어온·정정된 지 60분 ∧ 묶음 첨부 > 0 ∧ (정정본 분석 없음(apply_end ≥ 오늘) ∨ 같은 회차 완료 분석 없음(apply_end ≥ 오늘+3)) ∧ 대기열 waiting·sent·claimed 행 없음 · 넘으면 ❌(health-ops-soft — 루틴 착수를 막지 않는다)')
+  }
+  // ⑧-2a‴ 접수 경로 「모바일 불가」(2026-11-30 · 우편함 「코드·운영 — 서른둘째」 3) — 원문이 모바일 청약·신청 불가를 밝혔는데 route 「인터넷·모바일」인 열린 공고.
+  //    🔴 ⚠️ 경고만(안 멈춤 · gate.mjs HARD 밖) — 고치는 길은 경로 행 route 를 「인터넷」으로(데이터 쓰기 · 2026-11-30_05 CHECK). SIMULATE=route_nomobile 이면 가짜 한 줄(시험).
+  {
+    const ids = [...(d.route_nomobile || [])]
+    if (process.env.SIMULATE === 'route_nomobile') ids.push('SIMULATE_ROUTE')
+    add('route_nomobile', '원문 「모바일 청약·신청 불가」인데 접수 경로 「인터넷·모바일」(열린 공고)', ids.length === 0 ? 'pass' : 'warn',
+      ids.length ? `${ids.length}: ${ids.slice(0, 6).join(', ')}` : 0,
+      '0 — route 「인터넷·모바일」 ∧ apply_end ≥ 오늘 ∧ 같은 공고 정책 행에 「※·*·(·:」 바로 뒤 「모바일 청약/신청 불가」 · 넘으면 ⚠️(경고만) — 고침: route 「인터넷」')
   }
   // ⑧-2a′ 접수 끝 없는 열린 대표 · 미분석 · 대기열 밖(2026-11-30 · 우편함 「코드·운영 — 서른째」 2 · GH_855 apply_end NULL → 발송기 후보 밖).
   //    🔴 ⚠️ 경고만(안 멈춤 · gate.mjs HARD 밖 · 이슈 0) — 고치는 길은 수집(접수기간 읽기)이나 손 분석이라 루틴을 멈출 까닭이 없다.
