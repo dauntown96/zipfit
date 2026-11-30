@@ -1,12 +1,12 @@
 {
  "version": 1,
- "generated_at": "2026-11-30 14:48 KST",
- "main_sha": "f6491f2",
+ "generated_at": "2026-11-30 16:27 KST",
+ "main_sha": "53c1cc7",
  "project_ref": "neuaeexdxfkkcvyzsicb",
  "files": {
   "asset-108m-student.sql": {
    "status": "ok",
-   "seconds": 2.1,
+   "seconds": 2.5,
    "result": {
     "n": 32,
     "by_std": {
@@ -24,11 +24,11 @@
     ]
    },
    "sha256": "79d127de9d82191a",
-   "ran_at": "2026-11-30 14:37:05 KST"
+   "ran_at": "2026-11-30 16:16:39 KST"
   },
   "asset-245m-permanent.sql": {
    "status": "ok",
-   "seconds": 1.8,
+   "seconds": 2.0,
    "result": {
     "n": 70,
     "by_std": {
@@ -45,11 +45,11 @@
     ]
    },
    "sha256": "92857b7262c17588",
-   "ran_at": "2026-11-30 14:37:07 KST"
+   "ran_at": "2026-11-30 16:16:41 KST"
   },
   "asset-251m-youth.sql": {
    "status": "ok",
-   "seconds": 1.8,
+   "seconds": 1.7,
    "result": {
     "n": 53,
     "by_std": {
@@ -65,7 +65,7 @@
     ]
    },
    "sha256": "9e92bba3a600b819",
-   "ran_at": "2026-11-30 14:37:08 KST"
+   "ran_at": "2026-11-30 16:16:42 KST"
   },
   "asset-345m-car-4542.sql": {
    "status": "ok",
@@ -90,11 +90,11 @@
     ]
    },
    "sha256": "58fc9f5ed661d3ee",
-   "ran_at": "2026-11-30 14:37:10 KST"
+   "ran_at": "2026-11-30 16:16:44 KST"
   },
   "asset-362m-newlywed2.sql": {
    "status": "ok",
-   "seconds": 1.7,
+   "seconds": 1.6,
    "result": {
     "n": 27,
     "by_std": {
@@ -111,11 +111,11 @@
     ]
    },
    "sha256": "0c34676270b7d7de",
-   "ran_at": "2026-11-30 14:37:12 KST"
+   "ran_at": "2026-11-30 16:16:46 KST"
   },
   "asset-birth-bonus.sql": {
    "status": "ok",
-   "seconds": 22.2,
+   "seconds": 8.5,
    "result": {
     "p1": 6,
     "p2": 6,
@@ -153,11 +153,11 @@
     ]
    },
    "sha256": "ceb77bbf277d896f",
-   "ran_at": "2026-11-30 14:37:34 KST"
+   "ran_at": "2026-11-30 16:16:54 KST"
   },
   "common-forms.sql": {
    "status": "ok",
-   "seconds": 1.8,
+   "seconds": 1.7,
    "result": {
     "rows": 98,
     "cats": [
@@ -204,11 +204,11 @@
     ]
    },
    "sha256": "0a55e36495abc87b",
-   "ran_at": "2026-11-30 14:37:36 KST"
+   "ran_at": "2026-11-30 16:16:56 KST"
   },
   "conversion-rate-lh.sql": {
    "status": "ok",
-   "seconds": 3.0,
+   "seconds": 2.5,
    "result": {
     "anns": 95,
     "with_rate": 76,
@@ -250,76 +250,77 @@
     ]
    },
    "sha256": "e0145e1289ff9e88",
-   "ran_at": "2026-11-30 14:37:39 KST"
+   "ran_at": "2026-11-30 16:16:58 KST"
   },
   "conversion-rate-sh.sql": {
    "status": "ok",
-   "seconds": 14.8,
+   "seconds": 5.5,
    "result": {
     "anns": {
-     "경기주택도시공사": 1,
-     "경상북도개발공사": 1,
      "광명도시공사": 2,
      "부산도시공사": 1,
+     "경기주택도시공사": 1,
+     "경상북도개발공사": 1,
      "서울주택도시개발공사": 11
     },
     "rates": [
      {
-      "org": "경상북도개발공사",
+      "v": [
+       3.5,
+       7
+      ],
       "id": "20750_경상북도_구미시",
+      "org": "경상북도개발공사"
+     },
+     {
       "v": [
        3.5,
        7
-      ]
-     },
-     {
-      "org": "경기주택도시공사",
+      ],
       "id": "GH_855",
-      "v": [
-       3.5,
-       7
-      ]
+      "org": "경기주택도시공사"
      },
      {
-      "org": "서울주택도시개발공사",
+      "v": [
+       2.5,
+       6.7
+      ],
       "id": "SH_310650",
+      "org": "서울주택도시개발공사"
+     },
+     {
       "v": [
        2.5,
        6.7
-      ]
-     },
-     {
-      "org": "서울주택도시개발공사",
+      ],
       "id": "SH_310653",
+      "org": "서울주택도시개발공사"
+     },
+     {
       "v": [
        2.5,
        6.7
-      ]
-     },
-     {
-      "org": "서울주택도시개발공사",
+      ],
       "id": "SH_311908",
-      "v": [
-       2.5,
-       6.7
-      ]
+      "org": "서울주택도시개발공사"
      },
      {
-      "org": "서울주택도시개발공사",
-      "id": "SH_313268",
       "v": [
        2.5,
        6.7
-      ]
+      ],
+      "id": "SH_313268",
+      "org": "서울주택도시개발공사"
      }
-    ]
+    ],
+    "dict_n": 4
    },
-   "sha256": "ef7470408c4d9e41",
-   "ran_at": "2026-11-30 14:37:54 KST"
+   "sha256": "e6ce2acd9b95d87b",
+   "ran_at": "2026-11-30 16:17:04 KST"
   },
   "ddeun-usable-area.sql": {
    "status": "ok",
-   "seconds": 13.4,
+   "seconds": 6.3,
    "result": {
     "anns": 496,
     "by_std": {
@@ -341,11 +342,11 @@
     ]
    },
    "sha256": "4afcf28cc64044ec",
-   "ran_at": "2026-11-30 14:38:07 KST"
+   "ran_at": "2026-11-30 16:17:10 KST"
   },
   "duplicate-application-rules.sql": {
    "status": "ok",
-   "seconds": 4.0,
+   "seconds": 2.3,
    "result": {
     "anns": 370,
     "r1": 298,
@@ -371,11 +372,11 @@
     ]
    },
    "sha256": "2ac95c3c86aecf57",
-   "ran_at": "2026-11-30 14:38:11 KST"
+   "ran_at": "2026-11-30 16:17:12 KST"
   },
   "eligibility-base-date.sql": {
    "status": "ok",
-   "seconds": 18.7,
+   "seconds": 6.9,
    "result": {
     "anns": 496,
     "by_std": {
@@ -403,11 +404,11 @@
     ]
    },
    "sha256": "4d3481df31e7afa9",
-   "ran_at": "2026-11-30 14:38:30 KST"
+   "ran_at": "2026-11-30 16:17:19 KST"
   },
   "financial-info-consent.sql": {
    "status": "ok",
-   "seconds": 11.9,
+   "seconds": 5.5,
    "result": {
     "anns": 263,
     "by_std": {
@@ -429,11 +430,11 @@
     ]
    },
    "sha256": "52ad14ba882c1365",
-   "ran_at": "2026-11-30 14:38:42 KST"
+   "ran_at": "2026-11-30 16:17:25 KST"
   },
   "happy-priority-remaining.sql": {
    "status": "ok",
-   "seconds": 10.0,
+   "seconds": 3.8,
    "result": {
     "anns_all": 86,
     "hits_base": 11,
@@ -472,11 +473,11 @@
     ]
    },
    "sha256": "20639ed6b7e803f6",
-   "ran_at": "2026-11-30 14:38:52 KST"
+   "ran_at": "2026-11-30 16:17:29 KST"
   },
   "illegal-sublet.sql": {
    "status": "ok",
-   "seconds": 15.5,
+   "seconds": 5.7,
    "result": {
     "anns": 249,
     "by_std": {
@@ -496,11 +497,11 @@
     ]
    },
    "sha256": "6b36c42194ce7913",
-   "ran_at": "2026-11-30 14:39:07 KST"
+   "ran_at": "2026-11-30 16:17:34 KST"
   },
   "income-baseline.sql": {
    "status": "ok",
-   "seconds": 1.8,
+   "seconds": 1.7,
    "result": {
     "median": {
      "year": 2026,
@@ -612,11 +613,11 @@
     ]
    },
    "sha256": "d5ae685381c25df6",
-   "ran_at": "2026-11-30 14:39:09 KST"
+   "ran_at": "2026-11-30 16:17:36 KST"
   },
   "income-household-bonus.sql": {
    "status": "ok",
-   "seconds": 16.8,
+   "seconds": 6.8,
    "result": {
     "anns": 496,
     "by_std": {
@@ -644,11 +645,11 @@
     ]
    },
    "sha256": "0898deeae9bdd594",
-   "ran_at": "2026-11-30 14:39:26 KST"
+   "ran_at": "2026-11-30 16:17:43 KST"
   },
   "integrated-income-household.sql": {
    "status": "ok",
-   "seconds": 6.4,
+   "seconds": 3.1,
    "result": {
     "anns": 13,
     "t3": 12,
@@ -668,11 +669,11 @@
     ]
    },
    "sha256": "c047a8f752ef750e",
-   "ran_at": "2026-11-30 14:39:32 KST"
+   "ran_at": "2026-11-30 16:17:46 KST"
   },
   "jeonse-interest-rent.sql": {
    "status": "ok",
-   "seconds": 17.8,
+   "seconds": 6.8,
    "result": {
     "anns": 4,
     "by_std": {
@@ -692,11 +693,11 @@
     ]
    },
    "sha256": "bee31079a5d4196e",
-   "ran_at": "2026-11-30 14:39:50 KST"
+   "ran_at": "2026-11-30 16:17:53 KST"
   },
   "larger-unit-move.sql": {
    "status": "ok",
-   "seconds": 24.9,
+   "seconds": 10.4,
    "result": {
     "anns": 50,
     "by_std": {
@@ -737,11 +738,11 @@
     ]
    },
    "sha256": "558e7fea24aceadf",
-   "ran_at": "2026-11-30 14:40:15 KST"
+   "ran_at": "2026-11-30 16:18:03 KST"
   },
   "lease-term-2y.sql": {
    "status": "ok",
-   "seconds": 17.3,
+   "seconds": 6.9,
    "result": {
     "anns": 411,
     "by_std": {
@@ -762,69 +763,70 @@
     ]
    },
    "sha256": "bc852e3fb644d68d",
-   "ran_at": "2026-11-30 14:41:17 KST"
+   "ran_at": "2026-11-30 16:18:10 KST"
   },
   "local-corp-period-trust.sql": {
    "status": "ok",
-   "seconds": 1.6,
+   "seconds": 1.7,
    "result": {
     "rows": [
      {
+      "on": "2026-09-28",
       "org": "경상북도개발공사",
+      "note": "B56 게시판 본문 대조 — 영주 3·칠곡 2·고령 3·구미경산 1·포항 1 전부 다름(시작=공고일 · 끝=발표일 · 짧은 기간을 긴 기간으로 등 제각각)",
       "trust": "check",
-      "checked": 10,
       "wrong": 10,
-      "on": "2026-09-28",
-      "note": "B56 게시판 본문 대조 — 영주 3·칠곡 2·고령 3·구미경산 1·포항 1 전부 다름(시작=공고일 · 끝=발표일 · 짧은 기간을 긴 기간으로 등 제각각)"
+      "checked": 10
      },
      {
+      "on": "2026-09-28",
       "org": "강원개발공사",
+      "note": "21003_1 춘천 산수빌 — 본문 「접수기간 : 2026. 8. 31. (월) ~ 2026.9.10.(목)」 = DB 08-31~09-10",
       "trust": "ok",
-      "checked": 1,
       "wrong": 0,
-      "on": "2026-09-28",
-      "note": "21003_1 춘천 산수빌 — 본문 「접수기간 : 2026. 8. 31. (월) ~ 2026.9.10.(목)」 = DB 08-31~09-10"
+      "checked": 1
      },
      {
+      "on": "2026-09-28",
       "org": "군산시",
+      "note": "20713_1 군산나운4 — 본문 「신청기간 : 2026. 7. 21.( 화 ) 10:00 ~ 16:00」 = DB 07-21~07-21",
       "trust": "ok",
-      "checked": 1,
       "wrong": 0,
-      "on": "2026-09-28",
-      "note": "20713_1 군산나운4 — 본문 「신청기간 : 2026. 7. 21.( 화 ) 10:00 ~ 16:00」 = DB 07-21~07-21"
+      "checked": 1
      },
      {
+      "on": "2026-09-28",
       "org": "부산도시공사",
+      "note": "21082 장기미임대 매입 — 본문 「신청기간 : 2026. 9. 7.(월) 10시 ~ 9. 9.(수) 17시」 = DB 09-07~09-09",
       "trust": "ok",
-      "checked": 1,
       "wrong": 0,
-      "on": "2026-09-28",
-      "note": "21082 장기미임대 매입 — 본문 「신청기간 : 2026. 9. 7.(월) 10시 ~ 9. 9.(수) 17시」 = DB 09-07~09-09"
+      "checked": 1
      },
      {
+      "on": "2026-09-28",
       "org": "세종특별자치시시설관리공단",
+      "note": "21075_1 도램마을7·8단지 — 본문 「신청접수 : 2026.9.7.(월) ~ 10.(목)」 = DB 09-07~09-10",
       "trust": "ok",
-      "checked": 1,
       "wrong": 0,
-      "on": "2026-09-28",
-      "note": "21075_1 도램마을7·8단지 — 본문 「신청접수 : 2026.9.7.(월) ~ 10.(목)」 = DB 09-07~09-10"
+      "checked": 1
      },
      {
-      "org": "제주특별자치도개발공사",
-      "trust": "ok",
-      "checked": 1,
-      "wrong": 0,
       "on": "2026-09-28",
-      "note": "21134 다자녀 매입 — 본문 「신청 기간: 2026년 9월 10일(목) ~ 9월 11일(금)」 = DB 09-10~09-11"
+      "org": "제주특별자치도개발공사",
+      "note": "21134 다자녀 매입 — 본문 「신청 기간: 2026년 9월 10일(목) ~ 9월 11일(금)」 = DB 09-10~09-11",
+      "trust": "ok",
+      "wrong": 0,
+      "checked": 1
      }
-    ]
+    ],
+    "dict_n": 15
    },
-   "sha256": "c0cfffeaf114daf2",
-   "ran_at": "2026-11-30 14:41:19 KST"
+   "sha256": "9eee96e2c5846988",
+   "ran_at": "2026-11-30 16:18:12 KST"
   },
   "max-stay-happy-elderly.sql": {
    "status": "ok",
-   "seconds": 15.5,
+   "seconds": 5.7,
    "result": {
     "anns": 79,
     "by_std": {
@@ -839,67 +841,69 @@
     ]
    },
    "sha256": "509fefe1ed577655",
-   "ran_at": "2026-11-30 14:41:34 KST"
+   "ran_at": "2026-11-30 16:18:17 KST"
   },
   "max-stay-happy-newlywed.sql": {
    "status": "ok",
-   "seconds": 13.9,
+   "seconds": 7.9,
    "result": {
     "anns": 79,
     "by_std": {
      "행복주택": 66,
      "행복주택(신혼희망)": 13
     },
-    "무자녀10자녀14": 60,
-    "무자녀10자녀14_ex": [
-     "GH_844",
-     "21616_1_전남광주통합특별시_북구",
-     "2015122300021137"
-    ],
+    "dict_n": 60,
     "출생자녀성년": 60,
+    "무자녀10자녀14": 60,
     "출생자녀성년_ex": [
      "GH_844",
      "2015122300021137",
      "2015122300021130"
+    ],
+    "무자녀10자녀14_ex": [
+     "GH_844",
+     "21616_1_전남광주통합특별시_북구",
+     "2015122300021137"
     ]
    },
-   "sha256": "53ebc1e24d0115df",
-   "ran_at": "2026-11-30 14:41:48 KST"
+   "sha256": "fac4381dfb05b19f",
+   "ran_at": "2026-11-30 16:18:25 KST"
   },
   "max-stay-happy-youth.sql": {
    "status": "ok",
-   "seconds": 15.8,
+   "seconds": 6.3,
    "result": {
     "anns": 79,
     "by_std": {
      "행복주택": 66,
      "행복주택(신혼희망)": 13
     },
+    "dict_n": 50,
     "청년10": 41,
+    "합산10": 9,
+    "연장2년": 66,
     "청년10_ex": [
      "21616_1_전남광주통합특별시_북구",
      "21471_1_서울특별시_영등포구",
      "2015122300021130"
     ],
-    "합산10": 9,
     "합산10_ex": [
      "21471_1_서울특별시_영등포구",
      "20648_1_경기도_광명시",
      "20647_1_경기도_광명시"
     ],
-    "연장2년": 66,
     "연장2년_ex": [
      "GH_844",
      "21616_1_전남광주통합특별시_북구",
      "20648_1_경기도_광명시"
     ]
    },
-   "sha256": "9e0218f7155bbf51",
-   "ran_at": "2026-11-30 14:42:04 KST"
+   "sha256": "4d73b6b8dd226909",
+   "ran_at": "2026-11-30 16:18:32 KST"
   },
   "move-in-date.sql": {
    "status": "ok",
-   "seconds": 6.6,
+   "seconds": 3.7,
    "result": {
     "cards": 54,
     "with_doc": 26,
@@ -965,11 +969,11 @@
     ]
    },
    "sha256": "871811b1d83d0574",
-   "ran_at": "2026-11-30 14:42:11 KST"
+   "ran_at": "2026-11-30 16:18:35 KST"
   },
   "national-50sqm-rank.sql": {
    "status": "ok",
-   "seconds": 11.8,
+   "seconds": 9.6,
    "result": {
     "anns": 173,
     "by_std": {
@@ -995,11 +999,11 @@
     ]
    },
    "sha256": "9a486925732b8399",
-   "ran_at": "2026-11-30 14:42:22 KST"
+   "ran_at": "2026-11-30 16:18:45 KST"
   },
   "no-home-household.sql": {
    "status": "ok",
-   "seconds": 6.6,
+   "seconds": 7.0,
    "result": {
     "cls": 326,
     "def_strict": 76,
@@ -1013,11 +1017,11 @@
     ]
    },
    "sha256": "3b08780bb8c31d25",
-   "ran_at": "2026-11-30 14:42:29 KST"
+   "ran_at": "2026-11-30 16:18:52 KST"
   },
   "permanent-group-ga-na.sql": {
    "status": "ok",
-   "seconds": 2.4,
+   "seconds": 2.5,
    "result": {
     "anns": 67,
     "by_std": {
@@ -1151,11 +1155,11 @@
     ]
    },
    "sha256": "cad6e310e575effa",
-   "ran_at": "2026-11-30 14:42:31 KST"
+   "ran_at": "2026-11-30 16:18:55 KST"
   },
   "permanent-vacancy-wait.sql": {
    "status": "ok",
-   "seconds": 3.1,
+   "seconds": 2.6,
    "result": {
     "anns": 67,
     "by_std": {
@@ -1202,11 +1206,11 @@
     ]
    },
    "sha256": "f88406e87df6039a",
-   "ran_at": "2026-11-30 14:42:34 KST"
+   "ran_at": "2026-11-30 16:18:57 KST"
   },
   "public-rental-50y.sql": {
    "status": "ok",
-   "seconds": 2.2,
+   "seconds": 1.8,
    "result": {
     "titled": 66,
     "analyzed": 20,
@@ -1222,30 +1226,31 @@
     "elig_exempt_true": 0
    },
    "sha256": "6514f058cc31a8d5",
-   "ran_at": "2026-11-30 14:42:37 KST"
+   "ran_at": "2026-11-30 16:18:59 KST"
   },
   "purchase-general-rank.sql": {
    "status": "ok",
-   "seconds": 17.3,
+   "seconds": 7.1,
    "result": {
-    "anns": 108,
-    "ug": 10,
-    "ug_hu": 9,
     "hu": 9,
-    "ua_elig": 11,
+    "ug": 10,
+    "anns": 108,
     "ug_ex": [
      "2015122300021118",
      "2015122300020997",
      "2015122300020972",
      "2015122300020882"
-    ]
+    ],
+    "ug_hu": 9,
+    "dict_n": 9,
+    "ua_elig": 11
    },
-   "sha256": "b6b26599052f6a5a",
-   "ran_at": "2026-11-30 14:42:54 KST"
+   "sha256": "0ee150c5df640478",
+   "ran_at": "2026-11-30 16:19:06 KST"
   },
   "rank-structure.sql": {
    "status": "ok",
-   "seconds": 30.3,
+   "seconds": 13.6,
    "result": {
     "anns": 92,
     "by_std": {
@@ -1290,11 +1295,11 @@
     ]
    },
    "sha256": "c8798646006e63ee",
-   "ran_at": "2026-11-30 14:43:24 KST"
+   "ran_at": "2026-11-30 16:19:20 KST"
   },
   "relaxed-recruitment.sql": {
    "status": "ok",
-   "seconds": 27.9,
+   "seconds": 11.0,
    "result": {
     "anns": 79,
     "by_std": {
@@ -1331,11 +1336,11 @@
     "선착순_ex": null
    },
    "sha256": "d716c9336457456e",
-   "ran_at": "2026-11-30 14:43:52 KST"
+   "ran_at": "2026-11-30 16:19:31 KST"
   },
   "renewal-eligibility.sql": {
    "status": "ok",
-   "seconds": 13.6,
+   "seconds": 5.2,
    "result": {
     "anns": 260,
     "by_std": {
@@ -1357,11 +1362,11 @@
     ]
    },
    "sha256": "42ffc2ff1cee989c",
-   "ran_at": "2026-11-30 14:44:06 KST"
+   "ran_at": "2026-11-30 16:19:36 KST"
   },
   "renewal-surcharge.sql": {
    "status": "ok",
-   "seconds": 15.6,
+   "seconds": 7.1,
    "result": {
     "anns": 151,
     "by_std": {
@@ -1404,11 +1409,11 @@
     "cls_not_sent": 2
    },
    "sha256": "a1d87212fd0711b2",
-   "ran_at": "2026-11-30 14:44:21 KST"
+   "ran_at": "2026-11-30 16:19:43 KST"
   },
   "rent-per-sqm.sql": {
    "status": "ok",
-   "seconds": 2.1,
+   "seconds": 1.8,
    "result": {
     "rows": 9244,
     "anns": 459,
@@ -1909,11 +1914,11 @@
     ]
    },
    "sha256": "81881999fb48b960",
-   "ran_at": "2026-11-30 14:44:24 KST"
+   "ran_at": "2026-11-30 16:19:45 KST"
   },
   "rental-type-definitions.sql": {
    "status": "ok",
-   "seconds": 24.7,
+   "seconds": 8.1,
    "result": {
     "dd": 17,
     "js": 1,
@@ -1927,11 +1932,11 @@
     ]
    },
    "sha256": "82c1ecdce9ec973b",
-   "ran_at": "2026-11-30 14:44:48 KST"
+   "ran_at": "2026-11-30 16:19:53 KST"
   },
   "reserve-order-validity.sql": {
    "status": "ok",
-   "seconds": 15.6,
+   "seconds": 4.9,
    "result": {
     "anns": 151,
     "by_std": {
@@ -1951,11 +1956,11 @@
     ]
    },
    "sha256": "8ce5a7c791cb4a3f",
-   "ran_at": "2026-11-30 14:45:04 KST"
+   "ran_at": "2026-11-30 16:19:58 KST"
   },
   "rewin-restriction.sql": {
    "status": "ok",
-   "seconds": 24.7,
+   "seconds": 8.5,
    "result": {
     "anns": 496,
     "by_std": {
@@ -1984,11 +1989,11 @@
     "미입주3년_ex": null
    },
    "sha256": "393248bde8a531ae",
-   "ran_at": "2026-11-30 14:46:29 KST"
+   "ran_at": "2026-11-30 16:20:06 KST"
   },
   "scoring-items.sql": {
    "status": "ok",
-   "seconds": 35.2,
+   "seconds": 12.8,
    "result": {
     "anns": 204,
     "by_std": {
@@ -2049,11 +2054,11 @@
     ]
    },
    "sha256": "b7f2574637bea7cd",
-   "ran_at": "2026-11-30 14:47:04 KST"
+   "ran_at": "2026-11-30 16:26:19 KST"
   },
   "scoring-max-points.sql": {
    "status": "ok",
-   "seconds": 4.8,
+   "seconds": 2.4,
    "result": [
     {
      "std": "SH 고유",
@@ -2151,11 +2156,11 @@
     }
    ],
    "sha256": "67f075d1c6fbf784",
-   "ran_at": "2026-11-30 14:47:09 KST"
+   "ran_at": "2026-11-30 16:26:21 KST"
   },
   "selection-procedure.sql": {
    "status": "ok",
-   "seconds": 25.6,
+   "seconds": 11.8,
    "result": {
     "anns": 360,
     "by_std": {
@@ -2203,11 +2208,11 @@
     ]
    },
    "sha256": "c223ffbb93006b21",
-   "ran_at": "2026-11-30 14:47:34 KST"
+   "ran_at": "2026-11-30 16:26:33 KST"
   },
   "sh-recruiting-not-open.sql": {
    "status": "ok",
-   "seconds": 1.8,
+   "seconds": 1.7,
    "result": {
     "keys": 18,
     "checks": 425,
@@ -2241,11 +2246,11 @@
     "last": "2026-11-30"
    },
    "sha256": "adaeaadc5badb854",
-   "ran_at": "2026-11-30 14:47:36 KST"
+   "ran_at": "2026-11-30 16:26:35 KST"
   },
   "source-page-diff.sql": {
    "status": "ok",
-   "seconds": 1.8,
+   "seconds": 1.7,
    "result": [
     {
      "source": "LH",
@@ -2285,11 +2290,11 @@
     }
    ],
    "sha256": "1ddd405a140ce1e9",
-   "ran_at": "2026-11-30 14:47:38 KST"
+   "ran_at": "2026-11-30 16:26:37 KST"
   },
   "under2-child-priority.sql": {
    "status": "ok",
-   "seconds": 12.5,
+   "seconds": 6.1,
    "result": {
     "anns": 55,
     "by_std": {
@@ -2306,11 +2311,11 @@
     ]
    },
    "sha256": "98132b158fecca4f",
-   "ran_at": "2026-11-30 14:47:50 KST"
+   "ran_at": "2026-11-30 16:26:43 KST"
   },
   "unit-assignment.sql": {
    "status": "ok",
-   "seconds": 27.8,
+   "seconds": 10.4,
    "result": {
     "anns": 99,
     "by_std": {
@@ -2353,11 +2358,11 @@
     ]
    },
    "sha256": "ec25e493601ea64b",
-   "ran_at": "2026-11-30 14:48:18 KST"
+   "ran_at": "2026-11-30 16:26:53 KST"
   },
   "winner-announcement.sql": {
    "status": "ok",
-   "seconds": 21.2,
+   "seconds": 10.8,
    "result": {
     "anns": 290,
     "by_std": {
@@ -2397,7 +2402,7 @@
     "전화문의불가_ex": null
    },
    "sha256": "5a531151baf7d1c1",
-   "ran_at": "2026-11-30 14:48:39 KST"
+   "ran_at": "2026-11-30 16:27:04 KST"
   },
   "winner-date-placeholder.sql": {
    "status": "ok",
@@ -2427,7 +2432,7 @@
     "my_all_w": 2018
    },
    "sha256": "fb2a3ffb4b6644ab",
-   "ran_at": "2026-11-30 14:48:41 KST"
+   "ran_at": "2026-11-30 16:27:06 KST"
   }
  }
 }
