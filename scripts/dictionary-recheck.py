@@ -19,8 +19,10 @@
   프로젝트는 SUPABASE_PROJECT_REF(기본 = supabase/config.toml project_id).
 - 부하 분(:x0 · :x5 · :20~:24 · :50~:54)에는 다음 허용 분까지 기다렸다 부른다(--no-wait로 끔).
 - 비교 축: 결과 JSON을 잎(경로 → 값)으로 편다. 문자열 목록(…_ex 예시 ID)은 예시라 비교하지 않는다.
-  객체 목록은 문자열 칸들로 이름을 붙인다(예 by_std_sido의 std·sido). 숫자 잎은 기본이 「셈」이고,
-  이름이 값 꼴(med·lo·hi·rate·pct 등 — VALUE_KEY)이거나 기준선 파일별 value_keys 정규식에 맞으면 「값」이다.
+  객체 목록은 문자열 칸들로 이름을 붙인다(예 by_std_sido의 std·sido). 문자열 칸만으로 이름이 겹치면 값 꼴 숫자 칸을
+  이름에 더하고(예 income-baseline pct의 std·pct), 그래도 겹치면 예시로 본다 · …_ex는 객체 목록이어도 예시다(2026-11-30 5차).
+  숫자 잎은 기본이 「셈」이고, 이름이 값 꼴(med·lo·hi·rate·pct 등 — VALUE_KEY)이거나 기준선 파일별 value_keys 정규식에
+  맞으면 「값」이다. 셈 꼴 이름(with_·n_·…_n·anns·rows — COUNT_KEY)은 끝이 rate여도 셈이다(예 with_rate).
   날짜 꼴 문자열(대조 기간의 끝 등)은 움직여도 판정에 넣지 않고 「날짜」로만 적는다.
   판정 순서: 오류 > 값·결론이 바뀜(값 잎·문자열 잎이 바뀜 · 값 잎이 사라짐 · 0이던 셈이 0이 아니게 됨) > 줄어듦(셈 잎이 줄거나 사라짐)
   > 수만 늘어남(셈 잎이 늘거나 새 잎) > 같음.
@@ -60,6 +62,8 @@ API = f"https://api.supabase.com/v1/projects/{REF}/database/query"
 KST = dt.timezone(dt.timedelta(hours=9))
 WRITE_WORDS = re.compile(r"\b(insert|update|delete|alter|drop|create|grant|revoke|truncate|copy|vacuum|call)\b", re.I)
 VALUE_KEY = re.compile(r"(^|_)(med|median|avg|mean|lo|hi|min|max|rate|pct|ratio|v)$|중앙|이율|비율|금액|배$", re.I)
+# 🔵 2026-11-30(5차) — 셈 이름이 먼저 이긴다: with_rate(이율이 있는 공고 수)처럼 끝이 rate여도 앞이 with_·n_·cnt_면 셈이다.
+COUNT_KEY = re.compile(r"^(with|without|n|cnt|count|num)_|_(n|cnt|count|anns|rows)$|^(n|anns|rows)$", re.I)
 
 
 # ── 실행 ─────────────────────────────────────────────────────────────
@@ -153,6 +157,22 @@ def id_fields(d: dict) -> list[str]:
             if isinstance(v, str) and not DATE_LIKE.match(v) and not re.fullmatch(r"-?\d+(\.\d+)?", v) and len(v) <= 40]
 
 
+def list_names(v: list) -> list[list[str]] | None:
+    """객체 목록의 칸마다 이름. 문자열 칸만으로 이름이 겹치면(예 income-baseline pct의 std 하나 — 같은 std가 여러 줄)
+    값 꼴 숫자 칸(VALUE_KEY — pct·rate 등, 셈 칸 COUNT_KEY는 빼고)을 이름에 더한다(🔵 2026-11-30 5차 — 4차 ② 가).
+    그래도 겹치면 None(예시로 본다 — 겹친 이름은 잎을 덮어 거짓 「줄어듦」을 만든다)."""
+    if not (v and all(isinstance(x, dict) for x in v) and all(id_fields(x) for x in v)):
+        return None
+    names = [id_fields(x) for x in v]
+    if len({"|".join(n) for n in names}) == len(names):
+        return names
+    names = [id_fields(x) + [f"{k}={fmt(y)}" for k, y in sorted(x.items())
+                             if is_num(y) and VALUE_KEY.search(k) and not COUNT_KEY.search(k)] for x in v]
+    if len({"|".join(n) for n in names}) == len(names):
+        return names
+    return None
+
+
 def flatten(v, path="", leaves=None, examples=None):
     if leaves is None:
         leaves, examples = {}, {}
@@ -166,11 +186,15 @@ def flatten(v, path="", leaves=None, examples=None):
                     leaves[f"{path}[{i}]"] = x
             else:
                 examples[path] = v
-        elif all(isinstance(x, dict) for x in v) and v and all(id_fields(x) for x in v):
-            for x in v:
-                p = f"{path}[{'|'.join(id_fields(x))}]"
+        elif re.search(r"(^|[._])ex$", path):
+            examples[path] = v  # …_ex(예시 목록)는 객체 목록이어도 예시다 — 4차 move-in-date differ_ex의 공고 ID가 셈으로 비교됐다
+        elif (names := list_names(v)) is not None:
+            for x, nm in zip(v, names):
+                p = f"{path}[{'|'.join(nm)}]"
+                if any(not isinstance(x.get(t.split("=", 1)[0]), str) for t in nm):
+                    leaves[f"{p}#"] = "있음"  # 값이 이름에 든 줄 — 사라지면 「값·결론이 바뀜」(문자열 잎이 사라짐)
                 for k, y in x.items():
-                    if not (isinstance(y, str) and f"{k}={y}" in id_fields(x)):
+                    if not (f"{k}={fmt(y)}" in nm and (isinstance(y, str) or is_num(y))):
                         flatten(y, f"{p}.{k}", leaves, examples)
         else:
             examples[path] = v  # 이름 없는 객체 목록(순위표 top N 등)은 예시로 본다
@@ -183,7 +207,9 @@ def flatten(v, path="", leaves=None, examples=None):
 
 def is_value_path(path: str, extra: re.Pattern | None) -> bool:
     last = re.sub(r"\[[^\]]*\]", "", path).split(".")[-1]
-    return bool(VALUE_KEY.search(last)) or bool(extra and extra.search(path))
+    if extra and extra.search(path):
+        return True
+    return bool(VALUE_KEY.search(last)) and not COUNT_KEY.search(last)
 
 
 def compare(base_res, now_res, value_keys: str | None = None) -> dict:
