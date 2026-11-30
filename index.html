@@ -412,6 +412,7 @@ body.theme-dark .extras-missing-note{color:#d8c48a;background:#2a2721;border-col
 .hu-note-badge{padding:2px 8px;font-size:var(--t-xs);cursor:default;display:inline-block;margin:2px 4px 2px 0}
 .hu-ug-shared{border:1px dashed var(--line,#d8d8d0);border-radius:var(--r-1,6px);padding:2px 8px 4px;margin:4px 0}
 .hu-ug-shared-h{margin:4px 0 0;font-size:var(--t-xs);font-weight:700;color:var(--ink-2)}
+.hu-perm-stock{margin:2px 0 6px;font-size:var(--t-xs);color:var(--ink-3,#5F5F57);line-height:1.5}   /* 🔵 판 N — 영구 예비 묶음 본문 첫 줄 */
 .hu-recruit-badge{padding:2px 9px;font-size:var(--t-xs);cursor:default;display:inline-block;margin-left:6px;background:var(--surface-2);color:var(--ink-2);border-color:var(--line);font-weight:600}
 /* 회차 배지 — 대표(이번) 회차는 초록 테두리, 지난 회차는 주의색 채움으로 눈에 갈리게 한다.
    모집 배지(초록 채움)와 겹치지 않도록 이번 회차는 흰 바탕 + 초록 테두리로 둔다. */
@@ -12956,8 +12957,10 @@ function renderHousingUnitGroup(g, mode){
   const headPick = zfReserveCommon(g.units, '모집예비자수');
   const headWait = zfReserveCommon(g.units, '대기예비자수');
   const headReserveOnly = headPick && zfReserveOnly(headPick, headTotal);
+  const headWord = headPick && !headReserveOnly && headTotal != null ? zfMainWordOf(g.units, u => u.recruit_count != null ? u.recruit_count : u.group_recruit_count) : '모집';   // 🔵 판 N A′
+  const permStock = headReserveOnly && zfPermUnitsOf(g.units) ? zfPermStockHtml(g.units) : '';   // 🔵 판 N 시안 2 — 묶음 본문 첫 줄
   const headCount = headReserveOnly ? ` · 예비 ${Number(headPick.value).toLocaleString()}명 모집`
-    : (headTotal != null ? ` · 모집 ${Number(headTotal).toLocaleString()}세대` : '') + (headPick ? ` · 예비 ${Number(headPick.value).toLocaleString()}명` : '');
+    : (headTotal != null ? ` · ${headWord} ${Number(headTotal).toLocaleString()}세대` : '') + (headPick ? ` · 예비 ${Number(headPick.value).toLocaleString()}명` : '');
   // 🔵 2026-11-24(우편함 「표시층 — 판 G」 O1 ⑩ · 💡 3f38aaa7e15581caaa22) — 한 병합 칸(group_recruit_count)을 계층 둘 이상이 함께 쓰고 같은 형에 따로 칸(recruit_count)도 있으면
   //    머리 「모집 N세대」(병합 + 따로)만으로는 나눠 갖는 몫이 안 보인다(창녕영산 …20854 25A 40 = 대학생·청년 30 함께 + 주거급여 10) → 병합 칸 줄들을 한 테두리로 묶고 「함께 모집 30세대」.
   //    값은 병합 칸 값 그대로(원문 「통합 추첨」 낱말은 쓰지 않는다 — 공고마다 문장이 다르다).
@@ -12999,7 +13002,7 @@ function renderHousingUnitGroup(g, mode){
         <span class="hu-ug-target">${escapeHtml(u.supply_target || u.unit_type || '')}</span>
         ${area}
         <span class="hu-ug-price">${huPriceText(u)}${huSqmText(u)}</span>
-        ${recruitBadge}${rowPick ? zfPickReserveHtml(rowPick) : ''}${headWait ? '' : zfWaitReserveHtml(ln.units || [u])}${roundBadge}${pastOnlyBadge}${rowChips}
+        ${recruitBadge && rowPick ? zfCountPairHtml(zfMainWordOf([u], x => x.recruit_count), u.recruit_count, rowPick) : recruitBadge + (rowPick ? zfPickReserveHtml(rowPick) : '')}${headWait ? '' : zfWaitReserveHtml(ln.units || [u])}${roundBadge}${pastOnlyBadge}${rowChips}
       </div>
       ${dual}
       ${floor}
@@ -13022,12 +13025,12 @@ function renderHousingUnitGroup(g, mode){
   // 🔵 5단계 시안 — 묶음이 둘 이상인 목록(mode 'fold')에서는 행 하나뿐인 묶음도 접는다 · 묶음이 하나면(mode 'open') 펼친 채.
   if(lines.length === 1 && mode !== 'fold') return `<div class="hu-ug hu-ug-one">
     <div class="hu-ug-head">${head}</div>
-    <div class="hu-ug-list">${body}</div>
+    <div class="hu-ug-list">${permStock}${body}</div>
   </div>`;
   const rangeTxt = mode === 'fold' ? zfUgRangeText(g) : '';
   return `<details class="hu-ug"${mode === 'open' ? ' open' : ''}>
     <summary><span class="hu-ug-name">${escapeHtml(zfUgHeadLabel(g.group, g.units[0] && g.units[0].building_name))}</span><span class="hu-ug-meta"${headPick ? ` title="${zfAttr('원문: ' + headPick.texts.join(' / '))}"` : ''}>${escapeHtml(headAreas + headCount)}</span>${headWait ? zfWaitReserveHtml(g.units) : ''}${zfUnitChipSlot(zfUnitTypeKey(g.units[0], g.group))}${rangeTxt ? `<span class="hu-ug-range">${escapeHtml(rangeTxt)}</span>` : ''}</summary>
-    <div class="hu-ug-list">${body}</div>
+    <div class="hu-ug-list">${permStock}${body}</div>
   </details>`;
 }
 
@@ -13045,6 +13048,38 @@ function zfReserveCommon(units, key){
 // 머리·행의 모집 수가 곧 예비자 수인가 — 값이 같고 원문 문구가 입주자·당첨자 수를 함께 말하지 않을 때만(「공급호수: 입주자 9호·예비자 9호」는 아님).
 function zfReserveOnly(pick, shown){
   return !!pick && shown != null && Number(shown) === Number(pick.value) && !pick.texts.some(t => /(?<!예비)(?:입주자|당첨자)/.test(t));   // 🔵 2026-11-10(… 남은 몫 2) — 「예비입주자 N」은 예비자 몫만 말한다
+}
+// 🔵 2026-11-30(우편함 「표시층 — 판 N 병합」 · 다운님 15:36 시안 1 = A′) — 당첨자·예비자를 함께 뽑는 행은 「모집 N세대」 + 「이번에 뽑는 예비자 M명」 두 칩 대신 한 칩
+//    「당첨 N세대 · 예비 M명」. 앞 낱말은 원문(비고 extra_note · 모집예비자수 문구)에 그 행 모집 수 N과 같은 수에 붙은 「당첨자」(「예비당첨자」 빼고)가 있을 때만 「당첨」 · 그 밖은 「모집」(「입주」는 쓰지 않는다).
+function zfMainWordOf(units, nOf){
+  let w = null;
+  for(const u of (units || [])){
+    const n = nOf(u); if(n == null) return '모집';
+    const src = [u.extra_note || ''].concat(((u.extracted_facts || {})['모집예비자수'] || []).map(x => (x && x.text) || '')).join(' ; ');
+    const ww = new RegExp('(?<!예비)당첨자\\s*:?\\s*' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',?') + '(?![\\d,])').test(src) ? '당첨' : '모집';
+    if(w && w !== ww) return '모집';
+    w = ww;
+  }
+  return w || '모집';
+}
+function zfCountPairHtml(word, n, pick){
+  return `<span class="chip hu-recruit-badge hu-pair-badge" title="${zfAttr('원문: ' + pick.texts.join(' / '))}">${escapeHtml(word)} ${escapeHtml(Number(n).toLocaleString())}세대 · 예비 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
+}
+// 🔵 2026-11-30(같은 판 · 시안 2 = 원문 낱말 + 본문 첫 줄 · 💡 3ec8) — 영구임대 예비 공고 묶음 본문 첫 줄(작은 글씨) 「건설 N호 · 현재 공가 K호」 · title 「공고문 기준」.
+//    건설 = extracted_facts 건설호수 한 값 · 공가 = 비고 원문 「현재 공가 호수: K」의 숫자(0 포함) — 「-」·숫자 아닌 글자·칸 없음이면 그 조각 없음 · 둘 다 없으면 줄 없음 · 머리 글자는 그대로.
+function zfPermUnitsOf(units){
+  const ids = new Set((units || []).map(u => String((u && u.announcement_id) || '')));
+  const pool = [].concat(typeof noticeData !== 'undefined' ? noticeData : [], typeof lastFiltered !== 'undefined' && Array.isArray(lastFiltered) ? lastFiltered : []);
+  const row = pool.find(n => ids.has(String(n['announcement_id'] || '')));
+  if(row) return /^영구임대/.test(zfRentTypeKey(row, ''));
+  return (units || []).some(u => /[가나]\s*군/.test([u.unit_group, u.supply_target].join(' ')) && /공가/.test(u.extra_note || ''));
+}
+function zfPermStockHtml(units){
+  const one = arr => { const v = [...new Set(arr.filter(x => x != null))]; return v.length === 1 ? v[0] : null; };
+  const build = one((units || []).map(u => { const a = u && u.extracted_facts && u.extracted_facts['건설호수']; return Array.isArray(a) && a.length === 1 && a[0] && a[0].value != null ? Number(a[0].value) : null; }));
+  const vac = one((units || []).map(u => { const m = /현재\s*공가\s*호수\s*:?\s*([\d,]+)\s*호?(?![\d가-힣])/.exec((u && u.extra_note) || ''); return m ? Number(m[1].replace(/,/g, '')) : null; }));
+  const parts = [build != null ? `건설 ${build.toLocaleString()}호` : '', vac != null ? `현재 공가 ${vac.toLocaleString()}호` : ''].filter(Boolean);
+  return parts.length ? `<p class="hu-perm-stock" title="공고문 기준">${escapeHtml(parts.join(' · '))}</p>` : '';
 }
 function zfPickReserveHtml(pick){
   return `<span class="chip hu-wait-badge hu-pick-badge" title="${zfAttr('원문: ' + pick.texts.join(' / '))}">이번에 뽑는 예비자 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
@@ -13113,7 +13148,8 @@ function renderHousingUnitRow(u){
   const extraNote = noteHtml ? `<div class="hu-note-wrap"><span class="hu-label">비고</span><div class="hu-note-block">${noteHtml}</div></div>` : '';
   // 금회 모집인원 — 경쟁률 가늠에 중요한 정보라 배지로 눈에 띄게 표시(기존 .chip 배지 스타일 재사용)
   const recruitBadge = pickOnly ? `<span class="chip hu-recruit-badge">예비 ${escapeHtml(Number(pick.value).toLocaleString())}명 모집</span>`
-    : (u.recruit_count != null ? `<span class="chip hu-recruit-badge">모집 ${escapeHtml(String(u.recruit_count))}세대</span>` : '') + (pick ? zfPickReserveHtml(pick) : '');
+    : (pick && u.recruit_count != null ? zfCountPairHtml(zfMainWordOf([u], x => x.recruit_count), u.recruit_count, pick)   // 🔵 판 N A′ — 한 칩
+    : (u.recruit_count != null ? `<span class="chip hu-recruit-badge">모집 ${escapeHtml(String(u.recruit_count))}세대</span>` : '') + (pick ? zfPickReserveHtml(pick) : ''));
   // 회차 배지 — 한 블록에 회차가 섞였을 때만 loadHousingUnits가 zfRoundLabel을 붙인다.
   // 🔴 「2026-07-06 회차」라고만 쓰면 어느 쪽이 지금 것인지 모르므로 이번/지난을 함께 적고 색을 가른다.
   const roundBadge = u.zfRoundLabel
