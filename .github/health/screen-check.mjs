@@ -884,10 +884,15 @@ try {
       ${ROUTE_LHC_SQL}
       agg as (select aid, count(*) n, bool_or(x <= t.d and t.d <= y) inwin, bool_or(x <= t.d and t.d <= y and x = fx) infirst, bool_or(lhc) lhc,
                      max(y) filter (where x <= t.d and t.d <= y) cur, max(y) lst, (select d from today) td from isl2, today t group by aid)
+      -- 🔴 2026-11-30(판 Q · 원칙 33) — 화면은 오늘 끝나는 마지막 아닌 창을 원문 끝 시각 뒤 「끝난 창」으로 센다(zfWinEnded — 판 L 상세 틱과 같은 축).
+      --    끝 시각은 화면만 읽으므로(경로·일정 period_text) 그런 창 안 카드(edge ∧ kind 'in')는 그날 건너뛴다 — win_pick 의 edge 와 같은 규칙.
+      --    LH 상태 「마감」 첫 창(kind 'gap')은 끝 시각 앞뒤 모두 차수 사이라 그대로 잰다.
+      , agg2 as (select a.*, (cur = td and cur < lst) edge from agg a)
       select coalesce(json_agg(json_build_object('aid', aid,
                'kind', case when inwin and not (${process.env.SIMULATE === 'route_cur_lh' ? 'false' : 'true'} and infirst and lhc) then 'in' else 'gap' end,
                'cur', cur, 'days', cur - td) order by aid), '[]'::json) j
-        from agg where n >= 2 and (not inwin or cur < lst)`)
+        from agg2 where n >= 2 and (not inwin or cur < lst)
+         and not (edge and not (${process.env.SIMULATE === 'route_cur_lh' ? 'false' : 'true'} and infirst and lhc))`)
     const want = cq.j || []
     const got = await page.evaluate(([want, sim]) => {
       if (typeof zfRouteCurEnd !== 'function') return { err: 'zfRouteCurEnd 없음' }

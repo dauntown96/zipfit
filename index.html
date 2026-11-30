@@ -2713,7 +2713,9 @@ const zfPhaseShort = t => String(t || '').replace(/\s*\(\s*/g, '(').replace(/\s*
 function zfRouteGap(row){
   const W = zfRouteWins(row);
   if(!W) return null;
-  const inI = W.merged.findIndex(m => m.x <= W.today && W.today <= m.y);
+  // 🔴 2026-11-30(우편함 「표시층 — 판 Q」 · 기준 ①) — 「창 안」은 판 L 상세 틱과 같은 축(zfWinEnded — 오늘이 그 창 마지막 날이고 원문 끝 시각이 지났으면 끝난 창).
+  //    끝 시각 뒤에는 다음 창이 있으면 차수 사이(「다음 접수 MM-DD」) · 없으면 마감 — …21003 11-30 17:00 뒤 목록이 「이번 차수 오늘 마감」(접수 중)을 말했다. 끝 시각 모르는 창은 종전 날짜 축.
+  const inI = W.merged.findIndex(m => m.x <= W.today && W.today <= m.y && !zfWinEnded(row, m, W.today));
   let nxt;
   if(inI >= 0){
     if(!(inI === 0 && W.merged.length > 1 && String((row && row.source) || '') === 'LH' && statusSaysClosed(row))) return null;
@@ -2735,7 +2737,7 @@ function zfRouteGapTail(gap){ return gap ? [gap.phase, gap.route].filter(Boolean
 function zfRouteCurEnd(row){
   const W = zfRouteWins(row);
   if(!W) return null;
-  const i = W.merged.findIndex(m => m.x <= W.today && W.today <= m.y);
+  const i = W.merged.findIndex(m => m.x <= W.today && W.today <= m.y && !zfWinEnded(row, m, W.today));   // 🔴 판 Q — 끝 시각 지난 오늘 창은 「이번 차수」가 아니다(zfRouteGap 과 같은 축)
   return i >= 0 && i < W.merged.length - 1 ? W.merged[i].de : null;
 }
 // 마감까지 셀 날 — 지금 창 끝(zfRouteCurEnd)이 카드의 열린 마감(zfSoonestOpenEnd)보다 이르면 그 날.
@@ -2895,6 +2897,15 @@ function zfEndHmAt(row, key){
   const e = zfEndHmOf(key === undefined ? zfDedupKey(row['공고명'] ?? row.title) : key, day);
   return e ? Date.parse(day + 'T' + e.hm + ':00+09:00') : null;
 }
+// 🔵 2026-11-30(판 Q) — 오늘 끝나는 차수 창(마지막 창 아님)의 원문 끝 시각(ms) · 없으면 null — 열어 둔 목록을 그 시각에 다시 그린다.
+function zfWinEndAtToday(row){
+  const W = zfRouteWinsAll(row);
+  if(!W) return null;
+  const m = W.merged.find((w, i) => i < W.merged.length - 1 && w.y === W.today);
+  if(!m) return null;
+  const e = zfEndHmOf(zfDedupKey(row['공고명'] ?? row.title), m.de);
+  return e ? Date.parse(m.de + 'T' + e.hm + ':00+09:00') : null;
+}
 // 열어 둔 채 시각이 지나면 상태를 다시 센다(1분마다 · 지난 1분 사이에 끝 시각이 든 카드가 있을 때만 다시 그린다 — 요청 0).
 let zfEndHmT = null, zfEndHmLast = 0;
 function zfEndHmWatch(){
@@ -2904,7 +2915,7 @@ function zfEndHmWatch(){
     const now = Date.now(), prev = zfEndHmLast;
     zfEndHmLast = now;
     const rows = typeof noticeData !== 'undefined' ? noticeData : [];
-    if(!rows.some(n => { const t = zfEndHmAt(n); return t && t > prev && t <= now; })) return;
+    if(!rows.some(n => [zfEndHmAt(n), zfWinEndAtToday(n)].some(t => t && t > prev && t <= now))) return;   // 🔵 판 Q — 차수 창 끝 시각도(마지막 아닌 창)
     if(noticeLoaded) applyNoticeFiltersAndRender(noticePage);
     zfRerenderRecIfVisible();
     const m4 = document.getElementById('main4');
