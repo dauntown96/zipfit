@@ -24,8 +24,11 @@
   숫자 잎은 기본이 「셈」이고, 이름이 값 꼴(med·lo·hi·rate·pct 등 — VALUE_KEY)이거나 기준선 파일별 value_keys 정규식에
   맞으면 「값」이다. 셈 꼴 이름(with_·n_·…_n·anns·rows — COUNT_KEY)은 끝이 rate여도 셈이다(예 with_rate).
   날짜 꼴 문자열(대조 기간의 끝 등)은 움직여도 판정에 넣지 않고 「날짜」로만 적는다.
+  분포 잎(med·lo·hi·min·max·avg·ratio — DIST_KEY)은 파일별 허용 폭(TOLERANCE · 기준선 value_tolerance) 안이면
+  「값 흔들림(폭 안)」으로만 적고 「값·결론이 바뀜」에 넣지 않는다 · 셈 잎은 폭이 없다(2026-11-30 6차).
+  표 끝 열 「사전 칸 키」는 📚 「근거 공고 수」 칸이 가리키는 잎과 그 지금 값(DICT_KEY에 적힌 파일만).
   판정 순서: 오류 > 값·결론이 바뀜(값 잎·문자열 잎이 바뀜 · 값 잎이 사라짐 · 0이던 셈이 0이 아니게 됨) > 줄어듦(셈 잎이 줄거나 사라짐)
-  > 수만 늘어남(셈 잎이 늘거나 새 잎) > 같음.
+  > 값 흔들림(폭 안) > 수만 늘어남(셈 잎이 늘거나 새 잎) > 같음.
 - 덤프 대조(--dump-old): 로컬 PostgreSQL(16 · 아래 준비)에 두 덤프의 쓰이는 표만 old·new 스키마로 올리고(pgdumplib),
   줄어든 잎마다 「old에서 공고 X의 행만 new 것으로 바꾸면 그 잎이 주는가」를 후보마다 본다(트랜잭션 롤백).
   후보 = old에 있던 공고 중 쓰이는 표의 행이(시각 칸 빼고) 두 덤프 사이에 바뀐 공고 · 64개씩 무리째 바꿔 보고 줄면 반으로 나눈다.
@@ -64,6 +67,19 @@ WRITE_WORDS = re.compile(r"\b(insert|update|delete|alter|drop|create|grant|revok
 VALUE_KEY = re.compile(r"(^|_)(med|median|avg|mean|lo|hi|min|max|rate|pct|ratio|v)$|중앙|이율|비율|금액|배$", re.I)
 # 🔵 2026-11-30(5차) — 셈 이름이 먼저 이긴다: with_rate(이율이 있는 공고 수)처럼 끝이 rate여도 앞이 with_·n_·cnt_면 셈이다.
 COUNT_KEY = re.compile(r"^(with|without|n|cnt|count|num)_|_(n|cnt|count|anns|rows)$|^(n|anns|rows)$", re.I)
+# 🔵 2026-11-30(6차) — 분포 잎(중앙값·하한·상한·최대·평균·비율)에만 파일별 허용 폭. 셈 잎·이율·백분율(rate·pct)은 폭 0.
+#   근거: 4차(11-25) → 5차(11-30) ㎡당 전국 유형 중앙값이 한 회차에 0~4.5% 움직였다(국민 3623→3716 +2.6% · 매입 4999→4913 −1.7% ·
+#   영구 2913→2825 −3.0% · 행복 5128→4899 −4.5% · SH 9963 그대로) — 새 공고가 들어와 표본이 바뀐 흔들림이다. 5%를 넘는 움직임(예 경기
+#   영구 중앙값 5569→2622)은 지금처럼 「값·결론이 바뀜」. 폭은 비율(|지금−이전| ≤ 폭 × |이전|) · 기준선 파일별 value_tolerance가 있으면 그것이 이긴다.
+DIST_KEY = re.compile(r"(^|_)(med|median|lo|hi|min|max|avg|mean|ratio)$", re.I)
+TOLERANCE = {"rent-per-sqm.sql": 0.05, "permanent-group-ga-na.sql": 0.05, "permanent-vacancy-wait.sql": 0.05}
+# 🔵 2026-11-30(6차) — 📚 사전 「근거 공고 수」 칸이 가리키는 잎(그 개념이 실제로 나온 공고 수 — 모수가 아니다). 11-18 기준선 값과
+#   사전 칸 값이 한 잎에서만 같았던 파일만 적는다(여러 잎이 같았거나 맞는 잎이 없던 파일은 적지 않는다 — 6차 회신 표 2).
+DICT_KEY = {
+    "asset-birth-bonus.sql": "any", "eligibility-base-date.sql": "조사기준일", "income-household-bonus.sql": "2인10p",
+    "max-stay-happy-elderly.sql": "고령주거급여20", "national-50sqm-rank.sql": "50이원", "rewin-restriction.sql": "재당첨제한",
+    "sh-recruiting-not-open.sql": "모집중_but_ended_keys",
+}
 
 
 # ── 실행 ─────────────────────────────────────────────────────────────
@@ -212,11 +228,16 @@ def is_value_path(path: str, extra: re.Pattern | None) -> bool:
     return bool(VALUE_KEY.search(last)) and not COUNT_KEY.search(last)
 
 
-def compare(base_res, now_res, value_keys: str | None = None) -> dict:
+def within_tol(path: str, a, c, tol: float) -> bool:
+    last = re.sub(r"\[[^\]]*\]", "", path).split(".")[-1]
+    return bool(tol and is_num(a) and is_num(c) and a != 0 and DIST_KEY.search(last) and abs(c - a) <= tol * abs(a))
+
+
+def compare(base_res, now_res, value_keys: str | None = None, tol: float = 0.0) -> dict:
     extra = re.compile(value_keys) if value_keys else None
     b, _ = flatten(base_res)
     n, _ = flatten(now_res)
-    up, down, changed, added, removed, dates = [], [], [], [], [], []
+    up, down, changed, added, removed, dates, wobble = [], [], [], [], [], [], []
     for p in sorted(set(b) | set(n)):
         if any(isinstance(x.get(p), str) and DATE_LIKE.match(x.get(p)) for x in (b, n)):
             if b.get(p) != n.get(p):
@@ -232,17 +253,22 @@ def compare(base_res, now_res, value_keys: str | None = None) -> dict:
                     changed.append((p, b[p], n[p]))  # 「0」(없음)이던 셈이 생김 — 「없다」는 결론이 깨진다
                 else:
                     (up if n[p] > b[p] else down).append((p, b[p], n[p]))
+            elif within_tol(p, b[p], n[p], tol):
+                wobble.append((p, b[p], n[p]))  # 분포 잎이 폭 안에서 움직임 — (가)에 넣지 않는다
             else:
                 changed.append((p, b[p], n[p]))
     if changed:
         verdict = "값·결론이 바뀜"
     elif down or removed:
         verdict = "줄어듦"
+    elif wobble:
+        verdict = "값 흔들림(폭 안)"
     elif up or added:
         verdict = "수만 늘어남"
     else:
         verdict = "같음"
-    return {"verdict": verdict, "up": up, "down": down + removed, "changed": changed, "added": added, "dates": dates}
+    return {"verdict": verdict, "up": up, "down": down + removed, "changed": changed, "added": added, "dates": dates,
+            "wobble": wobble}
 
 
 def fmt(x) -> str:
@@ -266,6 +292,14 @@ def head_values(res, limit=6) -> str:
     return s + (" …" if len(pick) > limit else "")
 
 
+def dict_key(name: str, res) -> str:
+    k = DICT_KEY.get(name)
+    if not k:
+        return "—"
+    leaves, _ = flatten(res)
+    return f"{k} {fmt(leaves.get(k))}"
+
+
 def report(now: dict, base: dict | None) -> tuple[str, dict]:
     rows, verdicts = [], {}
     bfiles = (base or {}).get("files", {})
@@ -273,15 +307,16 @@ def report(now: dict, base: dict | None) -> tuple[str, dict]:
         r = now[name]
         if r["status"] != "ok":
             v = "오류" if r["status"] == "error" else "시간 초과"
-            rows.append(f"| {name} | {v} | {fmt(r.get('seconds'))} | {r.get('error', '')[:120]} | — |")
+            rows.append(f"| {name} | {v} | {fmt(r.get('seconds'))} | {r.get('error', '')[:120]} | — | — |")
             verdicts[name] = {"verdict": v}
             continue
         bf = bfiles.get(name)
         if not bf or bf.get("status") != "ok":
-            rows.append(f"| {name} | 기준선 없음 | {fmt(r['seconds'])} | {head_values(r['result'])} | — |")
+            rows.append(f"| {name} | 기준선 없음 | {fmt(r['seconds'])} | {head_values(r['result'])} | — | {dict_key(name, r['result'])} |")
             verdicts[name] = {"verdict": "기준선 없음"}
             continue
-        c = compare(bf["result"], r["result"], bf.get("value_keys"))
+        tol = bf.get("value_tolerance", TOLERANCE.get(name, 0.0))
+        c = compare(bf["result"], r["result"], bf.get("value_keys"), tol)
         note = []
         if bf.get("sha256") != r.get("sha256"):
             note.append("⚠️ 파일 바뀜")
@@ -289,13 +324,15 @@ def report(now: dict, base: dict | None) -> tuple[str, dict]:
             note.append("값 " + short(c["changed"]))
         if c["down"]:
             note.append("줄어듦 " + short(c["down"]))
+        if c["wobble"]:
+            note.append(f"흔들림(폭 {tol:.0%} 안) " + short(c["wobble"], 3))
         if c["dates"]:
             note.append("날짜 " + short(c["dates"], 2))
         if c["up"] or c["added"]:
             note.append(f"늘어남 {len(c['up'])} · 새 잎 {len(c['added'])}")
-        rows.append(f"| {name} | {c['verdict']} | {fmt(r['seconds'])} | {head_values(r['result'])} | {' / '.join(note) or '—'} |")
+        rows.append(f"| {name} | {c['verdict']} | {fmt(r['seconds'])} | {head_values(r['result'])} | {' / '.join(note) or '—'} | {dict_key(name, r['result'])} |")
         verdicts[name] = c
-    md = ["| SQL 파일 | 차이 | 초 | 지금 핵심 값(맨 위 잎) | 바뀐 잎 |", "|---|---|---|---|---|", *rows]
+    md = ["| SQL 파일 | 차이 | 초 | 지금 핵심 값(맨 위 잎) | 바뀐 잎 | 사전 칸 키(DICT_KEY) |", "|---|---|---|---|---|---|", *rows]
     tally = {}
     for v in verdicts.values():
         tally[v["verdict"]] = tally.get(v["verdict"], 0) + 1
@@ -564,8 +601,9 @@ def main():
         if a.only:  # 일부만 돌렸으면 나머지 파일의 기준선은 그대로 둔다
             run_doc["files"] = {**keep, **now}
         for k, v in now.items():
-            if keep.get(k, {}).get("value_keys"):
-                v["value_keys"] = keep[k]["value_keys"]
+            for cfg in ("value_keys", "value_tolerance"):
+                if keep.get(k, {}).get(cfg) is not None:
+                    v[cfg] = keep[k][cfg]
         a.baseline.write_text(json.dumps(run_doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"\n기준선 저장: {a.baseline.relative_to(ROOT)}", file=sys.stderr)
     if any(v.get("status") != "ok" for v in now.values()):
