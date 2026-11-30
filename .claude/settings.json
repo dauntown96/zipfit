@@ -47,7 +47,21 @@
       "mcp__5b603e7b-dfe4-40fe-b38f-d15bec602bff__create_edge_function_secret",
       "mcp__2360c257-2317-4276-beb1-6c477e3ecafe",
       "mcp__d75e71b7-d27e-4368-8230-45be44203256",
-      "mcp__902f9056-3741-4964-876e-d160d563e186"
+      "mcp__902f9056-3741-4964-876e-d160d563e186",
+      "mcp__d75e71b7-d27e-4368-8230-45be44203256",
+      "mcp__902f9056-3741-4964-876e-d160d563e186",
+      "Bash(sudo:*)",
+      "Bash(su:*)",
+      "Bash(ssh:*)",
+      "Bash(scp:*)",
+      "Bash(chmod 777:*)",
+      "Bash(chmod -R 777:*)",
+      "Bash(dd:*)",
+      "Bash(mkfs:*)",
+      "Bash(rm -rf /:*)",
+      "Bash(rm -rf ~:*)",
+      "Bash(rm -rf /home/user/zipfit:*)",
+      "Bash(rm -rf /home/user/zipfit-backup:*)"
     ]
   },
   "hooks": {
