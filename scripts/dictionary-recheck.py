@@ -26,7 +26,8 @@
   날짜 꼴 문자열(대조 기간의 끝 등)은 움직여도 판정에 넣지 않고 「날짜」로만 적는다.
   분포 잎(med·lo·hi·min·max·avg·ratio — DIST_KEY)은 파일별 허용 폭(TOLERANCE · 기준선 value_tolerance) 안이면
   「값 흔들림(폭 안)」으로만 적고 「값·결론이 바뀜」에 넣지 않는다 · 셈 잎은 폭이 없다(2026-11-30 6차).
-  표 끝 열 「사전 칸 키」는 📚 「근거 공고 수」 칸이 가리키는 잎과 그 지금 값(DICT_KEY에 적힌 파일만).
+  표 끝 열 「사전 칸 키」는 📚 「근거 공고 수」 칸이 가리키는 잎과 그 지금 값 — SQL 이 dict_n 잎을 내면 그것(2026-11-30 서른넷째 · 5파일) · 아니면 DICT_KEY에 적힌 파일만.
+- 빠른 HTTP 502(1초 안)는 30초 쉬고 한 번 더 · 두 번째도 502면 「오류(502)」 · 느린 502는 「시간 초과」(2026-11-30 서른넷째).
   판정 순서: 오류 > 값·결론이 바뀜(값 잎·문자열 잎이 바뀜 · 값 잎이 사라짐 · 0이던 셈이 0이 아니게 됨) > 줄어듦(셈 잎이 줄거나 사라짐)
   > 값 흔들림(폭 안) > 수만 늘어남(셈 잎이 늘거나 새 잎) > 같음.
 - 덤프 대조(--dump-old): 로컬 PostgreSQL(16 · 아래 준비)에 두 덤프의 쓰이는 표만 old·new 스키마로 올리고(pgdumplib),
@@ -97,26 +98,46 @@ def wait_allowed():
         time.sleep(15)
 
 
+# 🔵 2026-11-30(우편함 「코드·운영 — 서른넷째」 2) — 빠른 502(1초 안 · 프록시가 곧바로 돌려준 꼴)는 30초 쉬고 한 번 더 부른다.
+#   두 번째도 502면 「오류(502)」(status error) — 종전엔 모든 502를 「시간 초과」로 적어 느린 질의와 섞였다.
+#   느린 502(1초 넘음 · 프록시 30초 끊김 꼴)는 종전대로 「시간 초과」. 시험은 _POST · _SLEEP 을 바꿔 끼운다(dictionary-recheck.test.py).
+FAST_502_SEC = 1.0
+RETRY_502_WAIT = 30
+_POST = None
+_SLEEP = time.sleep
+
+
 def run_sql(sql: str, timeout: float) -> dict:
     import requests  # 클라우드 컨테이너: HTTPS_PROXY · REQUESTS_CA_BUNDLE을 저절로 쓴다
+    post = _POST or requests.post
 
     headers = {"Content-Type": "application/json"}
     tok = os.environ.get("SUPABASE_ACCESS_TOKEN")
     if tok:
         headers["Authorization"] = f"Bearer {tok}"
     t0 = time.time()
-    for attempt in range(3):  # 연결이 끊기면(프록시 reset 등) 두 번까지 다시 — 읽기만이라 되풀이해도 안전하다
-        try:
-            r = requests.post(API, data=json.dumps({"query": sql}, ensure_ascii=False).encode("utf-8"),
-                              headers=headers, timeout=timeout)
-            break
-        except requests.exceptions.Timeout:
-            return {"status": "timeout", "seconds": round(time.time() - t0, 1)}
-        except requests.exceptions.ConnectionError as e:
-            if attempt == 2:
-                return {"status": "error", "seconds": round(time.time() - t0, 1),
-                        "error": f"연결 실패 3회: {type(e).__name__}"}
-            time.sleep(10 * (attempt + 1))
+    retried_502 = False
+    while True:
+        t1 = time.time()
+        for attempt in range(3):  # 연결이 끊기면(프록시 reset 등) 두 번까지 다시 — 읽기만이라 되풀이해도 안전하다
+            try:
+                r = post(API, data=json.dumps({"query": sql}, ensure_ascii=False).encode("utf-8"),
+                         headers=headers, timeout=timeout)
+                break
+            except requests.exceptions.Timeout:
+                return {"status": "timeout", "seconds": round(time.time() - t0, 1)}
+            except requests.exceptions.ConnectionError as e:
+                if attempt == 2:
+                    return {"status": "error", "seconds": round(time.time() - t0, 1),
+                            "error": f"연결 실패 3회: {type(e).__name__}"}
+                _SLEEP(10 * (attempt + 1))
+        if r.status_code == 502 and time.time() - t1 < FAST_502_SEC:
+            if not retried_502:
+                retried_502 = True
+                _SLEEP(RETRY_502_WAIT)
+                continue
+            return {"status": "error", "seconds": round(time.time() - t0, 1), "error": "오류(502) — 빠른 502 두 번(30초 쉬고 다시 불러도)"}
+        break
     sec = round(time.time() - t0, 1)
     if r.status_code == 502 or (r.status_code >= 500 and "upstream" in r.text):
         return {"status": "timeout", "seconds": sec, "error": f"HTTP {r.status_code}"}
@@ -293,6 +314,9 @@ def head_values(res, limit=6) -> str:
 
 
 def dict_key(name: str, res) -> str:
+    # 🔵 2026-11-30(서른넷째 1) — SQL 이 dict_n 잎을 직접 내면 그것이 사전 칸 값이다(DICT_KEY 보다 먼저).
+    if isinstance(res, dict) and "dict_n" in res:
+        return f"dict_n {fmt(res['dict_n'])}"
     k = DICT_KEY.get(name)
     if not k:
         return "—"
