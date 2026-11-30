@@ -8,6 +8,9 @@ import { parseList, parseTotalPages, parseDetail, applyWindow, winnerDate, sigun
 const read = (f) => readFileSync(new URL(`./testdata/${f}`, import.meta.url), 'utf8')
 const l50 = read('gh-sr7150-list-p1.html'), l55 = read('gh-sr7155-list-p1.html')
 const d811 = parseDetail(read('gh-sr7150-detail-811.html')), d792 = parseDetail(read('gh-sr7155-detail-792.html'))
+// 2026-11-30(우편함 「코드·운영 — 서른째」 1) — 상세 855(매입 · 공급일정 없음 · 안내사항 「□ 접수기간」 순위별 두 줄 · 2026-11-30 11:4x KST 받음 · 공개 공고 페이지)
+const d855 = parseDetail(read('gh-sr7155-detail-855.html'))
+const nbox = (lines) => parseDetail('<div class="bg_box"> <span> □ 대상주택 : 매입<br/>' + lines.join('<br/>') + '<br/>□ 신청자격 : …</span></div>')
 const r50 = parseList(l50, 'sr7150'), r55 = parseList(l55, 'sr7155')
 
 const sched = (lines) => '<ul class="bul_list mt10">' + lines.map(([k, v]) => `<li class="mt5"><span><b>${k} : </b>${v}</span></li>`).join('') + '</ul>'
@@ -17,6 +20,13 @@ const two = parseDetail(sched([['온라인접수기간', '2026.10.26 10:00 ~ 202
 const diff = parseDetail(sched([['온라인접수기간', '2026.10.26 10:00 ~ 2026.10.28 17:00']]) + sched([['온라인접수기간', '2026.11.02 10:00 ~ 2026.11.04 17:00']]))
 
 const cases = [
+  ['상세 855 — 안내사항 접수기간 두 줄(순위별)', d855.noticeWindows, [{ kind: '1순위', raw: '26.12.09.(수) 10:00~17:00' }, { kind: '2, 3순위', raw: '26.12.10.(목) 10:00 ~ 26.12.11.(금) 17:00' }]],
+  ['상세 855 — 창 = 첫 시작 ~ 마지막 끝(두 자리 연도 · 하루 창 · 시각 버림)', applyWindow(d855).window, { start: '2026-12-09', end: '2026-12-11' }],
+  ['안내사항 — 한 줄이라도 못 읽으면 null', applyWindow(nbox(['□ 접수기간', ' ○ 1순위 : 26.12.09.(수) 10:00~17:00', ' ○ 2순위 : 추후 안내'])).window, null],
+  ['안내사항 — 네 자리 연도 범위 한 줄', applyWindow(nbox(['□ 접수기간', ' ○ 온라인 : 2026.12.01 10:00 ~ 2026.12.03 17:00'])).window, { start: '2026-12-01', end: '2026-12-03' }],
+  ['안내사항 — 「□ 접수기간」 아래가 아니면 읽지 않음', [nbox(['□ 계약기간', ' ○ 계약 : 26.12.20.(일) 10:00~17:00']).noticeWindows, applyWindow(nbox(['□ 계약기간', ' ○ 계약 : 26.12.20.(일) 10:00~17:00'])).window], [[], null]],
+  ['안내사항 — 공급일정 줄이 있으면 공급일정이 이긴다', applyWindow(parseDetail(sched([['온라인접수기간', '2026.10.26 10:00 ~ 2026.10.28 17:00']]) + '<div class="bg_box"> <span>□ 접수기간<br/> ○ 1순위 : 26.12.09.(수) 10:00~17:00<br/></span></div>')).window, { start: '2026-10-26', end: '2026-10-28' }],
+  ['상세 792 — 안내사항에 접수기간 없음 → 줄 0', d792.noticeWindows, []],
   ['임대 목록 쪽 수(맨끝으로)', parseTotalPages(l50), 26],
   ['매입 목록 쪽 수(쪽 하나)', parseTotalPages(l55), 1],
   ['임대 목록 10행 · 식별자는 data-pbancNo(번호 칸 1~10 아님)', r50.map(r => r.pbancNo), ['839', '811', '808', '801', '809', '800', '793', '790', '783', '788']],
