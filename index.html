@@ -515,6 +515,11 @@ body.theme-dark .hu-x-chip{background:#1f2229;border-color:#2c2f38;color:var(--i
 .hu-ug-area{color:#888;flex:0 0 auto}
 .hu-ug-price{color:#333;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .hu-sqm{color:#6a6a6a;font-size:var(--t-xs);white-space:nowrap}
+.zf-round-off{display:block;margin-top:4px;font-weight:400;font-size:var(--t-xs);color:var(--ink-2)}   /* 🔵 판 L 시안 7 B — 금회 한정 원문(누름 펼침) */
+.zf-round-off summary{cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:var(--hit);display:flex;align-items:center}
+.zf-round-off[open] summary{white-space:normal}
+.zf-round-off span{display:block}
+.zf-round-off-cat{color:var(--ink-3)}
 .zf-rent-note{display:block;color:var(--ink-3,#5F5F57)}   /* 🔵 2026-11-30 판 L 시안 1 C — 판정어 기준 한 줄 */
 body.theme-dark .zf-rent-note{color:var(--ink-3,#9aa0aa)}
 .zf-rent-basis{color:var(--ink-3,#5F5F57)}   /* 🔵 2026-11-10(12월 재편 ④ ①) — #777(4.48:1) 은퇴 · 보조 글자 토큰 */
@@ -11761,7 +11766,7 @@ function zfDocsFromPolicies(rows, id){
 function loadPreciseEligibility(annId, detailEl, id, useGroup){
   if(!annId) return;
   const ownerAnn = zfCardAnn(id);
-  resolveAnnouncementIds(annId, useGroup).then(ids => fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?${idFilterFor(ids)}&order=supply_form,rank,seq`, {
+  Promise.all([resolveAnnouncementIds(annId, useGroup), zfLoadRankOnly().catch(() => null)]).then(([ids]) => fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?${idFilterFor(ids)}&order=supply_form,rank,seq`, {   // 🔵 판 L 시안 7 B — 금회 한정 원문 문장을 먼저
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   }).then(r => r.ok ? r.json() : null).then(rows => Promise.all([
     zfRoundsIfOrphan(rows, annId, ids, useGroup, id),
@@ -11819,7 +11824,11 @@ function loadPreciseEligibility(annId, detailEl, id, useGroup){
         //    값이 없으면 순위만 · 둘 다 없으면 머리 줄을 그리지 않는다(단지 칩이 있으면 칩만).
         const sf = r.supply_form ? escapeHtml(r.supply_form) : '';
         const rk = r.rank ? `${escapeHtml(String(r.rank))}순위` : '';
-        const headTxt = [sf, rk].filter(Boolean).join(' · ');
+        // 🔵 2026-11-30(우편함 「표시층 — 판 L」 시안 7 = B · 다운님 11-26 10:38 · 병합은 금회 한정 열린 공고가 들어올 때) — this_round_open = false 행 머리에
+        //    원문 문장 그대로(정책 행 「금회 … 순위에 한함」 — zfRankOnlyFor · 매칭이 쓰는 같은 길)를 누름 펼침으로. 원문 문장을 못 받았으면 표지 없음(짓지 않는다).
+        const ro = r.this_round_open === false ? (zfRankOnlyFor(r.announcement_id || annId, '') || zfRankOnlyFor(annId, '')) : null;
+        const roHtml = ro && ro.rest ? `<details class="zf-round-off" onclick="event.stopPropagation()"><summary>${escapeHtml(ro.rest)}</summary>${ro.first ? `<span>${escapeHtml(ro.first)}</span>` : ''}<span class="zf-round-off-cat">${escapeHtml(ro.cat)}</span></details>` : '';
+        const headTxt = [sf, rk].filter(Boolean).join(' · ') + roHtml;
         const incomeExempt = r.income_limit_exempt === true;
         const assetExempt = r.asset_limit_exempt === true;
         // 🔴 척도 없이 「소득 150%」만 적으면 사용자가 도시근로자 기준으로 읽는다(2026-09-18).
