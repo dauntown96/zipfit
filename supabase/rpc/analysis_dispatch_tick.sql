@@ -100,7 +100,7 @@ declare
   cfg public.analysis_dispatch_config%rowtype;
   rr record;
   resp record;
-  n_new int := 0; n_drop int := 0; n_ready int := 0; n_resolved int := 0;
+  n_new int := 0; n_drop int := 0; n_ready int := 0; n_resolved int := 0; n_same int := 0;
   w_last timestamptz; r_first timestamptz; any_ret boolean; last_done int; nx_at timestamptz; any_next boolean;
   n_sent int := 0; n_fu int := 0; n_fu_sent int := 0;
   v_reason text; v_url text; v_tok text; v_run bigint; v_rid bigint;
@@ -288,6 +288,39 @@ begin
              and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))
       and not public.get_revision_analysis_done(r.announcement_id)
   ),
+  -- 🔵 2026-11-30(우편함 「코드·운영 — 서른째」 3 · 다운님 판정 11:37 정정 줄이기 안 (다)) — 정정본 첨부 전부의 sha 가 원공고(같은 묶음 · 완료 계열 분석 · 소급 밖)
+  --   첨부 sha 와 모두 같으면(revision_same_attachments) 루틴을 부르지 않는다: ① 정정본 분석 행(원공고 상태·폴더 · pending 에 「정정 — 첨부 내용 같음(sha) · 정정사유」)
+  --   ② 대기열 행 done(「첨부 같음 — 세션 없음」). get_revision_analysis_done 이 참이 되어 다음 판정부터 정정 몫이 아니다 — 지금 정정 몫이 끝에 하는 쓰기와 같은 끝 상태.
+  --   sha 가 없거나 하나라도 다르면 · 정정본에 분석 행이 이미 있으면(보류·실패 등) 종전 길(대기열 → 루틴 reverify 「정정공고」).
+  rsame as materialized (
+    select x.announcement_id, x.title, x.apply_start, x.apply_end, x.k, s.orig
+      from rcand x cross join lateral (select public.revision_same_attachments(x.announcement_id) as orig) s
+     where s.orig is not null
+       and not exists (select 1 from public.announcement_analysis z where z.announcement_id = x.announcement_id)
+  ),
+  same_ana as (
+    insert into public.announcement_analysis (announcement_id, status, analyzed_at, batch_label, drive_folder_id, pending_fields)
+    select r.announcement_id, o.status, now(), to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM-DD') || '-발송기-정정첨부같음', o.drive_folder_id,
+           coalesce(o.pending_fields, '{}'::text[])
+             || array[to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM-DD') || ' 정정 — 첨부 내용 같음(sha) · 정정사유: '
+                      || coalesce(nullif(btrim(a.revision_note), ''), '(정정사유 칸 비어 있음)') || ' · 원공고 ' || r.orig || ' 분석 그대로(세션 없음)']
+      from rsame r
+      join public.announcement_analysis o on o.announcement_id = r.orig
+      join public.announcements a on a.announcement_id = r.announcement_id
+    on conflict (announcement_id) do nothing
+    returning 1
+  ),
+  same_q as (
+    insert into public.analysis_dispatch_queue (group_key, apply_end, announcement_id, title, apply_start, phase, needs_promo, state, state_at, note)
+    select r.k, r.apply_end, r.announcement_id, r.title, r.apply_start,
+           case when r.apply_start > (now() at time zone 'Asia/Seoul')::date then '접수 전' else '접수 중' end, false, 'done', now(),
+           '첨부 같음 — 세션 없음(발송기 · 원공고 ' || r.orig || ' 첨부 sha 모두 같음)'
+      from rsame r
+    on conflict (group_key, apply_end) do update
+       set state = 'done', state_at = now(), announcement_id = excluded.announcement_id, run_id = null, note = excluded.note
+     where public.analysis_dispatch_queue.state in ('waiting', 'dropped')
+    returning 1
+  ),
   wcand as (
     select r.announcement_id, r.title, r.source, r.housing_type, r.apply_start, r.apply_end,
            r.k || ' #차수 ' || t.scope_text as k,
@@ -316,6 +349,7 @@ begin
     where not exists (select 1 from rcand x where x.announcement_id = c.announcement_id)
     union all
     select x.announcement_id, x.title, x.source, x.housing_type, x.apply_start, x.apply_end, x.k, true, false, false, null::text, false from rcand x
+     where not exists (select 1 from rsame s where s.announcement_id = x.announcement_id)
     union all
     select w.announcement_id, w.title, w.source, w.housing_type, w.apply_start, w.apply_end, w.k, false, false, true, w.wnote, false from wcand w
     union all
@@ -346,9 +380,10 @@ begin
        set state = 'dropped', state_at = now(), note = '더는 후보가 아님(분석됨 · 접수 창 밖 · 대표 바뀜)'
      where q.state = 'waiting'
        and not exists (select 1 from allc c where c.k = q.group_key and c.apply_end = q.apply_end)
+       and not exists (select 1 from rsame r where r.k = q.group_key and r.apply_end = q.apply_end)
     returning 1
   )
-  select (select count(*) from ins), (select count(*) from drp) into n_new, n_drop;
+  select (select count(*) from ins), (select count(*) from drp), (select count(*) from same_q) + 0 * (select count(*) from same_ana) into n_new, n_drop, n_same;
 
   -- ②-1 LH 첨부 경로 쓰임 가름(2026-11-05 · 2026-11-09 essential 은 거두지 않음 · 2026-11-09 뜻은 lh_file_policy 한 곳) —
   --   analysis_lh_file_hold(공고, 키)(= 정책 hold 'lh_file'(지금 paused) ∧ analysis_needs_lh_file — #차수 몫 포함)가 참인 몫의 ready 를 거둔다(발송 0 · 대기열 그대로)
