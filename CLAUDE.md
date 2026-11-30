@@ -179,8 +179,8 @@ diagnose() / matchHouses() / renderMatchResults(rows)
 12. **첨부문서(공고 원문·QnA 등)는 미리보기가 아니라 전체를 읽은 뒤에만 반영한다** — 정본은 스킬 `zipfit-notice-analysis` 절대원칙 1·3. 경위: `docs/history.md` 2026-07-08
 13. **git — 브랜치·push·병합** (2026-09-02 개정, ⑦ 「git·병합」 반영 · 2026-10-26 「`gh` 없음」 사실 줄 은퇴 — 원칙 장부 2회차 G249)
 - **지정 브랜치 지시문이 없는 세션** → 자가검증 통과 시 `main`에 직접 push.
-- **지정 브랜치 지시문이 붙은 세션** → 세션 브랜치에 push한 뒤 🔴 **Claude Code가 GitHub MCP로 PR 생성·병합까지 한다.** 다운님께 넘기지 않는다.
-  - 도구: `mcp__github__create_pull_request` → `mcp__github__merge_pull_request`.
+- **지정 브랜치 지시문이 붙은 세션** → 세션 브랜치에 push한 뒤 🔴 **Claude Code가 PR 생성·병합까지 한다.** 다운님께 넘기지 않는다.
+  - 도구: GitHub MCP(`mcp__github__create_pull_request` → `mcp__github__merge_pull_request`) 또는 `gh api`(REST — `POST repos/{owner}/{repo}/pulls` → `PUT …/pulls/{n}/merge`) — 세션에서 GitHub MCP가 빠지면 `gh api`로 같은 일(⑦ 5장 · 2026-11-30).
 - 🔴 **push는 완료가 아니다. 병합까지가 작업의 끝이다** — 스케줄 워크플로와 배포는 기본 브랜치 기준으로 돈다.
 - 🔴 **완료 보고에 병합 결과(PR 번호·병합 커밋)를 반드시 적는다.** 병합이 작업의 일부이므로 생략하지 않는다.
 - push 전에 **반드시 `git fetch origin main`** — 세션 시작 시 `origin/main` 원격추적 ref가 낡은 채로 seeding된다. 이걸 안 하면 `non-fast-forward` 거부를 환경 차단으로 오판한다.
