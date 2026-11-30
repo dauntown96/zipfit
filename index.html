@@ -9772,7 +9772,10 @@ function loadGroupRevisionNote(cardEl, id){
   resolveAnnouncementIds(annId, true, true).then(ids => fetch(
     `${SUPABASE_URL}/rest/v1/announcements?select=announcement_id,source,revision_note,revised_at,revised_at_source&${idFilterFor(ids)}`,
     { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
-  )).then(r => r.ok ? r.json() : []).then(rows => {
+  )).then(r => r.ok ? r.json() : null).then(rows => {
+    // 🔴 2026-11-30(우편함 「표시층 — 판 M」 6 · 백로그 「로더 네 곳」 · PR #165 처방) — HTTP 실패(null)는 정상 0행과 가른다:
+    //    실패를 빈 배열로 바꾸면 아래가 「정정 사유가 제공되지 않았어요」를 그렸다(사유가 있는데도 — 틀린 문장). 실패면 아무것도 쓰지 않는다.
+    if(rows === null){ console.warn('ZipFit 정정사유 로드 실패(HTTP) — 안내를 그리지 않는다'); return; }
     const note = pickGroupRevisionNote(rows);
     if(note){
       cardEl.dataset.revisionNoteFull = note;
@@ -10855,8 +10858,10 @@ function loadAnnouncementBlocks(annId, id, detailEl){
   });
   blkReq('get_announcement_sites')
     .then(r => r.ok ? r : blkReq('get_announcement_blocks'))
-    .then(r => r.ok ? r.json() : []).then(blocks => {
+    .then(r => r.ok ? r.json() : null).then(blocks => {
     if(!zfStillOurs(id, blkOwner)) return;
+    // 🔵 2026-11-30(판 M 6) — HTTP 실패(null)도 종전처럼 한 덩어리로 그린다(세대·사진 로더가 제 실패를 따로 가른다) · 실패를 0행과 섞지 않고 기록만 남긴다.
+    if(blocks === null) console.warn('ZipFit 블록 로드 실패(HTTP) — 한 덩어리로 그린다');
     if(!Array.isArray(blocks) || blocks.length < 2){
       loadHousingUnits(annId, detailEl, id, true);
       loadAnnouncementExtras(annId, detailEl, id, true);
@@ -14011,7 +14016,9 @@ function zfChkDocRows(id, cardEnd){
   if(zfChkDocCache.has(ck)) return zfChkDocCache.get(ck);
   const p = resolveAnnouncementIds(id, true).then(ids => Promise.all([fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=announcement_id,category,content_raw&category=match.${encodeURIComponent('서류|증명서')}&${idFilterFor(ids)}&order=seq`, {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
-  }).then(r => r.ok ? r.json() : []), fetchGroupRounds(ids, ids.length >= 2 && !!cardEnd)])).then(([rows, roundMap]) => {
+  }).then(r => r.ok ? r.json() : null), fetchGroupRounds(ids, ids.length >= 2 && !!cardEnd)])).then(([rows, roundMap]) => {
+    // 🔵 2026-11-30(판 M 6) — HTTP 실패(null)는 0행과 가른다: 종전에는 실패한 빈 배열이 캐시에 남아 다시 골라도 원문 제출서류를 영영 안 그렸다 → 실패는 캐시에서 빼고 이번만 빈 값(종전 일반 목록 그대로).
+    if(rows === null){ zfChkDocCache.delete(ck); return []; }
     const seen = new Set();
     rows = (Array.isArray(rows) ? rows : []).filter(r => r && r.category && !ZF_DOC_CAT_SKIP.test(r.category) && String(r.content_raw || '').trim());
     if(roundMap) rows = zfRoundRows(rows, cardEnd, zfRoundEndOf(roundMap));
@@ -17163,7 +17170,8 @@ async function zf12Load(rows){
     const bare = grp.filter(([id]) => { const I = zf12Info.get(id); return I && !I.heads.length && !I.res; });
     if(bare.length){
       const bIds = [...new Set(bare.flatMap(g => g[1]))];
-      const ek = await fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?select=announcement_id,gk:verification_requirements-%3E${encodeURIComponent('공급대상')}&${idFilterFor(bIds)}&verification_requirements-%3E${encodeURIComponent('공급대상')}=not.is.null`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : []).catch(() => []);
+      const ek = await fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?select=announcement_id,gk:verification_requirements-%3E${encodeURIComponent('공급대상')}&${idFilterFor(bIds)}&verification_requirements-%3E${encodeURIComponent('공급대상')}=not.is.null`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : null).catch(() => null);
+      if(ek === null) console.warn('ZipFit 공급대상 키 로드 실패(HTTP) — 「누가」 줄을 세우지 않는다');   // 🔵 2026-11-30(판 M 6) — 실패(null)와 0행을 가른다 · 둘 다 줄 없음(새 문구 0)
       bare.forEach(([id, ids]) => {
         const set = new Set(ids), out = [];
         (Array.isArray(ek) ? ek : []).filter(r => set.has(String(r.announcement_id))).forEach(r => {
