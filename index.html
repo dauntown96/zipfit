@@ -3692,7 +3692,7 @@ function zfRouteVerdict(rows, today){
   // ②-다 — 현장 마감이 하나(M)이고 인터넷·모바일 마감보다 이르며 오늘 ≤ M 일 때만
   const hes = [...new Set(groups.map(g => g.he).filter(Boolean))];
   let ie = '';
-  rs.forEach(r => { if(r.route === '인터넷·모바일' && r.end_date && r.end_date > ie) ie = r.end_date; });
+  rs.forEach(r => { if(zfRouteOnline(r) && r.end_date && r.end_date > ie) ie = r.end_date; });
   if(hes.length === 1 && ie && hes[0] < ie){
     const M = parseNoticeDate(hes[0]);
     const t = startOfLocalDay(today || zfNowLocal());
@@ -3718,11 +3718,15 @@ function zfRouteVerdict(rows, today){
 }
 // 🔵 2026-11-19(우편함 「표시층 — 기준 위반 고침」 1 · 조사 「처음 온 사람」 틀리게 성공 2) — 현장 줄 앞에 인터넷·모바일 접수 기간을 먼저(경로 행 날짜 그대로 · 경로 이름 원문 칸 그대로).
 //    인터넷 행이 없으면 빈 글자(현장만 받는 공고는 종전 그대로).
+// 🔵 2026-11-30(우편함 「코드·운영 — 서른둘째」 2) — 온라인 경로 = 「인터넷·모바일」 또는 「인터넷」(원문이 모바일 청약·신청 불가를 밝힌 PC 접수 · route CHECK 2026-11-30_05).
+function zfRouteOnline(r){ return !!r && (r.route === '인터넷·모바일' || r.route === '인터넷'); }
 function zfRouteInetLead(rs){
   let s = '', e = '';
-  (rs || []).forEach(r => { if(r.route !== '인터넷·모바일') return; if(r.start_date && (!s || r.start_date < s)) s = r.start_date; if(r.end_date && (!e || r.end_date > e)) e = r.end_date; });
+  const names = [];
+  (rs || []).forEach(r => { if(!zfRouteOnline(r)) return; if(names.indexOf(r.route) < 0) names.push(r.route); if(r.start_date && (!s || r.start_date < s)) s = r.start_date; if(r.end_date && (!e || r.end_date > e)) e = r.end_date; });
   if(!s || !e) return '';
-  return `인터넷·모바일 ${s === e ? zfMdDow(s) : zfMdDow(s) + '~' + zfMdDow(e)} · `;
+  // 경로 이름은 그 행 route 글자 그대로(종전엔 「인터넷·모바일」을 박아 썼다 — 「인터넷」 행이면 원문과 다른 이름이 섰다).
+  return `${names.join(' · ')} ${s === e ? zfMdDow(s) : zfMdDow(s) + '~' + zfMdDow(e)} · `;
 }
 // 현장 행 원문(비고 · 기간 칸)이 대상을 「…에 한하여」로 적었으면 그 구절을 원문 그대로 붙인다 · 없으면 빈 글자(추측 0).
 // 🔵 2026-11-23(우편함 「표시층 — 현장 접수 대상 꼬리를 target_text에서 …」 1) — 그 현장 행의 대상 칸(target_text — 분석이 원문 낱말 그대로 넣는다 ·
