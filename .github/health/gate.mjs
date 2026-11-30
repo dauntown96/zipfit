@@ -8,6 +8,7 @@
 //   db-apply(마이그레이션 적용 실패)는 이 점검 밖(db-migrations.yml)이고 라벨 그대로 멈춘다.
 export const HARD = new Map([
   ['fn_copy', 'DB 함수 정의 ≠ supabase/rpc/ 사본 — 분석이 쓰는 트리거·함수가 저장소가 아는 것과 다르다(검증한 적 없는 정의 위에 쓰게 된다)'],
+  ['trg_copy', 'DB 트리거 바인딩 ≠ supabase/rpc/triggers.sql — 분석이 쓰는 표의 보호 트리거(표·BEFORE/AFTER·WHEN·켜짐)가 저장소가 아는 것과 다르다'],
   ['simulate_hard', '「멈추는」 실패 흉내(수동 입력 simulate=fail_hard) — 관문 시험용'],
 ])
 

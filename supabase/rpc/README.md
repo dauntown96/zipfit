@@ -28,6 +28,7 @@ DB가 바뀐 줄 알게 된다 — 안 바뀐다.
   둘 다 본다(2026-10-07 Z-2 9 — 그 전에는 `public` 만 봤다).
 - `triggers.sql` — 트리거 **바인딩** 9건(2026-10-09 `pg_trigger` 실측 8 · 2026-11-19 `trg_policy_plain_stale_clear` 더함 · public · 내부 트리거 제외). 바인딩은 테이블에 걸리는 것이라 함수 파일에 넣지 않는다
   (`update_updated_at`은 두 테이블에 걸려 있다).
+  🔵 2026-11-30부터 `health-ops` 「트리거 바인딩 = triggers.sql」(`trg_copy` · 멈춤)이 매 회차 `pg_get_triggerdef` 줄과 이 파일 줄을 대조한다 — 트리거를 바꾸는 마이그레이션은 같은 PR에서 이 파일도 고친다(꺼진 트리거도 걸린다).
 
 ## ⚠️ 이 덤프는 권한(GRANT)을 담지 않는다
 
