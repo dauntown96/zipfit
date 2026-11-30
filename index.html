@@ -10224,7 +10224,7 @@ function fetchGroupRounds(ids, need){
 //    블록 모양 ID 는 종전대로 ID 하나가 한 칸이다 — 그 블록들의 값은 바뀌지 않는다.
 function fetchBlockRecruitSums(ids, siteIds){
   if(!Array.isArray(ids) || ids.length === 0) return Promise.resolve(null);
-  return fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,building_name,unit_group,group_recruit_count,recruit_count&${idFilterFor(ids)}`, {
+  return fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,building_name,unit_group,group_recruit_count,recruit_count,extracted_facts&${idFilterFor(ids)}`, {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   }).then(r => r.ok ? r.json() : null).then(rows => {
     if(!Array.isArray(rows) || rows.length === 0) return null;
@@ -10235,6 +10235,21 @@ function fetchBlockRecruitSums(ids, siteIds){
     rows.forEach(r => { if(r && r.announcement_id && r.group_recruit_count != null) hasGroup.add(keyOf(r)); });
     if(hasGroup.size === 0) return null;
     const seen = new Set(), sum = {};
+    // 🔵 2026-11-30(우편함 「표시층 — 판 R」 · 다운님 승인 17:39) — 블록 안 세대 묶음(펼친 본문의 묶음 = unit_group · 묶음 없는 행은 행 하나)이 **모두**
+    //    「예비만 모집」(zfReserveOnly — 펼친 묶음 머리 「예비 N명 모집」과 같은 판정)이면 블록 줄도 「예비 N명 모집」(sum.__ro[bk] = 그 합).
+    //    하나라도 아니면 종전 「모집 N세대」. 묶음 수 = 펼친 본문 머리 수(g.total — 병합 칸 + 같은 형의 따로 칸) · 행 수 = recruit_count.
+    const grp = {};
+    rows.forEach(r => {
+      if(!r || !r.announcement_id) return;
+      const bk = keyOf(r);
+      if(!hasGroup.has(bk)) return;
+      const gk = r.unit_group ? 'g|' + r.unit_group : 'r|' + Object.keys(grp[bk] || {}).length;
+      const G = ((grp[bk] = grp[bk] || {})[gk] = (grp[bk] || {})[gk] || { units: [], merged: null, extra: 0 });
+      G.units.push(r);
+      if(r.unit_group && r.group_recruit_count != null) G.merged = Number(r.group_recruit_count);
+      else if(r.recruit_count != null) G.extra += Number(r.recruit_count);
+      else G.none = true;
+    });
     rows.forEach(r => {
       if(!r || !r.announcement_id) return;
       const bk = keyOf(r);
@@ -10250,6 +10265,19 @@ function fetchBlockRecruitSums(ids, siteIds){
         sum[bk] = (sum[bk] || 0) + Number(r.recruit_count);
       }
     });
+    const ro = {};
+    Object.keys(grp).forEach(bk => {
+      let n = 0;
+      const ok = Object.values(grp[bk]).every(G => {
+        if(G.none && G.merged == null && !G.extra) return false;
+        const tot = (G.merged != null ? G.merged : 0) + G.extra;
+        const pick = zfReserveCommon(G.units, '모집예비자수');
+        if(!zfReserveOnly(pick, tot)) return false;
+        n += pick.value; return true;
+      });
+      if(ok && n > 0 && n === sum[bk]) ro[bk] = n;   // 🔴 합이 블록 수와 다르면 바꾸지 않는다(멈춤 기준 — 숫자를 짓지 않음)
+    });
+    if(Object.keys(sum).length) Object.defineProperty(sum, '__ro', { value: ro, enumerable: false });
     return Object.keys(sum).length ? sum : null;
   }).catch(() => null);
 }
@@ -11014,7 +11042,9 @@ function renderAnnouncementBlocks(blocks, id, roundMap, recruitSums){
     // 🔴 원문 공급호수를 읽어 둔 블록에서는 그 합이 이긴다(fetchBlockRecruitSums 주석 참고).
     //    그 값은 뜻이 하나뿐이라 소스별 접두어(zfUnitsPrefix)를 거치지 않고 「모집」으로 적는다.
     const grSum = recruitSums && recruitSums[zfBlockKey(it.b.announcement_id, it.b.site_label)];
-    const unitsStr = grSum
+    const grRo = grSum && recruitSums.__ro && recruitSums.__ro[zfBlockKey(it.b.announcement_id, it.b.site_label)];   // 🔵 판 R — 모든 묶음이 예비만 모집
+    const unitsStr = grRo ? `예비 ${Number(grRo).toLocaleString()}명 모집`
+      : grSum
       ? `모집 ${Number(grSum).toLocaleString()}세대`
       : (it.b.total_units ? `${zfUnitsPrefix(it.b.source)}${it.b.total_units}세대` : '');
     return `<div class="hu-group" data-zf-site="${zfAttr(String(it.b.site_label || ''))}">
