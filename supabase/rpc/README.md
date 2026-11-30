@@ -484,7 +484,7 @@ alter table public.announcement_extras
 | 공고 | `unit_key` | 예 |
 |---|---|---|
 | 매입임대(건물 단위) | 건물 머리 키 `coalesce(nullif(btrim(building_name),''), address, '주소 정보 없음')` — 렌더러 `groupHousingUnits`와 같은 식 | `강남개포동(T&K개포)` |
-| 단지형(주택형 단위) | `건물 머리 키 || '::' || coalesce(unit_group, unit_type)` | `아산탕정LH7단지::37B` |
+| 단지형(주택형 단위) | `건물 머리 키 \|\| '::' \|\| coalesce(unit_group, unit_type)` | `아산탕정LH7단지::37B` |
 | 카드 단위 자료 · 아직 못 이은 행 | `NULL` | 팸플릿 · 조감도 · 배치도 |
 
 - `unit_key_source`: `string_match`(캡션 문자열 대조로 채움) · `supply_list`(공급주택목록·모집표로 확인) · `image_link`(이미지 연결 때 기록).
