@@ -1,5 +1,5 @@
 CREATE OR REPLACE FUNCTION public.get_announcement_cutoff_rounds(p_ids text[])
- RETURNS TABLE(announcement_id text, complex_name text, unit_types text[], rcr_pan_dt date, ltst_nm text, rqs_tp_nm text, spl_tp_nm text, spl_rmno integer, rqpr_cnt integer, competition_ratio numeric, cutoff_text text, cutoff_state text, via text, history jsonb)
+ RETURNS TABLE(announcement_id text, complex_name text, unit_types text[], rcr_pan_dt date, ltst_nm text, rqs_tp_nm text, spl_tp_nm text, spl_rmno integer, rqpr_cnt integer, competition_ratio numeric, cutoff_text text, cutoff_state text, via text, history jsonb, building_name text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
@@ -50,7 +50,8 @@ AS $function$
            replace(regexp_replace(building_name, '[\s-]', '', 'g'), '블럭', '블록') as ckey,
            max(regexp_replace(sgg, '\s', '', 'g')) as skey,
            array_remove(array_agg(unit_type order by seq), null) as unit_types,
-           array_remove(array_agg(distinct lh), null) as codes
+           array_remove(array_agg(distinct lh), null) as codes,
+           min(trim(building_name)) as bname
     from units group by 1, 2, 3
   ),
   by_name as (
@@ -142,8 +143,13 @@ AS $function$
     ) h on h.sbd_lgo_no = p.sbd_lgo_no and h.ltst_nm = p.ltst_nm and h.rqs_tp_nm = p.rqs_tp_nm and h.rcr_pan_dt <= p.rcr_pan_dt
     group by 1, 2, 3, 4
   )
+  -- 🔵 2026-12-01(우편함 「코드·운영 — 서른아홉째」 5 · 판 U ⑦ 2) — 끝 칸 building_name = 그 행이 이어진 카드 세대 행 단지명(앞뒤 공백 뗀 것 · cx.bname).
+  --   단지 모양 카드의 블록 site_label(get_announcement_sites)은 바로 이 값이라 화면은 이름 맞추기 없이 같음으로 잇는다
+  --   (…21034 complex_name 「김해진영 휴먼시아 6단지」(LH 이름) ↔ 블록 「김해진영6」 = building_name). 블록 모양 카드는 블록 site_label 이 비어 견주지 않는다.
+  --   요청은 site_label 이었으나 get_announcement_sites 를 여기서 부르면 anon 0.67 → 1.18초(1.76배 · PR check 빨강 — 2026-12-01)라 같은 값을 내는 세대 단지명으로 했다.
   select p.aid, p.sbd_lgo_nm, p.unit_types, p.rcr_pan_dt, p.ltst_nm, p.rqs_tp_nm, p.spl_tp_nm, p.spl_rmno, p.rqpr_cnt,
-         p.competition_ratio, p.cutoff_text, p.cutoff_state, p.via, hist.history
+         p.competition_ratio, p.cutoff_text, p.cutoff_state, p.via, hist.history,
+         (select min(x.bname) from cx x where x.aid = p.aid and x.bkey = p.bkey) as building_name
   from pick p
   left join hist on hist.aid = p.aid and hist.bkey = p.bkey and hist.ltst_nm = p.ltst_nm and hist.rqs_tp_nm = p.rqs_tp_nm
   order by p.aid, p.sbd_lgo_nm, p.ltst_nm, p.rqs_tp_nm
