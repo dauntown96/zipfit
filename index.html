@@ -3769,7 +3769,8 @@ function zfRouteTargetTail(rs){
   for(const r of (rs || [])){
     if(r.route !== '현장') continue;
     const tt = String(r.target_text || '').trim();
-    if(tt) return ` · ${tt}에 한하여`;
+    // 🔵 2026-12-01(판 W ② — 범위 밖 고침) — 대상 칸이 이미 「…에 한함/한하여」로 끝나면 그대로(안양 21629_1 「인터넷 취약계층에 한함」 + 「에 한하여」 = 두 번)
+    if(tt) return /에\s*한(?:함|하여|한다|해)\.?$/.test(tt) ? ` · ${tt}` : ` · ${tt}에 한하여`;
   }
   for(const r of (rs || [])){
     if(r.route !== '현장') continue;
@@ -6745,7 +6746,8 @@ async function zfRenderCutoffDetail(annId, id){
     const head = waitOnlyAll
       ? `<th style="${th}">예비입주자 모집</th>`
       : `<th style="${th}">일반공급</th><th style="${th}">예비자</th>`;
-    body += `<div class="zf-cut-cx" data-zf-cx="${zfAttr(cx)}">` + ((byCx.size > 1 || (multiSite && cx)) ? `<div style="font-size:12px;font-weight:600;margin:8px 0 4px">${escapeHtml(cx)}</div>` : '')
+    const bns = [...new Set(rs.map(r => String(r.building_name || '').trim()).filter(Boolean))];   // 🔵 판 W 1 — RPC 끝 칸(카드 세대 행 단지명 = 블록 site_label)
+    body += `<div class="zf-cut-cx" data-zf-cx="${zfAttr(cx)}" data-zf-bn="${zfAttr(bns.join('\u0001'))}">` + ((byCx.size > 1 || (multiSite && cx)) ? `<div style="font-size:12px;font-weight:600;margin:8px 0 4px">${escapeHtml(cx)}</div>` : '')
       + above
       + (types.length ? `<div style="overflow-x:auto;margin-top:6px"><table class="zf-cut-table" style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr>`
         + `<th style="${th}">주택형</th>${head}${dropCut ? '' : `<th style="${th}">커트라인</th>`}<th class="zf-cut-trc" style="${th}">지난 신청(회차별)</th></tr></thead><tbody>${trs}</tbody></table></div>` : '')
@@ -6772,8 +6774,11 @@ function zfCutSiteFilter(id, site){
   const sites = [...document.querySelectorAll(`#zf-site-pick-${CSS.escape(id)} .zf-site-chip`)].map(c => c.dataset.site || '').filter(Boolean);
   det.querySelectorAll('.zf-cut-cx[data-zf-cx]').forEach(el => {
     const cx = el.dataset.zfCx;
-    const known = sites.some(x => zfCutCxSame(cx, x));
-    el.hidden = !!site && known && !zfCutCxSame(cx, site);
+    // 🔵 2026-12-01(우편함 「표시층 — 판 W」 1 · 서른아홉째 할 일 5) — 먼저 RPC building_name(카드 세대 행 단지명 — 단지 칩 site_label 과 같은 글자)으로 · 그 칸이 없을 때만 이름 규칙(zfCutCxSame)
+    const bns = String(el.dataset.zfBn || '').split('\u0001').filter(Boolean);
+    const same = x => bns.length ? bns.includes(x) : zfCutCxSame(cx, x);
+    const known = sites.some(same);
+    el.hidden = !!site && known && !same(site);
   });
 }
 
