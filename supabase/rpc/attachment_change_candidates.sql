@@ -30,7 +30,7 @@ x AS (
   FROM public.announcement_analysis aa
   JOIN public.announcements a ON a.announcement_id = aa.announcement_id
   LEFT JOIN link_map lm ON lm.aid = a.announcement_id
-  WHERE aa.status IN ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)')
+  WHERE public.analysis_status_done(aa.status)
     AND a.title IS NOT NULL AND a.hidden_from_listing IS NOT TRUE
     AND a.apply_end >= (now() AT TIME ZONE 'Asia/Seoul')::date
     AND public.attachment_change_pending(aa.announcement_id, greatest(aa.analyzed_at, aa.attachment_reviewed_at))

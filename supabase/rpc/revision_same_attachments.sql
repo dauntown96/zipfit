@@ -12,7 +12,7 @@ AS $function$
     select g.announcement_id as oid
       from public.get_announcement_group_ids(p_rev) g
       join public.announcement_analysis aa on aa.announcement_id = g.announcement_id
-     where g.announcement_id <> p_rev and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)')
+     where g.announcement_id <> p_rev and public.analysis_status_done(aa.status, false)
      order by aa.analyzed_at desc nulls last, g.announcement_id
      limit 1
   ),

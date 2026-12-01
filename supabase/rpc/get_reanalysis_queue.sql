@@ -77,7 +77,7 @@ WHERE COALESCE(cw.n, 0) = 0
       AND m.hidden_from_listing IS NOT TRUE
       AND COALESCE(ml.lh_key, m.title_dedup_key) = w.dedup_key
       AND (m.apply_end = w.apply_end OR ml.aid IS NOT NULL)
-      AND aa.status IN ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)')
+      AND public.analysis_status_done(aa.status)
   )
 -- 🔵 2026-09-29 코드 회차 2 — 둘째 갈래 「분석 뒤 첨부 변경」: 완료 계열로 닫힌 공고인데 analyzed_at 뒤에
 --   첨부 목록이 바뀐 것(announcement_attachment_history 에 그 뒤 행이 있다). 대표 여부와 무관하게 분석된 그 ID 를 올린다.
@@ -91,7 +91,7 @@ SELECT a.announcement_id, a.source, a.title, a.announcement_date,
        '분석 뒤 첨부 변경'::text
 FROM announcement_analysis aa
 JOIN announcements a ON a.announcement_id = aa.announcement_id
-WHERE aa.status IN ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)')
+WHERE public.analysis_status_done(aa.status)
   -- 🔵 2026-11-22(우편함 「코드 — 첨부 변경 갈래 켜기」 1) — 판정은 attachment_change_pending() 한 벌(attachment_change_candidates() 와 같은 함수):
   --   analyzed_at·attachment_reviewed_at 뒤 이력(첫 채움 거름 — C-1 · 재확인 뒤 이력만 — C-2) ∧ 「새 fileid · 내용 같음」 아님(넷째 묶음 A sha 표).
   --   이 갈래는 apply_end 를 보지 않는다(닫힌 공고도 올린다 — 종전 그대로).

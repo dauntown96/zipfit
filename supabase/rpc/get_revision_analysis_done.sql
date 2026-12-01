@@ -13,7 +13,7 @@ AS $function$
         join public.announcement_analysis aa on aa.announcement_id = m.announcement_id
        where m.apply_end is not distinct from c.apply_end
          and (m.is_revised is true or m.announcement_date >= c.announcement_date)
-         and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)')  -- 소급 제외: 머리 주석
+         and public.analysis_status_done(aa.status, false)  -- 소급 제외: 머리 주석
          and aa.analyzed_at >= coalesce(c.revised_at, c.announcement_date::timestamptz))
       from public.announcements c
      where c.announcement_id = p_id and c.is_revised is true), false)

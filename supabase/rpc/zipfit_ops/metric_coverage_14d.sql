@@ -41,7 +41,7 @@ judged as (
               join public.announcement_analysis aa on aa.announcement_id = g.announcement_id
              where g.k = r.k
                and (g.apply_end = r.apply_end or g.linked)
-               and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)')) as done
+               and public.analysis_status_done(aa.status)) as done
   from reps r
 )
 select count(*) as denominator, count(*) filter (where done) as numerator,

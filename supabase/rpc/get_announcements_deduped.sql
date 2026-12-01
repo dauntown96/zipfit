@@ -417,7 +417,11 @@ SELECT
   COALESCE(w.contract_end, bs.best_contract_end) AS contract_end,
   -- 🔴 2026-09-29(코드 회차 3) — 같은 회차 세대 행으로 다시 센 단지명이 있으면 그것(complex_name 주석).
   COALESCE(cn.building_name, w.building_name, bs.best_building_name) AS building_name,
-  w.attachment_urls,
+  -- 🔵 2026-12-01(우편함 「코드·운영 — 서른일곱째」 1 · 목록 응답 가볍게 안 ① · 다운님 승인 2026-12-01 09:22) — 닫힌 행(서버 status 「접수마감」 ∧
+  --   마감 없음·지남(KST))은 첨부 목록을 싣지 않는다(NULL · 반환형·칸 순서 그대로). 화면은 상세를 펼칠 때만 announcements 에서 받는다(판 S #1378 zfFetchAttachments).
+  --   서버 접수마감이어도 마감이 오늘 이후인 행(화면-열린 · 순위별 창 사이 등)은 종전대로 싣는다. 화면 밖 소비자는 모두 announcements 를 직접 읽는다(0장 1 grep).
+  CASE WHEN w.status = '접수마감' AND (w.apply_end IS NULL OR w.apply_end < (now() AT TIME ZONE 'Asia/Seoul')::date)
+       THEN NULL ELSE w.attachment_urls END AS attachment_urls,
   EXISTS (SELECT 1 FROM cancel_keys ck
           WHERE ck.orig_title_key = w.title_key
             AND (ck.cancel_apply_end IS NULL OR w.apply_end IS NULL OR ck.cancel_apply_end = w.apply_end)) AS has_cancel_notice,
