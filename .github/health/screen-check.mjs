@@ -100,7 +100,7 @@ const timing = {}
 const AXIS_RUNNER = new Set(['runner', 'findings_log', 'list_path'])
 const AXIS_DATA = new Set(['geo_names', 'org_supply', 'relax_badge', 'drive_thumb', 'notices'])
 const axisOf = c => /초 넘음\(바깥 시한\)|Timeout \d+ms exceeded|Target (page, context or browser )?(has been )?closed|browser has been closed|net::ERR_/.test(String(c.value)) || AXIS_RUNNER.has(c.id) ? '러너'
-  : AXIS_DATA.has(c.id) ? '데이터' : '화면'
+  : AXIS_DATA.has(c.id) || (c.id === 'console' && /status of 5\d\d \(\) @ https:\/\/[a-z0-9]+\.supabase\.co\//.test(String(c.value))) ? '데이터' : '화면'   // 콘솔 오류가 DB 5xx 면 데이터(서버) 축
 const tagAxis = () => {
   extra.fail_axis = []
   for (const c of checks) if (c.status === 'fail') { c.axis = axisOf(c); extra.fail_axis.push({ id: c.id, axis: c.axis }) }
