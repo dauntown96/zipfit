@@ -122,6 +122,45 @@ export function judgeDedupKeyParen(j) {
   return { status: 'warn', value: `${j.n}행: ${j.ids.join(', ')} — 같은 공고의 다른 행과 키가 갈려 카드가 쪼개질 수 있음`, rule }
 }
 
+// ㊵ 블록 id 세대 행 주소 ↔ 다른 블록 주소(2026-12-01 · 우편함 「코드·운영 — 마흔한째」 3 · 판 W ⑦ 2 — 안양 21629 기준 위반 축).
+//    블록 모양 열린 카드(block_count ≥ 2)에서 한 블록 id 의 세대 행 주소(끝 괄호 뗌 · 공백 무시)가 자기 블록 주소와는 다르고 **다른 블록 주소와 같으면** 센다 —
+//    세대 행이 엉뚱한 블록에 붙은 꼴(상세에서 단지를 펼치면 다른 단지 세대가 보인다). ⚠️(안 멈춤 · 이슈 없음) · 첫 값 0(안양은 분석 묶음이 옮김).
+export const BLOCK_ADDR_SWAP_SQL = `
+with cards as (select d.announcement_id aid from public.get_announcements_deduped() d where d.block_count >= 2 and d.apply_end >= (now() at time zone 'Asia/Seoul')::date),
+blk as (select c.aid, b.announcement_id bid, regexp_replace(trim(regexp_replace(coalesce(b.precise_address, ''), '\\s*\\([^)]*\\)\\s*$', '')), '\\s', '', 'g') pk
+          from cards c cross join lateral public.get_announcement_blocks(c.aid) b),
+hu as (select distinct b.aid, b.bid, regexp_replace(trim(regexp_replace(h.address, '\\s*\\([^)]*\\)\\s*$', '')), '\\s', '', 'g') hk
+         from blk b join public.housing_units h on h.announcement_id = b.bid where coalesce(h.address, '') <> ''),
+hit as (select distinct x.aid, x.bid, o.bid other from hu x join blk o on o.aid = x.aid and o.bid <> x.bid and o.pk <> '' and o.pk = x.hk
+         where not exists (select 1 from blk me where me.aid = x.aid and me.bid = x.bid and me.pk = x.hk))
+select json_build_object('cards', (select count(*) from cards), 'blocks', (select count(*) from blk), 'n', (select count(*) from hit),
+  'ex', (select coalesce(json_agg(bid || ' → ' || other order by bid), '[]'::json) from (select * from hit order by bid limit 5) z)) j`
+export function judgeBlockAddrSwap(j) {
+  const rule = '0 — 블록 모양 열린 카드에서 한 블록 id 의 세대 행 주소가 자기 블록 주소와 다르고 다른 블록 주소와 같음 · 넘으면 ⚠️(안 멈춤 · 세대 행을 맞는 블록 id 로 옮기는 운영 데이터 쓰기 몫)'
+  if (j.n === 0) return { status: 'pass', value: `0(카드 ${j.cards} · 블록 ${j.blocks})`, rule }
+  return { status: 'warn', value: `${j.n}: ${j.ex.join(', ')} (카드 ${j.cards} · 블록 ${j.blocks})`, rule }
+}
+
+// ㊶ 세대 행 예비자수 text 꼴(2026-12-01 · 우편함 「코드·운영 — 마흔한째」 7 · 분석 묶음 4298aaa7e155812e929c ⑦).
+//    housing_units.extracted_facts 의 「대기예비자수」·「모집예비자수」 배열 원소 text 가 「머리: 값」(^[^:]+: \S)이 아니면 센다 —
+//    화면 「예비 N명」 판정(zfReserveCommon)은 value 를 읽지만 text 꼴이 갈리면 분석이 그 칸을 다른 뜻(공급 호수 등)으로 채운 꼴일 수 있다.
+//    ⚠️(안 멈춤 · 불변식 위반 아님) — 열린 공고(apply_end ≥ 오늘 KST) 행만 판정하고 전체 행 수는 함께 적는다(닫힌 옛 행은 소급 정리 몫).
+export const RESERVE_TEXT_SHAPE_SQL = `
+with x as (select hu.announcement_id aid, e.k, (a.apply_end >= (now() at time zone 'Asia/Seoul')::date) is true op
+             from public.housing_units hu join public.announcements a on a.announcement_id = hu.announcement_id,
+                  jsonb_each(hu.extracted_facts) e(k, v),
+                  jsonb_array_elements(case when jsonb_typeof(e.v) = 'array' then e.v else '[]'::jsonb end) el
+            where e.k in ('대기예비자수', '모집예비자수') and coalesce(el->>'text', '') !~ '^[^:]+: \\S')
+select json_build_object('n', (select count(*) from x where op), 'ann', (select count(distinct aid) from x where op),
+  'all', (select count(*) from x), 'all_ann', (select count(distinct aid) from x),
+  'ex', (select coalesce(json_agg(aid || ' ' || k order by aid desc), '[]'::json) from (select distinct aid, k from x where op order by aid desc limit 5) z)) j`
+export function judgeReserveTextShape(j) {
+  const rule = '0 — 열린 공고 세대 행 대기·모집예비자수 text 가 「머리: 값」 꼴 아님 · 넘으면 ⚠️(안 멈춤 · 불변식 위반 아님 · 분석 묶음이 원문 꼴로 다시 쓸 몫)'
+  const tail = `(전체 ${j.all}원소 · ${j.all_ann}공고)`
+  if (j.n === 0) return { status: 'pass', value: `0 ${tail}`, rule }
+  return { status: 'warn', value: `${j.n}원소 · ${j.ann}공고: ${j.ex.join(', ')} ${tail}`, rule }
+}
+
 // ㊳ 회차 사이 같은 동 다른 전용면적(2026-11-19 · 16장 · 순위표 10위 · 💡 「회차 사이 같은 동·다른 전용면적 감시」) — ℹ️ 정보(판정 0 · 원문 오기 후보).
 //    세대 행 extra_note 「해당동: …」 · 「건설 세대수: N호」가 같고 complex_id 가 같은 행을 묶어, 공고 둘 이상에 걸쳐 전용면적(area_sqm) 종류가
 //    한 공고 안 종류 수보다 많으면 센다(한 공고 안에서 원래 여러 형이면 빼는 셈). 근거: 광주하남1 101동 60호 8월 …20524 40.32㎡ ↔ 10월 …20970 31.32㎡(2026-11-02 국면 C 7회차).
