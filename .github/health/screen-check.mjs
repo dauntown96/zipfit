@@ -11,7 +11,8 @@
 //   공고문 자리(2026-10-01) = 같은 게시물 카드의 「📑 공고문 N개」 줄 — 공고문마다 접수 기간(M/D~M/D)·상태 배지를
 //   DB 의 링크 표(announcement_post_links)·공고 행 날짜로 따로 계산해 맞춘다(붙은 카드만 · 오늘 = KST).
 import { chromium } from 'playwright'
-import { sqlRead, report, recordFindings, SITE } from './lib.mjs'
+import { sqlRead, report, recordFindings, SITE, PROJECT_REF } from './lib.mjs'
+import { pathEvidence, pathSlowVerdict, fetchLine, domesticLine } from './path-slow.mjs'
 import { readFileSync } from 'node:fs'
 import { ANA_DATE_RE } from './ana-date-re.mjs'
 import { phraseCaseSql, anaPendingSql } from './phrase-expect.mjs'
@@ -148,8 +149,33 @@ const stubCtx = async c => { const info = await stubListRpc(c, { dir: LIST_DIR, 
 //    이제 SCREEN_DEADLINE_MIN(기본 18분)을 넘기면 마지막으로 들어선 자리(stage)를 실은 runner ❌ 로 결과 파일을 쓰고 끝낸다 — 판정 뜻은 종전 그대로(실패 · 이슈).
 let stage = '시작'
 const DEADLINE_MIN = Number(process.env.SCREEN_DEADLINE_MIN || 18)
-const deadline = setTimeout(() => {
-  add('runner', '점검 실행', 'fail', `점검이 ${DEADLINE_MIN}분 넘게 끝나지 않음 — 마지막 자리: ${stage}`, `점검 스크립트가 ${DEADLINE_MIN}분 안에 끝까지 돈다`)
+// 🔵 2026-12-01(우편함 「코드·운영 — 서른일곱째」 4) — 「경로 느림」 가름(path-slow.mjs 머리 주석). 첫 열기·목록 기다림 자리에서 점검이 멈췄고
+//    해외 러너 길만 느리면(목록 응답 없음·첫 바이트 ≥ 2초 ∧ DB 안 탐침 정상 ∧ 국내 ICN 정상) runner 를 ❌ 대신 ⚠️ 점검 불능(blind_reason path_slow)으로 남긴다.
+//    워크플로는 그 실행에서 이슈를 열지도 닫지도 않는다(health-screen.yml 알림 단계) — 열린 이슈를 회복으로 읽지 않게. 그 밖(목록은 빨리 왔는데 화면이 안 참 ·
+//    서버 오류 · 국내도 느림 · 근거를 못 읽음)은 종전대로 ❌.
+let listFetch = null          // 측정용 첫 열기가 받은 첫 목록 응답 { status, ttfbMs, ms, bytes }
+let pageT0 = null
+async function addRunner(msg, rule) {
+  if (/^첫 열기/.test(stage)) {
+    try {
+      const ev = await pathEvidence({ sqlRead, projectRef: PROJECT_REF })
+      const f = listFetch ? { ...listFetch, limitMs: 60000 } : { status: 0, ms: pageT0 ? Date.now() - pageT0 : null }
+      const v = pathSlowVerdict({ fetch: f, ...ev })
+      extra.list_path = { fetch: f, probe: ev.probe, domestic: ev.domestic, slow: v.slow, why: v.why }
+      if (v.slow) {
+        add('runner', '점검 실행 — ⚠️ 경로 느림(점검 불능)', 'warn', `${msg} · ${v.why}`, `${rule} · 해외 러너 길만 느리면 ⚠️(2026-12-01 · path-slow.mjs)`)
+        extra.blind = ['runner']; extra.blind_reason = 'path_slow'
+        return
+      }
+      msg += ` · 경로 느림 아님: ${v.why}`
+    } catch (e) { msg += ` · 경로 가름 못 함: ${String(e).slice(0, 80)}` }
+  }
+  add('runner', '점검 실행', 'fail', msg, rule)
+}
+const deadline = setTimeout(async () => {
+  await Promise.race([addRunner(`점검이 ${DEADLINE_MIN}분 넘게 끝나지 않음 — 마지막 자리: ${stage}`, `점검 스크립트가 ${DEADLINE_MIN}분 안에 끝까지 돈다`),
+    new Promise(r => setTimeout(r, 60000))]).catch(() => {})
+  if (!checks.some(c => c.id === 'runner')) add('runner', '점검 실행', 'fail', `점검이 ${DEADLINE_MIN}분 넘게 끝나지 않음 — 마지막 자리: ${stage}`, `점검 스크립트가 ${DEADLINE_MIN}분 안에 끝까지 돈다`)
   try { report('screen', 'A. 화면 점검', checks, extra) } catch (e) { console.error(String(e)) }
   process.exit(0)
 }, DEADLINE_MIN * 60000)
@@ -162,6 +188,8 @@ try {
   // 🔴 2026-10-09(고지 회차 1 · 6) — 점검은 운영 이용 기록(usage_events)에 쓰지 않는다. 화면의 송신(page_view · notice_open · search …)을
   //    여기서 받아 201 로 끝낸다 — 화면 동작은 그대로(송신은 fire-and-forget) · 처리방침 「이용 기록」 목적 밖의 행이 집계를 부풀리지 않게.
   await ctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
+  // 🔵 2026-12-01(서른일곱째 4) — SIMULATE=path_slow: 측정용 첫 열기의 목록 응답을 끊는다(응답 없음 = 해외 길 끊김 꼴) — 「경로 느림」 가름 시험.
+  if (process.env.SIMULATE === 'path_slow') await ctx.route(/\/rest\/v1\/rpc\/get_announcements_deduped/, r => r.abort('timedout'))
   const page = await ctx.newPage()
   // 측정용 첫 열기 — 운영 응답 그대로 받고, 받은 목록을 캐시에 심는다(위 LIST_DIR).
   page.on('response', async r => {
@@ -169,8 +197,14 @@ try {
       if (!/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) return
       listCount.main++
       const key = listKeyOf(r.request())
-      if (key == null || (r.status() !== 200 && r.status() !== 206)) return
-      seedListCache(LIST_DIR, key, await r.body()); listCount.seeded++
+      const ok2xx = r.status() === 200 || r.status() === 206
+      const buf = ok2xx ? await r.body() : null
+      if (!listFetch) {   // 🔵 2026-12-01(서른일곱째 4) — 첫 목록 응답의 첫 바이트·전체·크기(경로 느림 가름 · list_path 한 줄)
+        const tm = r.request().timing()
+        listFetch = { status: r.status(), ttfbMs: Math.round(tm.responseStart), ms: Math.round(tm.responseEnd > 0 ? tm.responseEnd : tm.responseStart), bytes: buf ? buf.length : null }
+      }
+      if (key == null || !ok2xx) return
+      seedListCache(LIST_DIR, key, buf); listCount.seeded++
     } catch (_) { /* 심지 못하면 대역이 운영에서 한 번 받는다 */ }
   })
   page.on('console', m => {
@@ -185,6 +219,7 @@ try {
   //    요청 수 · 바이트 합(응답 머리+본문) · 같은 50 ms 안에 시작한 요청 최대를 **기록만** 한다(ℹ️ · 판정 없음 · 이슈 없음).
   //    병합 때 곁 요청이 늘면 결과 표에서 보이게. 창 = goto 부터 목록이 처음 찬 때(noticeData > 0)까지.
   const t0 = Date.now()
+  pageT0 = t0
   const flReq = []
   let flOpen = true
   page.on('request', r => { if (flOpen) flReq.push({ r, t: Date.now() - t0, url: r.url() }) })
@@ -227,6 +262,13 @@ try {
   } catch (e) {
     add('first_load', '첫 로드 요청 장부(비로그인 · 기록만)', 'info', '못 잼: ' + String(e).slice(0, 160), '기록만')
   }
+  // 🔵 2026-12-01(서른일곱째 4) — 목록 받기 길 한 줄(기록만): 측정용 첫 열기의 목록 응답 시간·속도 + 국내(ICN) 지표 · DB 안 탐침.
+  try {
+    const ev = await pathEvidence({ sqlRead, projectRef: PROJECT_REF })
+    add('list_path', '목록 받기 길 — 러너(해외) ↔ 국내(ICN) · 기록', 'info',
+      `${fetchLine(listFetch)} · ${domesticLine(ev.domestic)}${ev.probe && !ev.probe.error ? ` · DB 탐침 ${ev.probe.ms}ms(${Math.round(ev.probe.age_min)}분 전)` : ''}`,
+      '기록만 — 점검 멈춤의 「경로 느림」 가름 근거(path-slow.mjs)')
+  } catch (e) { add('list_path', '목록 받기 길 — 기록', 'info', '못 잼: ' + String(e).slice(0, 120), '기록만') }
   // 공고 탭으로
   await page.evaluate(() => { const b = [...document.querySelectorAll('nav button, [role=tab]')].find(b => b.offsetParent !== null && b.innerText.includes('공고')); b && b.click() })
   await page.waitForTimeout(3000)
@@ -1801,7 +1843,7 @@ try {
     add('empty_tabs', '빈 탭(비로그인 다섯 탭 · 런칭 게이트 G5)', 'warn', '못 잼: ' + String(e).slice(0, 200), '다섯 탭을 열어 잰다(못 재면 경고만)')
   }
 } catch (e) {
-  add('runner', '점검 실행', 'fail', String(e).slice(0, 300), '점검 스크립트가 끝까지 돈다')
+  await addRunner(String(e).slice(0, 300), '점검 스크립트가 끝까지 돈다')
 } finally {
   await browser.close()
 }
@@ -1812,7 +1854,9 @@ extra.list_rpc = { main: listCount.main, seeded: listCount.seeded, stub_contexts
 console.log('목록 RPC 셈', JSON.stringify(extra.list_rpc))
 // ③ 콘솔 오류
 extra.console_errors = consoleErrors
-add('console', '콘솔 오류(카카오맵 제외)', consoleErrors.length === 0 ? 'pass' : 'fail', consoleErrors.length ? `${consoleErrors.length}: ${consoleErrors.slice(0, 2).join(' / ')}` : 0, '0')
+// 🔵 2026-12-01(서른일곱째 4) — 「경로 느림」(runner ⚠️)으로 가른 실행은 목록을 못 받은 화면이라 콘솔 오류도 그 증상이다(목록 요청 실패 · 「필터 초기화 실패」) — ⏭ 재지 못함.
+if (extra.blind_reason === 'path_slow') add('console', '콘솔 오류(카카오맵 제외)', 'skip', `경로 느림 실행 — 재지 못함(오류 ${consoleErrors.length}줄은 결과 파일 console_errors)`, '0')
+else add('console', '콘솔 오류(카카오맵 제외)', consoleErrors.length === 0 ? 'pass' : 'fail', consoleErrors.length ? `${consoleErrors.length}: ${consoleErrors.slice(0, 2).join(' / ')}` : 0, '0')
 
 // ⑫ 실행 요약 DB 한 줄(2026-10-18 · 우편함 「코드·운영 — 게이트 재는 장치」 ① · 런칭 게이트 G1 화면) — 운영 점검과 같은 길
 //    public.ops_health_record(jsonb)에 kind='screen' 으로 넘긴다: 실행 요약 1행은 ops_health_runs, 경고·실패 항목은 ops_health_findings(30일).

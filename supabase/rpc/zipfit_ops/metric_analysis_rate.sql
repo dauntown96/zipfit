@@ -41,7 +41,7 @@ att as materialized (
 fin as materialized (
   select distinct g.k, g.apply_end, g.linked
   from keyed g join public.announcement_analysis aa on aa.announcement_id = g.announcement_id
-  where aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)') and g.k in (select r.k from reps r)
+  where public.analysis_status_done(aa.status) and g.k in (select r.k from reps r)
 ),
 judged as (
   select r.*, coalesce(a.attachments, 0) as attachments,

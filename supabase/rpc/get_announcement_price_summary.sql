@@ -71,7 +71,7 @@ AS $function$
            (jsonb_typeof(a.attachment_urls) = 'array' and jsonb_array_length(a.attachment_urls) > 0) as has_att,
            exists (select 1 from public.announcement_analysis aa
                    where aa.announcement_id = a.announcement_id
-                     and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)')) as done
+                     and public.analysis_status_done(aa.status)) as done
     from public.announcements a
     left join link_map lm on lm.aid = a.announcement_id
     where a.title is not null

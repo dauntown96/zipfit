@@ -5,6 +5,7 @@
 //   「상세조회 마감 … 미시도」 오류는 441런 중 193런(하루 최대 59런)이라 런 단위로는 기준이 되지 않는다 →
 //   「활성 LH 공고 중 6시간 넘게 상세조회를 시도하지 않은 수」(지금 3)로 잰다.
 // 🔴 첫 주는 넉넉하게 — 오탐이 잦으면 알림이 읽히지 않는다.
+import { pathEvidence, pathSlowVerdict, fetchLine, domesticLine } from './path-slow.mjs'
 import { sqlRead, anonRpc, report, recordFindings, recordInstanceMetrics, callRecord, SITE, PROJECT_REF, ANON_KEY } from './lib.mjs'
 import { METRICS_PATH, pickMetrics, judgeInstance, swapinRate } from './instance.mjs'
 import { YEARLY_SQL, judgeYearly } from './yearly.mjs'
@@ -239,9 +240,19 @@ try {
   const list = await anonRpc('get_announcements_deduped', {}, 30000, { count: true })
   wideListTotal = list.total ?? (Array.isArray(list.data) ? list.data.length : null)
   const listOk = (list.status === 200 || list.status === 206) && Array.isArray(list.data) && list.data.length > 0
-  add('anon_list', '비로그인 get_announcements_deduped', listOk && list.ms <= 10000 ? 'pass' : 'fail',
-    `${list.status} · ${Array.isArray(list.data) ? list.data.length : 0}행 · ${list.ms}ms${list.snippet ? ' · ' + list.snippet : ''}`,
-    '200 · 행 > 0 · 왕복 ≤ 10초(서버 한도 3초는 200 여부로 잰다 — 넘으면 500. 왕복은 GitHub 러너↔서울 DB · 목록 약 2MB라 넉넉히 — 2026-11-20 서울 이전 뒤 문구)')
+  // 🔵 2026-12-01(우편함 「코드·운영 — 서른일곱째」 4) — 목록 내려받기 시간·속도 한 줄 + 실패면 「경로 느림」 가름(path-slow.mjs 머리 주석).
+  //    해외 러너 길만 느리고(DB 안 탐침 정상 ∧ 국내 ICN 정상) 서버가 오류를 낸 것이 아니면 ❌ 대신 ⚠️ 점검 불능(blind) — 그 밖은 종전대로 ❌.
+  const listPass = listOk && list.ms <= 10000
+  const listEv = await pathEvidence({ sqlRead, projectRef: PROJECT_REF })
+  const listSlow = listPass ? null : pathSlowVerdict({ fetch: { status: list.status, ttfbMs: list.ttfbMs, ms: list.ms, limitMs: 10000 }, ...listEv })
+  const listPathSlow = !!(listSlow && listSlow.slow)
+  add('list_path', '목록 받기 길 — 러너(해외) ↔ 국내(ICN) · 기록', 'info',
+    `${fetchLine(list)} · ${domesticLine(listEv.domestic)}${listEv.probe && !listEv.probe.error ? ` · DB 탐침 ${listEv.probe.ms}ms(${Math.round(listEv.probe.age_min)}분 전)` : ''}`,
+    '기록만 — 목록 실패의 「경로 느림」 가름 근거(path-slow.mjs)')
+  const listVal = `${list.status} · ${Array.isArray(list.data) ? list.data.length : 0}행 · ${list.ms}ms${list.snippet ? ' · ' + list.snippet : ''}`
+  const listRule = '200 · 행 > 0 · 왕복 ≤ 10초(서버 한도 3초는 200 여부로 잰다 — 넘으면 500. 왕복은 GitHub 러너↔서울 DB · 목록 약 2MB라 넉넉히 — 2026-11-20 서울 이전 뒤 문구) · 해외 길만 느리면 ⚠️ 경로 느림(2026-12-01)'
+  if (listPathSlow) addBlind('anon_list', '비로그인 get_announcements_deduped — ⚠️ 경로 느림(점검 불능)', 'warn', `${listVal} · ${listSlow.why}`, listRule)
+  else add('anon_list', '비로그인 get_announcements_deduped', listPass ? 'pass' : 'fail', `${listVal}${listSlow ? ' · 경로 느림 아님: ' + listSlow.why : ''}`, listRule)
   // ③-1 REST 상한 — 한 응답 행 수 < 전체 행 수면 화면은 이어 받기(index.html zfListRpc · ?offset=)로 목록 호출을 한 번 더 한다(함수가 한 번 더 돈다).
   //    화면은 맞게 나오므로 ❌ 가 아니라 ⚠️(안 멈춤) — 상한을 올리면(다운님 · Supabase 설정 API 「Max rows」) 다시 한 번 호출로 돌아간다.
   if (listOk) {
@@ -297,7 +308,9 @@ try {
   const ids = listOk ? list.data.slice(0, 50).map(r => r.announcement_id) : []
   const sum = ids.length ? await anonRpc('get_announcement_price_summary', { p_ids: ids }) : { status: 0, ms: 0, data: null, snippet: '목록 실패로 건너뜀' }
   const sumOk = sum.status === 200 && Array.isArray(sum.data) && sum.data.length === ids.length
-  add('anon_summary', '비로그인 get_announcement_price_summary(50건)', sumOk && sum.ms <= 10000 ? 'pass' : 'fail',
+  // 🔵 2026-12-01(서른일곱째 4) — 목록이 「경로 느림」으로 비면 요약은 재지 못한 것이다(⏭ — 목록 ⚠️ 한 줄이 이유를 낸다).
+  if (!ids.length && listPathSlow) add('anon_summary', '비로그인 get_announcement_price_summary(50건)', 'skip', '목록 경로 느림으로 건너뜀', '200 · 요청 수 = 응답 행 수 · 왕복 ≤ 10초')
+  else add('anon_summary', '비로그인 get_announcement_price_summary(50건)', sumOk && sum.ms <= 10000 ? 'pass' : 'fail',
     `${sum.status} · ${Array.isArray(sum.data) ? sum.data.length : 0}/${ids.length}행 · ${sum.ms}ms${sum.snippet ? ' · ' + sum.snippet : ''}`, '200 · 요청 수 = 응답 행 수 · 왕복 ≤ 10초')
   // ④ 배포 사이트
   for (const [id, url] of [['site_index', SITE], ['site_sw', SITE + 'sw.js']]) {
@@ -434,7 +447,7 @@ try {
            where a.is_revised and a.revised_at < now() - interval '60 minutes' and d.apply_end >= (now() at time zone 'Asia/Seoul')::date)
          select coalesce(json_agg(rv.announcement_id), '[]'::json) from rv where not get_revision_analysis_done(rv.announcement_id)
            and exists (select 1 from announcement_analysis aa where aa.announcement_id in (select g.announcement_id from get_announcement_group_ids(rv.announcement_id) g)
-                       and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))),
+                       and public.analysis_status_done(aa.status))),
       -- 🔵 2026-10-16(우편함 「코드 — 정정 몫 누락 …」 4) — 대기열에서 조용히 사라진 후보(발송기 결함).
       --    열린 대표(apply_end ≥ 오늘+3 · 들어온 지/정정된 지 60분 넘음) ∧ 묶음 첨부 > 0 ∧ 아직 분석할 것이 있음
       --      (정정 행 ∧ 정정본 분석 없음 ∧ 같은 제목 묶음에 정정 전 분석 있음 — revision_gap 과 같은 판정 · 또는 같은 회차(같은 마감 · 링크)에 완료 분석 없음 — 발송기 cand 와 같은 판정)
@@ -453,10 +466,10 @@ try {
             and (select coalesce(sum(jsonb_array_length(g.attachment_urls)), 0) from kd g where g.k = rp.k and jsonb_typeof(g.attachment_urls) = 'array') > 0
             and ((rp.is_revised and rp.revised_at is not null and not get_revision_analysis_done(rp.announcement_id)
                   and exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
-                               where g.k = rp.k and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)')))
+                               where g.k = rp.k and public.analysis_status_done(aa.status)))
                  or (rp.apply_end >= (now() at time zone 'Asia/Seoul')::date + 3 and not exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
                                where g.k = rp.k and (g.apply_end = rp.apply_end or g.linked)
-                                 and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))))
+                                 and public.analysis_status_done(aa.status))))
             and not exists (select 1 from analysis_dispatch_queue q where q.announcement_id = rp.announcement_id and q.state in ('waiting', 'sent', 'claimed'))),
       -- 🔵 2026-11-30(우편함 「코드·운영 — 서른둘째」 3 · 서른한째 ⑦ 2) — 원문이 모바일 청약·신청 불가를 밝혔는데 접수 경로가 「인터넷·모바일」인 열린 공고.
       --    좁은 꼴만 — 「※·*·(·:」 바로 뒤 「모바일 청약/신청 불가」(GH 원문 꼴). 「중복청약 불가」·「인터넷 또는 모바일 신청 불가」(기존거주자)·「사용이 불가능한 경우」는 걸리지 않는다
@@ -480,7 +493,7 @@ try {
           where not (rp.source = 'SH' and (select c.page_status from source_page_checks c
                        where c.source = 'SH' and c.card_id = rp.announcement_id and c.error is null order by c.checked_at desc limit 1) = '모집중')
             and not exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
-                             where g.k = rp.k and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))
+                             where g.k = rp.k and public.analysis_status_done(aa.status))
             and not exists (select 1 from analysis_dispatch_queue q where q.announcement_id = rp.announcement_id and q.state in ('waiting', 'sent', 'claimed'))),
       -- 🔵 2026-10-28(우편함 「코드·운영 — 런칭 뒤 첫 주 DB 쪽 묶음」 2 · 백로그 「첨부를 못 받는 공고는 …」) — 첨부 0 · 미분석 열린 대표.
       --    발송기 후보(analysis_dispatch_tick cand)와 dispatch_orphan 이 같은 「묶음 첨부 > 0」 조건이라, 첨부를 못 받는 호스트의 공고는 어디에도 안 잡힌다.
@@ -512,7 +525,7 @@ try {
           where (rp.apply_start is null or rp.apply_start <= (now() at time zone 'Asia/Seoul')::date + 14)
             and (select coalesce(sum(jsonb_array_length(g.attachment_urls)), 0) from kd g where g.k = rp.k and jsonb_typeof(g.attachment_urls) = 'array') = 0
             and not exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
-                             where g.k = rp.k and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))),
+                             where g.k = rp.k and public.analysis_status_done(aa.status))),
       -- 🔵 2026-10-15(우편함 「코드 — 불변식 … · health-ops-soft 「판정완료인데 판정 대기」 감지」 2) — 판정 대기 잔존.
       --    done = 상태 「완료(판정 대기)」인데 pending_fields 에 「[판정완료] YYYY-MM-DD …」 줄(2026-10-15 규약 — 판정이 난 날 · 근거 페이지)이 있는 공고.
       --    「[판정완료]」 바로 뒤 날짜로 가린다 — 2026-09 분석들의 「[판정완료] <설명>」(분석자가 스스로 정한 것을 적은 옛 꼴)은 세지 않는다.
@@ -1491,7 +1504,7 @@ try {
 try {
   const [x] = await sqlRead(`with done as materialized (
       select distinct g.gid from public.announcement_analysis a
-        cross join lateral public.get_announcement_group_ids(a.announcement_id) g(gid) where a.status like '완료%'),
+        cross join lateral public.get_announcement_group_ids(a.announcement_id) g(gid) where public.analysis_status_done(a.status)),
     sm as (select distinct p.announcement_id from public.announcement_policies p join done d on d.gid = p.announcement_id
             where p.category ~ '모집일정'
               and not exists (select 1 from public.announcement_schedule s where s.announcement_id = p.announcement_id))
@@ -1538,7 +1551,7 @@ r as (select g.rep, ro.period_text p from g join public.announcement_apply_route
 hm as (select op.rep, count(r.rep) n, count(*) filter (where r.p ~ '\\d{1,2}\\s*(:\\s*\\d{2}|시($|[^간]))') hm
          from op join t on op.dy <= t.d + 1 left join r on r.rep = op.rep group by op.rep),
 gs as (select g.rep,
-         bool_or(exists (select 1 from public.announcement_analysis an where an.announcement_id = g.aid and an.status like '완료%')) done,
+         bool_or(exists (select 1 from public.announcement_analysis an where an.announcement_id = g.aid and public.analysis_status_done(an.status))) done,
          bool_or(exists (select 1 from public.announcement_schedule s where s.announcement_id = g.aid)) sched,
          bool_or(exists (select 1 from public.announcement_schedule s where s.announcement_id = g.aid and s.stage = '접수')) jeopsu,
          bool_or(exists (select 1 from public.announcement_apply_routes ro where ro.announcement_id = g.aid)) route
@@ -1708,7 +1721,7 @@ op as (select x.announcement_id rep from public.get_announcements_deduped() x, t
 ch as (select op.rep, c.announcement_id m from op cross join lateral public.get_announcement_round_chain_ids(op.rep) c where c.hop >= 1),
 un as (select distinct ch.rep from ch where not exists (
          select 1 from public.get_announcement_group_ids(ch.m) g join public.announcement_analysis aa on aa.announcement_id = g.announcement_id
-          where aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))),
+          where public.analysis_status_done(aa.status))),
 pr as (select a.announcement_id from public.announcements a
         where not exists (select 1 from public.announcement_analysis aa where aa.announcement_id = a.announcement_id)
           and (exists (select 1 from public.housing_units h where h.announcement_id = a.announcement_id)

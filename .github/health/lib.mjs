@@ -97,11 +97,12 @@ export async function anonRpc(fn, body, timeoutMs = 30000, opts = {}) {
       headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}`, 'Content-Type': 'application/json', ...(opts.count ? { Prefer: 'count=exact' } : {}) },
       body: JSON.stringify(body ?? {}),
     })
+    const ttfbMs = Date.now() - t0   // 🔵 2026-12-01(서른일곱째 4) — 머리가 온 때(첫 바이트 근사) · 경로 느림 가름(path-slow.mjs)이 읽는다
     const text = await res.text()
     let data = null
     try { data = JSON.parse(text) } catch { /* 본문이 JSON 이 아니면 null */ }
     const m = /\/(\d+)\s*$/.exec(res.headers.get('content-range') || '')
-    return { status: res.status, ms: Date.now() - t0, data, total: m ? Number(m[1]) : null, snippet: res.ok ? '' : text.slice(0, 200) }
+    return { status: res.status, ms: Date.now() - t0, ttfbMs, bytes: Buffer.byteLength(text), data, total: m ? Number(m[1]) : null, snippet: res.ok ? '' : text.slice(0, 200) }
   } catch (e) {
     return { status: 0, ms: Date.now() - t0, data: null, snippet: String(e).slice(0, 200) }
   } finally {

@@ -264,7 +264,7 @@ begin
       and not exists (select 1 from keyed g
             join public.announcement_analysis aa on aa.announcement_id = g.announcement_id
            where g.k = r.k and (g.apply_end = r.apply_end or g.linked or (r.source = 'SH' and g.announcement_id = r.announcement_id))
-             and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))
+             and public.analysis_status_done(aa.status))
   ),
   rcand as (
     select r.announcement_id, r.title, r.source, r.housing_type, r.apply_start, r.apply_end,
@@ -285,7 +285,7 @@ begin
                   or exists (select 1 from public.analysis_dispatch_queue dq
                               where dq.state = 'done' and dq.group_key = r.k and dq.apply_end = r.apply_end
                                 and dq.announcement_id = g.announcement_id))
-             and aa.status in ('완료', '완료(보조 누락)', '완료(판정 대기)', '완료(소급)'))
+             and public.analysis_status_done(aa.status))
       and not public.get_revision_analysis_done(r.announcement_id)
   ),
   -- 🔵 2026-11-30(우편함 「코드·운영 — 서른째」 3 · 다운님 판정 11:37 정정 줄이기 안 (다)) — 정정본 첨부 전부의 sha 가 원공고(같은 묶음 · 완료 계열 분석 · 소급 밖)
