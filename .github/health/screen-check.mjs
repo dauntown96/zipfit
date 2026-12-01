@@ -1294,6 +1294,7 @@ try {
       dp = await dctx.newPage()
       await withTimeout(dp.goto(SITE + '?wide=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '1280 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
       await withTimeout(dp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 }), 70000, '1280 문맥 열기 뒤 목록 기다림')
+      await dp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await dp.evaluate(() => { goMain(2); if (typeof zf3SetView === 'function') zf3SetView('list') })
       await dp.waitForTimeout(1500)
       const go = dp.locator('#notice-list .hcard .zf3-go').first()
@@ -1526,6 +1527,7 @@ try {
       const ip = await ictx.newPage()
       await withTimeout(ip.goto(SITE + '?ime=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '입력 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
       await withTimeout(ip.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 }), 70000, '입력 문맥 열기 뒤 목록 기다림')
+      await ip.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await ip.evaluate(() => { goMain(2); if (typeof zf3ToggleSheet === 'function') zf3ToggleSheet(true) })
       await ip.waitForTimeout(1200)
       const num = () => ip.evaluate(() => {
@@ -1599,6 +1601,7 @@ try {
     const tp = await tctx.newPage()
     await withTimeout(tp.goto(SITE + '?watch=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '시계 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
     await withTimeout(tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '시계 문맥 열기 뒤 목록 기다림')
+    await tp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
     await tp.evaluate(() => goMain(2)); await tp.waitForTimeout(3500)
     const small = () => {
       const sel = 'a, button, summary, input, select, [role="button"], [onclick]'
@@ -1798,6 +1801,7 @@ try {
       const bp = await bctx.newPage()
       await withTimeout(bp.goto(SITE + '?blockline=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '블록 줄 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
       await withTimeout(bp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '블록 줄 문맥 열기 뒤 목록 기다림')
+      await bp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await bp.evaluate(() => goMain(2)); await bp.waitForTimeout(3000)
       const r = await withTimeout(bp.evaluate(BLOCK_LINE_FN, { sim: process.env.SIMULATE === 'block_line' }), 300000, '블록 줄 대조')
       extra.block_line = r
@@ -1844,6 +1848,7 @@ try {
       await wp.clock.setFixedTime(new Date(`${kd}T${hm}:00+09:00`))
       await withTimeout(wp.goto(SITE + '?when=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '언제 줄 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
       await withTimeout(wp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '언제 줄 문맥 열기 뒤 목록 기다림')
+      await wp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await wp.evaluate(() => goMain(2)); await wp.waitForTimeout(3000)
       const rows = []
       for (let pg = 1; pg <= MAX_PAGES; pg++) {
@@ -1877,6 +1882,7 @@ try {
     await stubCtx(tp)   // 쪽 단위 대역(같은 문맥의 측정용 첫 열기 page 에는 걸리지 않는다)
     await withTimeout(tp.goto(SITE + '?health=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '값 조건 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
     await withTimeout(tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '값 조건 문맥 열기 뒤 목록 기다림')
+    await tp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
     const tabs = []
     for (const i of [1, 2, 3, 4, 5]) {
       await tp.evaluate(n => goMain(n), i)
