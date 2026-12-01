@@ -30,6 +30,7 @@
 - 빠른 HTTP 502(1초 안)는 30초 쉬고 한 번 더 · 두 번째도 502면 「오류(502)」 · 느린 502는 「시간 초과」(2026-11-30 서른넷째).
   판정 순서: 오류 > 값·결론이 바뀜(값 잎·문자열 잎이 바뀜 · 값 잎이 사라짐 · 0이던 셈이 0이 아니게 됨) > 줄어듦(셈 잎이 줄거나 사라짐)
   > 값 흔들림(폭 안) > 수만 늘어남(셈 잎이 늘거나 새 잎) > 같음.
+  파일 머리에 `-- dict_scope: open_cards` 가 있으면 그 파일의 「줄어듦」은 「모수 이동」(2026-12-01 서른아홉째 — 알림 밖).
 - 덤프 대조(--dump-old): 로컬 PostgreSQL(16 · 아래 준비)에 두 덤프의 쓰이는 표만 old·new 스키마로 올리고(pgdumplib),
   줄어든 잎마다 「old에서 공고 X의 행만 new 것으로 바꾸면 그 잎이 주는가」를 후보마다 본다(트랜잭션 롤백).
   후보 = old에 있던 공고 중 쓰이는 표의 행이(시각 칸 빼고) 두 덤프 사이에 바뀐 공고 · 64개씩 무리째 바꿔 보고 줄면 반으로 나눈다.
@@ -324,7 +325,22 @@ def dict_key(name: str, res) -> str:
     return f"{k} {fmt(leaves.get(k))}"
 
 
-def report(now: dict, base: dict | None) -> tuple[str, dict]:
+# 🔵 2026-12-01(우편함 「코드·운영 — 서른아홉째」 4) — 파일 머리(앞 40줄)의 `-- dict_scope: open_cards` 표지 = 모수가 「지금 열린 카드」인 파일.
+#   열린 카드는 마감으로 날마다 빠지므로 셈 잎이 주는 것이 결론 변화가 아니다 → 그 파일의 「줄어듦」은 「모수 이동」(이슈 없음 · 실행 요약에만).
+#   「값·결론이 바뀜」·오류는 표지와 상관없이 그대로다. 표지 없는 파일은 종전대로 「줄어듦」.
+SCOPE_RE = re.compile(r"^--\s*dict_scope:\s*([a-z_]+)\s*$", re.M)
+
+
+def scope_of(name: str, sql_dir: Path | None = None) -> str | None:
+    try:
+        head = "\n".join((sql_dir or SQL_DIR).joinpath(name).read_text(encoding="utf-8").splitlines()[:40])
+    except OSError:
+        return None
+    m = SCOPE_RE.search(head)
+    return m.group(1) if m else None
+
+
+def report(now: dict, base: dict | None, sql_dir: Path | None = None) -> tuple[str, dict]:
     rows, verdicts = [], {}
     bfiles = (base or {}).get("files", {})
     for name in sorted(now):
@@ -342,6 +358,9 @@ def report(now: dict, base: dict | None) -> tuple[str, dict]:
         tol = bf.get("value_tolerance", TOLERANCE.get(name, 0.0))
         c = compare(bf["result"], r["result"], bf.get("value_keys"), tol)
         note = []
+        if c["verdict"] == "줄어듦" and scope_of(name, sql_dir) == "open_cards":
+            c["verdict"] = "모수 이동"
+            note.append("열린 카드 모수(dict_scope: open_cards) — 줄어듦은 마감으로 빠진 카드")
         if bf.get("sha256") != r.get("sha256"):
             note.append("⚠️ 파일 바뀜")
         if c["changed"]:

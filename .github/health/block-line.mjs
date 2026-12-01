@@ -8,7 +8,7 @@
 export const BLOCK_LINE_FN = async ({ max = 40, waitMs = 8000, sim = false }) => {
   const sleep = ms => new Promise(r => setTimeout(r, ms))
   const waitFor = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { const v = fn(); if (v) return v; await sleep(150) } return null }
-  const out = { cards: 0, blocks: 0, compared: 0, no_number: 0, no_units: 0, no_head: 0, open_fail: 0, diff: [] }
+  const out = { cards: 0, blocks: 0, compared: 0, no_number: 0, no_units: 0, no_head: 0, open_fail: 0, diff: [], no_number_ids: [] }
   if (typeof noticeFiltered === 'undefined' || typeof zfComplexCount !== 'function') return { err: '화면 함수 없음' }
   const rows = noticeFiltered.filter(n => zfComplexCount(n) > 1).slice(0, max)
   out.targets = rows.length
@@ -27,7 +27,7 @@ export const BLOCK_LINE_FN = async ({ max = 40, waitMs = 8000, sim = false }) =>
       out.blocks++
       const txt = ((heads[i].querySelector('.hu-group-count') || {}).innerText || '').replace(/,/g, '')
       const m = txt.match(/(\d+)\s*(명|세대)/)
-      if (!m) { out.no_number++; continue }
+      if (!m) { out.no_number++; out.no_number_ids.push(`${aid}#${i + 1}`); continue }   // 🔵 2026-12-01(서른아홉째 6 (다)) — 숫자 없는 줄의 블록 id(결과 extra.block_line)
       toggleBlockGroup(cardId, i)
       const body = document.getElementById(`blk-group-body-${cardId}-${i}`)
       // 본문이 그 블록으로 채워지고(blkLoadedFor) 세대 캐시가 서면 — 세대 0행 블록(MYHOME 대체 줄 등)은 캐시가 안 선다 → 「세대 없음」으로 셈만

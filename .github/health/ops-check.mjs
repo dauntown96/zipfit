@@ -199,6 +199,7 @@ const add =(id, name, status, value, rule) => checks.push({ id, name, status, va
 const addBlind = (id, name, status, value, rule) => checks.push({ id, name, status, value, rule, blind: true })
 
 const EXPECTED_JOBS = [
+  'zipfit-dictionary-recheck-dispatch', 'zipfit-dict-gap-dispatch', // 2026-12-01 주간 워크플로 pg_cron 발송(마이그레이션 2026-12-01_04 · 서른아홉째 1)
   'zipfit-rent-sqm-quartiles',    // 2026-11-25 ㎡당 월세 시·도×유형 사분위 스냅숏 30분(마이그레이션 2026-11-25_01 · 스무째)
   'zipfit-host-probe',            // 2026-11-21 지방공사 호스트 매일 관측(마이그레이션 2026-11-21_03 · 둘째 묶음 B)
   'zipfit-collect-announcements', 'zipfit-collect-announcements-warmup', 'zipfit-collect-announcements-night',
@@ -526,6 +527,16 @@ try {
             and (select coalesce(sum(jsonb_array_length(g.attachment_urls)), 0) from kd g where g.k = rp.k and jsonb_typeof(g.attachment_urls) = 'array') = 0
             and not exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
                              where g.k = rp.k and public.analysis_status_done(aa.status))),
+      -- 🔵 2026-12-01(우편함 「코드·운영 — 서른아홉째」 6 (가)·(나)) — ⓐ 상태 「완료」인데 pending_fields 에 「[판정대기]」로 시작하는 줄이 있고 「[판정완료]」로 시작하는 줄이 없는 분석
+      --    (판정 대기가 남았는데 완료로 닫힌 꼴 — 분석 묶음 ⑦ 1) ⓑ MYHOME 열린 행 중 url 이 경로 없는 사이트 첫 화면(게시글 주소 0 — 안양 21629)인 행 · 공급기관별.
+      'done_wait_left', (select coalesce(json_agg(a.announcement_id order by a.announcement_id), '[]'::json) from announcement_analysis a
+          where a.status = '완료' and exists (select 1 from unnest(a.pending_fields) e where e ~ '^\\s*\\[판정대기\\]')
+            and not exists (select 1 from unnest(a.pending_fields) e where e ~ '^\\s*\\[판정완료\\]')),
+      'myhome_root_url', (select coalesce(json_agg(x order by x.n desc, x.org), '[]'::json) from (
+          select coalesce(supply_org, '(기관 없음)') org, count(*) n, count(distinct title_dedup_key) groups,
+                 count(distinct title_dedup_key) filter (where created_at > now() - interval '30 days') groups_30d, min(announcement_id) ex
+            from announcements where source = 'MYHOME' and hidden_from_listing is not true and status in ('공고중', '접수중', '정정공고중')
+             and url ~ '^https?://[^/?#]+/?$' group by 1) x),
       -- 🔵 2026-10-15(우편함 「코드 — 불변식 … · health-ops-soft 「판정완료인데 판정 대기」 감지」 2) — 판정 대기 잔존.
       --    done = 상태 「완료(판정 대기)」인데 pending_fields 에 「[판정완료] YYYY-MM-DD …」 줄(2026-10-15 규약 — 판정이 난 날 · 근거 페이지)이 있는 공고.
       --    「[판정완료]」 바로 뒤 날짜로 가린다 — 2026-09 분석들의 「[판정완료] <설명>」(분석자가 스스로 정한 것을 적은 옛 꼴)은 세지 않는다.
@@ -731,6 +742,18 @@ try {
     add('attach0_unanalyzed', '첨부 0 · 미분석 열린 대표(접수 시작 14일 안) — 원문을 사람이 받아야 함', xs.length === 0 ? 'pass' : 'warn',
       xs.length ? `${xs.length}: ${xs.slice(0, 5).map(x => `${x.id}(${x.org ?? '기관 없음'} · ${x.start ?? '시작 모름'})`).join(', ')}` : 0,
       '0 — 대표 ∧ apply_end ≥ 오늘 ∧ (apply_start ≤ 오늘+14 ∨ NULL) ∧ 같은 묶음(링크 키 포함) 첨부 0 ∧ 완료 계열 분석 0 · 넘으면 ⚠️ 경고만(이슈를 열지 않는다 — 발송기가 집지 못하는 공고를 알리는 자리)')
+  }
+  // ⑧-2a′ (2026-12-01 서른아홉째 6) — 완료인데 판정대기 줄만 남은 분석(⚠️ · 이슈 없음) · MYHOME 첫 화면 url 열린 행(ℹ️ · 30일 새 묶음 2 넘으면 ⚠️ — 안양 POST 받기 길 재검토 트리거).
+  {
+    const xs = d.done_wait_left || []
+    add('done_wait_left', '「완료」인데 [판정대기] 줄만 남은 분석(판정완료 머리 없음)', xs.length === 0 ? 'pass' : 'warn',
+      xs.length ? `${xs.length}: ${xs.slice(0, 5).join(', ')}` : 0,
+      '0 — 상태 완료 ∧ pending_fields 에 「[판정대기]」로 시작하는 줄 ∧ 「[판정완료]」로 시작하는 줄 없음 · 넘으면 ⚠️ 경고만(상태·줄 정리는 운영 데이터 쓰기 몫)')
+    const ys = d.myhome_root_url || []
+    const g30 = ys.reduce((a, y) => a + Number(y.groups_30d || 0), 0)
+    add('myhome_root_url', 'MYHOME 열린 행 중 url 이 사이트 첫 화면뿐(게시글 주소 없음) · 공급기관별', g30 > 2 ? 'warn' : 'info',
+      ys.length ? ys.map(y => `${y.org} ${y.n}행·${y.groups}묶음(30일 새 ${y.groups_30d} · 예 ${y.ex})`).join(' / ') : 0,
+      '기록 — 30일 안 새 묶음 합 > 2 면 ⚠️(안양 POST 게시판 받기 길 재검토 트리거 · 서른여덟째 ②) · 이슈 없음')
   }
   // ⑧-2b 판정 대기 잔존(2026-10-15 · 우편함 「코드 — 불변식 … · health-ops-soft 「판정완료인데 판정 대기」 감지」 2).
   //    🔴 ⚠️ 경고만이다(이슈를 열지 않는다 — revision_gap·followup_unreported 와 같은 처리) — 고치는 길이 코드가 아니라 「운영 — 데이터 쓰기」(상태만)라
