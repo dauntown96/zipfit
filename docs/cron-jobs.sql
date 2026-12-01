@@ -315,9 +315,17 @@ $cmd$);
 --   (zipfit_ops.rent_sqm_quartiles · 읽기 rpc get_rent_per_sqm_quartiles · 목록 함수 + 가격 요약 한 번 ≈ 1.3초 · 바깥 호출 0).
 select cron.schedule('zipfit-rent-sqm-quartiles', '19,49 * * * *', $cmd$select zipfit_ops.rent_sqm_quartiles_refresh()$cmd$);
 
--- 대조(읽기 전용) — DB 의 잡이 이 파일과 같은지. 35행(2026-11-25) · 이름 · 주기 · active · command md5 가 위 주석과 같아야 한다.
+-- jobid ? · zipfit-dictionary-recheck-dispatch · '33 1 * * 2' = 화 KST 10:33 · active=true
+--   2026-12-01 신설(supabase/migrations/2026-12-01_04_weekly_workflow_dispatch.sql) — 주거 사전 재계산(dictionary-recheck.yml)을 workflow_dispatch 로(GitHub schedule 은 예비).
+select cron.schedule('zipfit-dictionary-recheck-dispatch', '33 1 * * 2', $cmd$ select public.ops_workflow_dispatch('dictionary-recheck.yml'); $cmd$);
+
+-- jobid ? · zipfit-dict-gap-dispatch · '17 1 * * 1' = 월 KST 10:17 · active=true
+--   2026-12-01 신설(같은 마이그레이션) — ⑨ 5장 사전 빈칸(dict-gap.yml)을 workflow_dispatch 로(GitHub schedule 은 예비).
+select cron.schedule('zipfit-dict-gap-dispatch', '17 1 * * 1', $cmd$ select public.ops_workflow_dispatch('dict-gap.yml'); $cmd$);
+
+-- 대조(읽기 전용) — DB 의 잡이 이 파일과 같은지. 37행(2026-12-01) · 이름 · 주기 · active · command md5 가 위 주석과 같아야 한다.
 --   빠진 잡(파일에 있는데 DB 에 없음)은 missing 행으로, 더 있는 잡(DB 에만 있음)은 extra 행으로 나온다.
 -- select coalesce(j.jobname, f.n) jobname, j.schedule, j.active, md5(j.command) cmd_md5,
 --        case when j.jobid is null then 'missing' when f.n is null then 'extra' else 'ok' end state
---   from cron.job j full join unnest(array['zipfit-collect-announcements', 'zipfit-collect-sh-announcements', 'zipfit-collect-rental-stats', 'zipfit-collect-announcements-warmup', 'zipfit-collect-announcements-night', 'zipfit-purge-usage-events', 'zipfit-purge-sh-run-log', 'zipfit-sh-close-missing', 'zipfit-collect-lh-promo', 'zipfit-refresh-post-links', 'zipfit-analysis-dispatch', 'zipfit-collect-lh-images', 'zipfit-health-ops-dispatch', 'zipfit-health-screen-dispatch', 'zipfit-check-source-pages', 'zipfit-uptime-ping', 'zipfit-backup-dispatch', 'zipfit-heartbeat-dispatch', 'zipfit-backup-poll', 'zipfit-purge-stale-sessions', 'zipfit-check-source-pages-new-sh', 'zipfit-net-purge-secrets', 'zipfit-list-rpc-probe', 'zipfit-purge-cron-run-details', 'zipfit-purge-collection-run-log', 'zipfit-purge-lh-file-fetch-log', 'zipfit-gh-observe', 'zipfit-collect-gh-announcements', 'zipfit-collect-lh-cutoff', 'zipfit-collect-lh-notices', 'zipfit-complex-link-pending', 'zipfit-complex-geo-fill', 'zipfit-host-probe', 'zipfit-complex-geo-fill-complex', 'zipfit-rent-sqm-quartiles']) f(n) on f.n = j.jobname
+--   from cron.job j full join unnest(array['zipfit-collect-announcements', 'zipfit-collect-sh-announcements', 'zipfit-collect-rental-stats', 'zipfit-collect-announcements-warmup', 'zipfit-collect-announcements-night', 'zipfit-purge-usage-events', 'zipfit-purge-sh-run-log', 'zipfit-sh-close-missing', 'zipfit-collect-lh-promo', 'zipfit-refresh-post-links', 'zipfit-analysis-dispatch', 'zipfit-collect-lh-images', 'zipfit-health-ops-dispatch', 'zipfit-health-screen-dispatch', 'zipfit-check-source-pages', 'zipfit-uptime-ping', 'zipfit-backup-dispatch', 'zipfit-heartbeat-dispatch', 'zipfit-backup-poll', 'zipfit-purge-stale-sessions', 'zipfit-check-source-pages-new-sh', 'zipfit-net-purge-secrets', 'zipfit-list-rpc-probe', 'zipfit-purge-cron-run-details', 'zipfit-purge-collection-run-log', 'zipfit-purge-lh-file-fetch-log', 'zipfit-gh-observe', 'zipfit-collect-gh-announcements', 'zipfit-collect-lh-cutoff', 'zipfit-collect-lh-notices', 'zipfit-complex-link-pending', 'zipfit-complex-geo-fill', 'zipfit-host-probe', 'zipfit-complex-geo-fill-complex', 'zipfit-rent-sqm-quartiles', 'zipfit-dictionary-recheck-dispatch', 'zipfit-dict-gap-dispatch']) f(n) on f.n = j.jobname
 --  order by 1;

@@ -1,5 +1,5 @@
 CREATE OR REPLACE FUNCTION public.get_announcement_cutoff_rounds(p_ids text[])
- RETURNS TABLE(announcement_id text, complex_name text, unit_types text[], rcr_pan_dt date, ltst_nm text, rqs_tp_nm text, spl_tp_nm text, spl_rmno integer, rqpr_cnt integer, competition_ratio numeric, cutoff_text text, cutoff_state text, via text, history jsonb)
+ RETURNS TABLE(announcement_id text, complex_name text, unit_types text[], rcr_pan_dt date, ltst_nm text, rqs_tp_nm text, spl_tp_nm text, spl_rmno integer, rqpr_cnt integer, competition_ratio numeric, cutoff_text text, cutoff_state text, via text, history jsonb, site_label text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
@@ -37,7 +37,7 @@ AS $function$
     where a.housing_type is not null and coalesce(a.first_announcement_date, a.announcement_date) is not null
   ),
   units as (
-    select an.aid, h.building_name, coalesce(h.sigungu_nm, '') as sgg, h.unit_type, h.seq, cc.lh_sbd_lgo_no as lh
+    select an.aid, h.building_name, coalesce(h.sigungu_nm, '') as sgg, h.unit_type, h.seq, cc.lh_sbd_lgo_no as lh, s.source as src
     from ann an
     join public.announcements s on s.title_dedup_key = an.title_dedup_key and s.hidden_from_listing is not true
     join public.housing_units h on h.announcement_id = s.announcement_id
@@ -50,7 +50,8 @@ AS $function$
            replace(regexp_replace(building_name, '[\s-]', '', 'g'), '블럭', '블록') as ckey,
            max(regexp_replace(sgg, '\s', '', 'g')) as skey,
            array_remove(array_agg(unit_type order by seq), null) as unit_types,
-           array_remove(array_agg(distinct lh), null) as codes
+           array_remove(array_agg(distinct lh), null) as codes,
+           min(trim(building_name)) as bname
     from units group by 1, 2, 3
   ),
   by_name as (
@@ -141,9 +142,21 @@ AS $function$
       order by s.sbd_lgo_no, s.ltst_nm, s.rqs_tp_nm, s.rcr_pan_dt, s.pan_id desc
     ) h on h.sbd_lgo_no = p.sbd_lgo_no and h.ltst_nm = p.ltst_nm and h.rqs_tp_nm = p.rqs_tp_nm and h.rcr_pan_dt <= p.rcr_pan_dt
     group by 1, 2, 3, 4
+  ),
+  -- 🔵 2026-12-01(우편함 「코드·운영 — 서른아홉째」 5 · 판 U ⑦ 2) — 그 행이 이어진 블록의 site_label(카드 상세 단지 모양 블록 이름 · 없으면 NULL).
+  --   정본은 get_announcement_sites(단지 모양 판정 · 회차 거름) — 그 함수를 카드 단지가 둘 이상인 카드(단지 모양의 필요 조건)에만 부른다
+  --   (열린 카드 전부에 부르면 2.5초 · 2026-12-01 실측). 카드 단지 키(bkey = 세대 단지명 공백 뗀 것)와 site_label(공백 뗀 것)이 같으면 그 site_label.
+  --   둘째 필요 조건: 그 카드 묶음의 세대 행이 MYHOME 행(블록 ID)에 하나도 없음 — 있으면 블록 모양(site_label NULL)이라 부르지 않는다.
+  multi as (select pk.aid from pick pk group by pk.aid having count(distinct pk.bkey) >= 2
+            and not exists (select 1 from units u where u.aid = pk.aid and u.src = 'MYHOME')),
+  sites as materialized (
+    select mu.aid, st.site_label, regexp_replace(st.site_label, '\s', '', 'g') as skey
+    from multi mu cross join lateral public.get_announcement_sites(mu.aid) st
+    where st.site_label is not null
   )
   select p.aid, p.sbd_lgo_nm, p.unit_types, p.rcr_pan_dt, p.ltst_nm, p.rqs_tp_nm, p.spl_tp_nm, p.spl_rmno, p.rqpr_cnt,
-         p.competition_ratio, p.cutoff_text, p.cutoff_state, p.via, hist.history
+         p.competition_ratio, p.cutoff_text, p.cutoff_state, p.via, hist.history,
+         (select min(st.site_label) from sites st where st.aid = p.aid and st.skey = p.bkey) as site_label
   from pick p
   left join hist on hist.aid = p.aid and hist.bkey = p.bkey and hist.ltst_nm = p.ltst_nm and hist.rqs_tp_nm = p.rqs_tp_nm
   order by p.aid, p.sbd_lgo_nm, p.ltst_nm, p.rqs_tp_nm
