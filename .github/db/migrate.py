@@ -173,6 +173,18 @@ ROLE_SETTING_WARN = [
     (re.compile(r'\balter\s+database\b[^;]*\b(set|reset)\b', re.I), 'ALTER DATABASE … SET'),
     (re.compile(r'\bpg_db_role_setting\b', re.I), 'pg_db_role_setting'),
 ]
+# 🔵 2026-12-01(우편함 「코드·운영 — 마흔둘째」 1) — 표 다시 쓰기 DDL 은 ⚠️(실패 아님 · 역할 설정 ⚠️ 와 같은 자리).
+#    표를 통째로 다시 쓰는 ALTER 는 배타 잠금을 잡아 그동안 공개 읽기가 막힌다 — 2026-12-01 마흔한째 첫 판 `alter column title_dedup_key set expression`
+#    이 되돌리기 전용 check 실행 24.6초 동안 공개 목록 RPC 를 500 으로 만들었다(apply 때는 사용자에게 같은 일). 생성 칸 다시 계산은 바뀌는 행만 UPDATE(README).
+#    휘발성 DEFAULT 는 글로 다 가를 수 없어 흔한 함수(now · random · uuid · clock_timestamp · nextval)만 본다. 아직 적용 안 된 파일에만 뜬다(pending).
+TABLE_REWRITE_WARN = [
+    (re.compile(r'\balter\s+column\s+[^;]*?\bset\s+expression\b', re.I), 'ALTER COLUMN … SET EXPRESSION(생성 칸 다시 계산)'),
+    (re.compile(r'\balter\s+column\s+[^;]*?\b(set\s+data\s+)?type\b', re.I), 'ALTER COLUMN … TYPE'),
+    (re.compile(r'\badd\s+column\b[^;]*?\bgenerated\s+always\s+as\b[^;]*?\bstored\b', re.I), 'ADD COLUMN … GENERATED … STORED'),
+    (re.compile(r'\badd\s+column\b[^;]*?\bdefault\b[^;]*?\b(now|random|gen_random_uuid|uuid_generate_v4|clock_timestamp|statement_timestamp|timeofday|nextval)\s*\(', re.I), 'ADD COLUMN … DEFAULT 휘발성 함수'),
+    (re.compile(r'\balter\s+table\b[^;]*?\bset\s+(logged|unlogged|tablespace|access\s+method|without\s+oids)\b', re.I), 'ALTER TABLE … SET LOGGED/UNLOGGED/TABLESPACE/ACCESS METHOD'),
+    (re.compile(r'\bcluster\b\s+[a-z_"]', re.I), 'CLUSTER'),
+]
 # 🔵 2026-10-07(Z-2 9) — 함수 이름 키: public 은 이름 그대로 · zipfit_ops 는 「zipfit_ops.이름」(사본 supabase/rpc/zipfit_ops/<이름>.sql).
 TOUCH_RE = re.compile(r'(?<!execute\s)\b(?:function|procedure)\s+(?:if\s+exists\s+)?(?:(public|zipfit_ops)\.)?"?([a-z_][a-z0-9_]*)"?\s*\(', re.I)
 DIRECTIVE_FN_RE = re.compile(r'^--\s*zipfit:function\s+(?:public\.)?((?:zipfit_ops\.)?[a-z_][a-z0-9_]*\([^)]*\))\s+acl=(\{[^}]*\}|null)\s+secdef=(true|false)\s*$', re.I | re.M)
@@ -215,6 +227,8 @@ def parse(path):
     warns = [f'{name}: {what} — 역할·DB 설정은 PostgREST 가 요청마다 다시 걸어 이 체크(관리 API)로 재지 못한다 · 적용 뒤 공개 REST 확인이 잡는다'
              f' · 값은 단위 없는 수로(예 work_mem = 4096)'
              for rx, what in ROLE_SETTING_WARN if rx.search(code)]
+    warns += [f'{name}: {what} — 표를 통째로 다시 쓰며 배타 잠금(그동안 공개 읽기 막힘 · 2026-12-01 공개 목록 500 24.6초) · 생성 칸이면 바뀌는 행만 UPDATE(supabase/migrations/README.md)'
+              for rx, what in TABLE_REWRITE_WARN if rx.search(code)]
     return {'name': name, 'path': path, 'sql': raw, 'sha256': hashlib.sha256(raw.encode('utf-8')).hexdigest(),
             'touched': touched, 'functions': fns, 'dropped': sorted(dropped), 'anon': anon, 'errors': errs, 'undeclared': undeclared,
             'warnings': warns}

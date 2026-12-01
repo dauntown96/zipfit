@@ -184,6 +184,8 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SIMULATE: ${{ inputs.simulate || 'none' }}
+          # 2026-12-01(마흔둘째 2) — push 실행은 접근성·블록 줄을 뺀다(screen-check.mjs HEAVY_ON)
+          SCREEN_EVENT: ${{ github.event_name }}
           # 2026-11-03 — 실행 요약 DB 기록은 마무리 단계(screen-finish.mjs)가 로그인 결과까지 실어 한다
           SCREEN_RECORD_DEFER: '1'
         run: |

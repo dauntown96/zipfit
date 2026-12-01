@@ -1772,7 +1772,13 @@ try {
   //    🔴 critical ≥ 1 은 실패(fail — 이슈가 열린다 · 2026-10-13 claude.ai 판정으로 승격 · 기준선은 같은 날 배포 v201 다섯 상태 0 으로 다시 씀).
   //    기준선보다 늘어난 serious 이하는 여전히 경고다. 패키지가 없거나 재다 죽어도 warn 이다 — 나머지 점검을 실패로 만들지 않는다.
   //    기준선을 새로 쓰는 것은 claude.ai 판정 뒤에만(a11y.mjs --write-baseline).
-  try {
+  // 🔵 2026-12-01(우편함 「코드·운영 — 마흔둘째」 2) — 무거운 둘(접근성 약 47초 · 블록 줄 약 109초 = 화면 점검의 절반)은 push(병합 뒤 배포본) 실행에서 뺀다.
+  //    매일 실행(pg_cron workflow_dispatch) · 수동 · 화면 파일을 고친 PR(pull_request — 그 PR head 를 잰다)에서는 그대로 돈다 — 화면을 바꾼 PR 은 병합 전에 둘을 거친다.
+  //    push 에서는 ⏭(skip) 한 줄로 남긴다. SCREEN_EVENT 가 비면(로컬) 돈다.
+  const HEAVY_ON = process.env.SCREEN_EVENT !== 'push'
+  const HEAVY_SKIP = '이 실행은 돌지 않는다(push — 병합 뒤 배포본) · 매일 실행·수동·화면 파일 PR 에서 돈다(마흔둘째 2)'
+  if (!HEAVY_ON) add('a11y', '접근성(axe-core · WCAG 2.1 A·AA) — 기준선보다 늘었나', 'skip', HEAVY_SKIP, '매일·PR·수동 실행에서 잰다')
+  else try {
     const a11yMod = await import('./a11y.mjs')
     const { measure, compare, loadBaseline } = a11yMod
     const AxeBuilder = (await import('@axe-core/playwright')).default
@@ -1792,7 +1798,8 @@ try {
   //    열린 목록의 다단지 카드를 차례로 펴고 블록마다 펼쳐 화면 함수로 합을 낸다. 다르면 ⚠️(안 멈춤 · 이슈 없음) · 첫 값(2026-12-01 로컬) 카드 29 · 견줌 97 · 다름 0.
   //    SIMULATE=block_line 이면 첫 견줌 하나를 일부러 어긋나게(⚠️ 가 나야 맞다). 약 2.5분.
   stage = '블록 줄 대조'
-  {
+  if (!HEAVY_ON) add('block_line', '블록 줄 ↔ 펼친 묶음 합(열린 다단지 카드)', 'skip', HEAVY_SKIP, '매일·PR·수동 실행에서 잰다')
+  else {
     let bctx = null
     try {
       bctx = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
