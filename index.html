@@ -4057,6 +4057,9 @@ const ZF_LIST_RETRY_MS = 800;
 //    받은 행 수가 ZF_LIST_PAGE 의 배수면(= 잘렸을 수 있으면) 이어지는 쪽을 ?offset= 으로 더 받아 붙인다 — 짧은 쪽이 오면 끝.
 //    상한 안이면 요청은 종전 하나 그대로(첫 요청은 한 글자도 안 바뀐다) · 쪽 사이에 행이 밀려도 announcement_id 로 한 번만 담는다 ·
 //    이어 받기가 실패하면 잘린 목록을 보여 주지 않고 종전 오류 그대로(부른 쪽이 안내).
+// 🔵 2026-12-01(우편함 「표시층 — 판 S」 2 · 지금 값) — 운영 max_rows 는 이제 2000(관리 API postgrest 조회 · anon REST announcements content-range 0-1999/3930)이고
+//    목록 응답은 1,087행(content-range 0-1086/1087)이라 한 요청으로 끝난다. ZF_LIST_PAGE 1000 은 그대로 둔다 — 2000 이 1000 의 배수라
+//    상한(2000행)에서 잘리면 「받은 수가 1000 의 배수」에 걸려 ?offset=2000 으로 이어 받는다(상한이 1000 의 배수가 아닌 값으로 바뀌면 이 값을 함께 본다).
 const ZF_LIST_PAGE = 1000, ZF_LIST_PAGE_MAX = 10;
 async function zfListRpc(body){
   const go = (offset) => fetch(`${SUPABASE_URL}/rest/v1/rpc/get_announcements_deduped${offset ? '?offset=' + offset : ''}`,
@@ -10102,12 +10105,36 @@ function loadScheduleLine(annId, cardEl, id){
 }
 
 // 카드 data-attachment-urls(LH 상세조회 dsAhflInfo 원문)를 읽어 "공고문 원문" 섹션으로 렌더링.
-// 값 없으면 섹션 자체 미표시(renderSpecialNotes/renderSupplySchedule과 동일 패턴, 별도 fetch 없음).
+// 값 없으면 섹션 자체 미표시(renderSpecialNotes/renderSupplySchedule과 동일 패턴).
+// 🔵 2026-12-01(우편함 「표시층 — 판 S」 1 · 목록 응답 가볍게 안 ①) — 카드 속성이 비었을 때만(속성 '' — 목록이 attachment_urls 를 NULL 로 준 행)
+//    상세를 펼친 그 공고의 announcements.attachment_urls 를 한 번 받아 그린다. 목록 RPC 의 attachment_urls 는 대표행(w) 자신의 칸이라
+//    같은 id 로 받으면 같은 값이다. 속성이 있으면 종전 그대로(요청 0) · 받는 동안 그 줄 자리만 비어 있고 · 실패(null)·정상 0행·빈 값이면 줄을 그리지 않는다(새 문구 0).
+//    공고마다 한 번(zfAttachFetched) — 같은 상세를 다시 펼쳐도 다시 받지 않는다(renderAttachments 는 슬롯을 만들 때 한 번만 불린다).
+//    다음 판(코드·운영)에서 목록 RPC 가 닫힌 행의 attachment_urls 를 NULL 로 내려도 원문 줄이 비지 않게 하는 화면 쪽 짝이다.
+const zfAttachFetched = new Map();   // 공고 id → Promise<배열|null>(null = 실패)
+function zfFetchAttachments(annId){
+  if(zfAttachFetched.has(annId)) return zfAttachFetched.get(annId);
+  const p = fetch(`${SUPABASE_URL}/rest/v1/announcements?select=attachment_urls&announcement_id=eq.${encodeURIComponent(annId)}`,
+      { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } })
+    .then(r => r.ok ? r.json() : null)
+    .then(rows => Array.isArray(rows) ? ((rows[0] && rows[0].attachment_urls) || []) : null)
+    .catch(() => null);
+  zfAttachFetched.set(annId, p);
+  p.then(v => { if(v === null) zfAttachFetched.delete(annId); });   // 실패는 담아 두지 않는다(다음에 펼치는 다른 카드가 다시 묻게)
+  return p;
+}
 function renderAttachments(cardEl, id){
-  let attachments = null;
-  if(cardEl.dataset.attachmentUrls){
-    try{ attachments = JSON.parse(cardEl.dataset.attachmentUrls); }catch(e){ attachments = null; }
+  if(!cardEl.dataset.attachmentUrls){
+    const annId = cardEl.dataset.announcementId || '';
+    if(!annId) return;
+    zfFetchAttachments(annId).then(list => { if(Array.isArray(list) && list.length) zfDrawAttachments(list, id); });
+    return;
   }
+  let attachments = null;
+  try{ attachments = JSON.parse(cardEl.dataset.attachmentUrls); }catch(e){ attachments = null; }
+  zfDrawAttachments(attachments, id);
+}
+function zfDrawAttachments(attachments, id){
   if(!Array.isArray(attachments) || attachments.length === 0) return;
 
   const wrap = document.createElement('details');
@@ -10443,10 +10470,11 @@ function loadAnnouncementExtras(annId, detailEl, id, useGroup){
     if(!Array.isArray(rows) || rows.length === 0){
       // 🔵 D-3 c — 이미지 칸 셋째 상태 「없음」(있음 · 미리보기 없음은 아래 갤러리 · extrasThumbFailed). d3 · 공고 본문 칸만.
       const sl = document.getElementById('extras-slot-' + id);
-      if(sl && typeof zf3On === 'function' && zf3On() && !/-blk\d+$/.test(id) && !sl.querySelector('.zf3-none')) { const att = document.getElementById('attachments-slot-' + id); sl.innerHTML = rows === null
+      // 🔵 2026-12-01(판 S 1) — 「공고문 원문」을 받는 중이면(카드 속성이 빈 공고 · zfFetchAttachments) 그 받기가 끝난 뒤 꼬리 문구를 고른다 — 종전처럼 원문 줄이 있으면 꼬리가 붙는다.
+      if(sl && typeof zf3On === 'function' && zf3On() && !/-blk\d+$/.test(id) && !sl.querySelector('.zf3-none')) (zfAttachFetched.get(String(cardElFor(id)?.dataset.announcementId || '')) || Promise.resolve()).then(() => { if(!zfStillOurs(id, ownerAnn) || sl.querySelector('.zf3-none')) return; const att = document.getElementById('attachments-slot-' + id); sl.innerHTML = rows === null
         // 🔵 백로그 「로더 네 곳이 HTTP 실패와 정상 0행을 구별하지 않는다」 — 실패(null)에 「없어요」를 말하지 않는다
         ? `<p class="zf3-none">사진·평면도를 불러오지 못했어요 — 새로 고침하면 한 번 더 받아요</p>`
-        : `<p class="zf3-none">이 공고는 사진·평면도가 아직 없어요${att && att.querySelector('.policy-wrap') ? ' · 원문 파일은 위 「공고문 원문」' : ''}</p>`; }
+        : `<p class="zf3-none">이 공고는 사진·평면도가 아직 없어요${att && att.querySelector('.policy-wrap') ? ' · 원문 파일은 위 「공고문 원문」' : ''}</p>`; });
       return;
     }
     // 🔵 2026-10-19 — 다른 회차 사진은 그리지 않는다(zfSplitByCardRound — 정책 안내와 같은 축). 이번 회차 행이 없으면 종전 그대로.
