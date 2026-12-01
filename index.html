@@ -530,7 +530,7 @@ body.theme-dark .hu-ug-name,body.theme-dark .hu-ug-target,body.theme-dark .hu-ug
 .poi-list{display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
 .poi-item{display:flex;justify-content:space-between;font-size:12px;color:#444;padding:6px 8px;background:#f8f8f4;border-radius:var(--r-s)}
 .poi-dist{color:#999;font-size:var(--t-xs)}
-.poi-loading{font-size:12px;color:#999;padding:8px;text-align:center}
+.poi-loading{font-size:12px;color:var(--ink-2,#3d424a);padding:8px;text-align:center}   /* 🔵 판 V 4 — 바탕 글자 변수(종전 #999 · 흰 바탕 2.8:1) */
 /* 추정 핀 안내. 색은 기존 .warn 토큰(#FAEEDA/#FAC775/#854F0B) 그대로 — 새 색을 만들지 않는다 */
 .map-src{margin:6px 2px 0;font-size:var(--t-xs);line-height:1.5;color:var(--ink-3)}   /* 2026-11-22 상세 지도 출처 줄(주소정보 좌표 핀일 때만) */
 .map-approx{font-size:12px;line-height:1.55;color:#854F0B;background:#FAEEDA;border:1px solid #FAC775;border-radius:var(--r-s);padding:7px 10px;margin-top:6px}
@@ -930,6 +930,10 @@ html[data-ui="d3"] .zf-ana-box a{color:var(--ink)!important}
    카드 그림과 요약 도착 순서에 기대지 않게 CSS 로 단다(머리 줄은 flex — 표지 order 1 · 알약 order 2). 날짜·상태는 수집값 그대로 둔다. */
 .hcard:is(.zf-lo,.zf-lite) .zf3-ctop::after{content:'꼭집 미분석';order:1;font-size:var(--t-xs);font-weight:700;border-radius:var(--r-pill);padding:1px 8px;color:#fff;background:#6B6B63}
 .hcard.zf-lo .zf3-ctop .zf3-dpill{order:2}
+/* 🔵 2026-12-01(우편함 「표시층 — 판 V」 1 · 판 U ⑦ 1) — 미분석 카드의 「모름」 알약(「확인 필요」·「접수기간 미상」 — 날짜 조각 없는 것)은 접는다 · 머리 표지 「꼭집 미분석」 하나.
+   알약 title 이던 긴 말은 본문 상자 바로 아래 한 줄(.zf-lo-unk · 글자 그대로) · 아는 상태(접수 중·예정·마감 · 「시작일 미상 · 마감 D-n」)는 그대로. */
+.hcard.zf-lo .zf3-ctop .zf3-dpill.zf-lo-hide{display:none!important}
+.zf-lo-unk{margin:4px 0 0;font-size:var(--t-xs);color:var(--ink-2);line-height:1.5}
 html[data-ui="d3"] .hcard:is(.zf-lo,.zf-lite) .zf3-ctop::after{background:var(--ink-2);color:var(--paper)}
 .zf-sch-stop>summary::-webkit-details-marker{display:none}
 /* 판 C 5 ② — 곁가지 역(게시 기간 「모집공고」): 노선 옆으로 한 칸 들여 작은 빈 점 + 점선 가지 · 역 차례(다음·진행 중)에 들지 않는다 */
@@ -1414,6 +1418,8 @@ html.zf12 .zf12-card:not(:has(.zf3-wsw,.zf3-bhead)) .zf3-route{display:none!impo
 /* 🔵 2026-12-01(우편함 「표시층 — 판 U」 3 · 다운님 실사용 12-01) — 2층 상자(꼭 볼 것과 한 상자) 안 가로 노선은 걷는다 — 노선은 겉 일정 한 줄 + 「공급일정」 접기 한 곳(LH 한 창 카드와 같은 자리).
    창이 여럿인 카드의 창 단추·순위별 줄은 「공급일정」 접기 맨 위로(zf12WinToSch) · 접기가 없는 카드는 2층에 그대로. 출처가 아니라 창 수로 가른다(LH 차수 카드도 같음). */
 html.zf12 .zf12-l2 > .zf3-route{display:none!important}
+html.zf12 .zf12-l2 > :empty{display:none}
+html.zf12 .zf12-l2 > .zf3-dl-tags:not(:has(> :not([style*="display: none"]))){display:none}   /* 판 V 3 — 「단지마다 일정이 달라요」 칩이 꺼진(style display:none) 태그 줄도 띠 0 */   /* 🔵 판 V 3 — 아직 안 찬(또는 채울 것 없는) 자리표(경로·공고문·지난 회차 자리)는 flex 간격 띠도 남기지 않는다 · 차면 :empty 가 풀려 그대로 선다 */
 html.zf12 .zf12-schwin{margin:4px 0 8px}
 html.zf12 .zf12-schwin > .zf3-route{display:none!important}
 html.zf12 .zf12-l2 .chip-row .zf12-demo-dup{display:none}
@@ -6230,6 +6236,20 @@ function zfClosedLiteHtml(row, url){
   return `<p class="zf-lite-line">${parts.join(' · ')}</p>`;
 }
 // 간단 줄 카드는 펼치지 않는다 — 열려 있었으면 접고 · 누름·꺾쇠는 toggleDetail 이 막는다(.zf-lite).
+// 🔵 2026-12-01(판 V 1) — 미분석 카드(.zf-lo)의 「모름」 알약(unknown · 날짜 조각 없음)을 접고 그 title 글자를 본문 상자 아래 한 줄로(한 번만 · 새 낱말 0).
+//    카드가 미분석이 아니게 되면(분석이 들어옴) 알약을 되살리고 줄을 걷는다.
+function zfLoUnkApply(card, el){
+  const pill = card.querySelector('.zf3-ctop .zf3-dpill');
+  const raw = pill ? (pill.dataset.zf12Raw || pill.textContent || '') : '';
+  const on = !!pill && card.classList.contains('zf-lo') && pill.classList.contains('unknown') && !/D-\d|오늘/.test(raw);
+  if(pill) pill.classList.toggle('zf-lo-hide', on);
+  const old = el.parentNode && el.parentNode.querySelector(':scope > .zf-lo-unk');
+  const txt = on ? String(pill.title || pill.getAttribute('aria-label') || '').trim() : '';
+  if(!txt){ if(old) old.remove(); return; }
+  if(old){ if(old.textContent !== txt) old.textContent = txt; return; }
+  const p = document.createElement('p'); p.className = 'zf-lo-unk'; p.textContent = txt;
+  el.after(p);
+}
 function zfClosedLiteApply(card, on){
   card.classList.toggle('zf-lite', on);
   if(!on) return;
@@ -6431,6 +6451,7 @@ function zfFillSummarySlots(){
     if(card) card.classList.toggle('zf-ana-no', zfAiOff(s, el.getAttribute('data-sum-key')));   // 🔵 2026-10-16 — 분석 없으면 「AI 정리 · 」 접음
     // 🔵 2026-10-22 — 첨부 0 · 분석 없음(요약 줄도 없고 같은 게시물 LH 정리도 없음) 카드에 머리 줄 표지(.zf-lo)
     if(card) card.classList.toggle('zf-lo', !(s && zfSummaryLine(s)) && zfPostLinkOrganized(el.getAttribute('data-sum-key')) !== true && zfCardEmptyKind(s, el.getAttribute('data-sum-key')) === 'link_only');
+    if(card) zfLoUnkApply(card, el);   // 🔵 판 V 1
     if(pend){ el.innerHTML = zfAnaPendingHtml(url, el.getAttribute('data-sum-org') || ''); return; }
     const gTag = zfGroupTag.get(String(id)) || '';
     const line = s ? zfSummaryLine(s, zfDualIds.has(String(id))
@@ -10283,9 +10304,15 @@ function fetchGroupRounds(ids, need){
 //    행이 하나도 없는 블록은 여전히 합을 내지 않는다(그 블록들의 회귀 0).
 // 🔵 2026-10-06(Z-1 PR-B ②) — siteIds(단지 모양 블록의 원문 ID 집합)에 든 ID 의 행은 **(ID, 단지명)** 으로 따로 더한다(zfBlockKey).
 //    블록 모양 ID 는 종전대로 ID 하나가 한 칸이다 — 그 블록들의 값은 바뀌지 않는다.
+// 🔵 판 V 2 — 대체 줄(total_units)의 앞 낱말: 그 블록 세대 행이 모두 「당첨」 묶음이고 행 합 = 대체 값일 때만 「당첨 」(수는 그대로) · 아니면 null(종전 접두어).
+function zfBlkFallbackWord(sums, b){
+  if(!sums || !sums.__w || !b) return null;
+  const k = zfBlockKey(b.announcement_id, b.site_label);
+  return sums.__w[k] === '당첨' && sums.__wn && sums.__wn[k] === Number(b.total_units) ? '당첨 ' : null;
+}
 function fetchBlockRecruitSums(ids, siteIds){
   if(!Array.isArray(ids) || ids.length === 0) return Promise.resolve(null);
-  return fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,building_name,unit_group,group_recruit_count,recruit_count,extracted_facts&${idFilterFor(ids)}`, {
+  return fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,building_name,unit_group,group_recruit_count,recruit_count,extracted_facts,extra_note&${idFilterFor(ids)}`, {   // 🔵 판 V 2 — extra_note(zfMainWordOf 재료)
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   }).then(r => r.ok ? r.json() : null).then(rows => {
     if(!Array.isArray(rows) || rows.length === 0) return null;
@@ -10327,7 +10354,23 @@ function fetchBlockRecruitSums(ids, siteIds){
         sum[bk] = (sum[bk] || 0) + Number(r.recruit_count);
       }
     });
-    const ro = {};
+    const ro = {}, wd = {}, wn = {};
+    // 🔵 2026-12-01(우편함 「표시층 — 판 V」 2 · 판 U ⑦ 3) — 블록 줄 앞 낱말 = 펼친 묶음 머리와 같은 판정(renderHousingUnitGroup headWord — zfMainWordOf):
+    //    묶음이 모두 「당첨」이면 「당첨 N세대」 · 하나라도 아니면 종전 「모집」. 수는 그대로(sum[bk]).
+    //    계층 행 없는 블록(줄 = MYHOME 공급호수 total_units 대체)도 묶음마다 행 하나일 때 같은 판정 · 그 행 합(wn)이 대체 값과 같을 때만 낱말을 바꾼다(blkHtml).
+    Object.keys(grp).forEach(bk => {
+      const Gs = Object.values(grp[bk]);
+      if(!hasGroup.has(bk)){
+        if(!Gs.length || Gs.some(G => G.units.length !== 1 || G.none || G.merged != null)) return;
+        wn[bk] = Gs.reduce((a, G) => a + G.extra, 0);
+      }
+      const ws = Gs.map(G => {
+        const tot = (G.merged != null ? G.merged : 0) + G.extra;
+        const pick = zfReserveCommon(G.units, '모집예비자수');
+        return pick && !zfReserveOnly(pick, tot) ? zfMainWordOf(G.units, u => u.recruit_count != null ? u.recruit_count : u.group_recruit_count) : '모집';
+      });
+      if(ws.length && ws.every(w => w === '당첨')) wd[bk] = '당첨';
+    });
     Object.keys(grp).forEach(bk => {
       let n = 0;
       const solo = !hasGroup.has(bk);   // 🔵 판 T — 계층 행 없는 블록
@@ -10342,8 +10385,11 @@ function fetchBlockRecruitSums(ids, siteIds){
       if(solo){ if(ok && n > 0){ sum[bk] = n; ro[bk] = n; } return; }   // 🔵 판 T — 행 합 = 예비자 합(행마다 같은 값을 확인함)
       if(ok && n > 0 && n === sum[bk]) ro[bk] = n;   // 🔴 합이 블록 수와 다르면 바꾸지 않는다(멈춤 기준 — 숫자를 짓지 않음)
     });
-    if(Object.keys(sum).length) Object.defineProperty(sum, '__ro', { value: ro, enumerable: false });
-    return Object.keys(sum).length ? sum : null;
+    if(!Object.keys(sum).length && !Object.keys(wd).length) return null;
+    Object.defineProperty(sum, '__ro', { value: ro, enumerable: false });
+    Object.defineProperty(sum, '__w', { value: wd, enumerable: false });
+    Object.defineProperty(sum, '__wn', { value: wn, enumerable: false });
+    return sum;
   }).catch(() => null);
 }
 
@@ -11112,8 +11158,8 @@ function renderAnnouncementBlocks(blocks, id, roundMap, recruitSums){
     const grRo = grSum && recruitSums.__ro && recruitSums.__ro[zfBlockKey(it.b.announcement_id, it.b.site_label)];   // 🔵 판 R — 모든 묶음이 예비만 모집
     const unitsStr = grRo ? `예비 ${Number(grRo).toLocaleString()}명 모집`
       : grSum
-      ? `모집 ${Number(grSum).toLocaleString()}세대`
-      : (it.b.total_units ? `${zfUnitsPrefix(it.b.source)}${it.b.total_units}세대` : '');
+      ? `${(recruitSums.__w && recruitSums.__w[zfBlockKey(it.b.announcement_id, it.b.site_label)]) || '모집'} ${Number(grSum).toLocaleString()}세대`   // 🔵 판 V 2 — 펼친 머리와 같은 앞 낱말
+      : (it.b.total_units ? `${zfBlkFallbackWord(recruitSums, it.b) || zfUnitsPrefix(it.b.source)}${it.b.total_units}세대` : '');
     return `<div class="hu-group" data-zf-site="${zfAttr(String(it.b.site_label || ''))}">
       <div class="hu-group-head" id="blk-group-head-${id}-${it.idx}" onclick="event.stopPropagation();toggleBlockGroup('${id}',${it.idx})">
         <span class="hu-group-name">${siteChip}${escapeHtml(label)}${badge || ''}</span>
@@ -14781,14 +14827,15 @@ function zfOpsRunsHtml(runs){
 }
 // 인스턴스 메모리(ops_status_board().instance — 2026-10-17 health-ops 기록) · 단위 MiB(대시보드와 같게).
 //    색은 화면에 문턱을 두지 않고 같은 시각 운영 점검의 instance_mem 경고를 따른다(문턱 정본 .github/health/instance.mjs).
-function zfOpsInstanceHtml(it, warned){
+function zfOpsInstanceHtml(it, warned, failed){
   if(!it || it.mem_total == null) return { color: 'yellow', html: '기록 없음 <span style="color:var(--ink-3)">(운영 점검이 아직 남기지 않았어요)</span>' };
   const mib = v => v == null ? '—' : Math.round(Number(v) / 1048576);
   const parts = [`가용 ${mib(it.mem_available)}/${mib(it.mem_total)} MiB`];
   if(it.swap_used != null) parts.push(`swap ${mib(it.swap_used)}${it.swap_total ? `/${mib(it.swap_total)} MiB(${Math.round(Number(it.swap_used) / Number(it.swap_total) * 100)}%)` : ' MiB'}`);
   if(it.committed_as != null && Number(it.commit_limit) > 0) parts.push(`commit ${(Number(it.committed_as) / Number(it.commit_limit)).toFixed(2)}배`);
   if(it.swapin_24h_pages != null || it.swapout_24h_pages != null) parts.push(`24시간 swap 들어옴 ${it.swapin_24h_pages ?? '—'} · 나감 ${it.swapout_24h_pages ?? '—'}쪽`);
-  return { color: warned ? 'yellow' : 'ok', html: zfOpsEsc(parts.join(' · ')) + ` <span style="color:var(--ink-3)">(기록 ${zfOpsTime(it.scraped_at)}${warned ? ' · 점검 ⚠️' : ''})</span>` };
+  // 🔵 2026-12-01(판 V 5 · 백로그 40e8) — 점검이 instance_mem 을 실패(❌)로 적었으면 빨강(종전엔 경고만 봐서 실패가 초록·노랑으로 섰다)
+  return { color: failed ? 'red' : warned ? 'yellow' : 'ok', html: zfOpsEsc(parts.join(' · ')) + ` <span style="color:var(--ink-3)">(기록 ${zfOpsTime(it.scraped_at)}${failed ? ' · 점검 ❌' : warned ? ' · 점검 ⚠️' : ''})</span>` };
 }
 // 비밀값 만료(ops_status_board().secrets = zipfit_ops.secret_expiry_list() 한 정의) — 이름만(값은 반환에 없다).
 //    날짜 있는 것을 남은 날 오름차순으로: 지난 것 빨강 · 30일 이하 주황(health-ops secret_expiry 와 같은 30) · missing(설명칸 꼴 없음) 주황.
@@ -14861,7 +14908,7 @@ function zfOpsHtml(b, issues){
     out.push(line(m0 || warned0 ? 'yellow' : 'ok', '새 공급기관', `${txt0} <span style="color:var(--ink-3)">(첨부 0 · 미분석 열린 대표 · 점검 ${zfOpsTime(h.run_at)})</span>`));
   }
   // ⓒ-3 인스턴스 메모리 · ⓒ-4 비밀값 만료(2026-10-17 상태판 새 칸 — PR #603 instance · secrets)
-  if('instance' in b){ const im = zfOpsInstanceHtml(b.instance, (h.warned || []).includes('instance_mem')); out.push(line(im.color, '인스턴스 메모리', im.html)); }
+  if('instance' in b){ const im = zfOpsInstanceHtml(b.instance, (h.warned || []).includes('instance_mem'), (h.failed || []).includes('instance_mem')); out.push(line(im.color, '인스턴스 메모리', im.html)); }
   if(b.secrets){ const sx = zfOpsSecretsHtml(b.secrets); out.push(line(sx.color, '비밀값 만료', sx.html)); }
   // ⓒ-5 이용자 7일(2026-11-09 · 우편함 「표시층 — 상태판 이용자 지표 한 줄」 1 · #924 usage_7d) — 엣지 로그와 맞댄 KST 날짜 7일(어제까지) 합.
   //    사람 = other(봇·운영·헤드리스·스크립트를 뺀 세션) · 채워진 날이 7 미만이면 그 수가 보인다 · 이름을 「엣지 로그」로 붙여
@@ -17434,7 +17481,7 @@ function zf12WhenHTML(n){
 }
 // 🔵 2026-11-18(디자인 2차 1단계 5) — 이번 회차는 카드 겉 요소를 더하거나 빼지 않았다(유형 바로가기 줄·오늘 판·공지 한 줄은 카드 밖 공고 탭 머리) → 목록 그대로.
 //    카드 겉에 새 요소를 두는 회차는 여기에 그 선택자를 더해야 한다 — 없으면 카드 정리가 상세 2층으로 옮긴다(조사 회신 2 ⑦ 2).
-const ZF12_FRONT_KEEP = el => el.matches('.zf3-ctop,.htop,.haddr,.zf12-who,.zf13-tcond,[data-sum-for],.zf12-when,.zf12-l2-host,[id^="ncard-"],[id^="mcard-"],.zf3-close') || el.hidden || getComputedStyle(el).display === 'none';
+const ZF12_FRONT_KEEP = el => el.matches('.zf3-ctop,.htop,.haddr,.zf12-who,.zf13-tcond,[data-sum-for],.zf-lo-unk,.zf12-when,.zf12-l2-host,[id^="ncard-"],[id^="mcard-"],.zf3-close') || el.hidden || getComputedStyle(el).display === 'none';
 // 🔵 2026-12-01(판 U 3) — 창이 여럿인 카드(창 단추 .zf3-wsw)의 창 단추와 순위별 줄(.zf-route-slot)을 「공급일정」 접기 맨 위(.zf12-schwin)로 옮긴다.
 //    자리만 옮긴다 — 단추가 바꾸는 겉 일정 줄·접수기간 칸 · 순위별 줄 글자 그대로(날짜·순위 값 변화 0). 접기가 아직 없거나 없으면 2층에 그대로.
 function zf12WinToSch(card){
