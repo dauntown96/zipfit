@@ -291,7 +291,7 @@ try {
         throw Object.assign(new Error(`점검 불능 — 두 번 다 쪽이 응답 없음(러너 쪽 멈춤 · 화면 고장과 가름) · ${detail}`), { blind: true })
       }
       if (L.sent > 0 && !ok2xx && L.answered === 0) throw new Error(`목록 응답 없음 · ${detail}`)   // ⑤ → addRunner 가 경로 느림 가름
-      throw Object.assign(new Error(`${ok2xx && L.bytes > 2 ? '목록이 왔는데 화면이 안 그림' : L.answered ? '목록 응답 오류' : '목록 요청을 보내지 않음'} · ${detail}`), { noPath: true })
+      throw Object.assign(new Error(`${ok2xx ? (L.bytes > 2 ? '목록이 왔는데 화면이 안 그림' : '목록이 빈 채로 옴(2xx · 0행)') : L.answered ? '목록 응답 오류' : '목록 요청을 보내지 않음'} · ${detail}`), { noPath: true })
     }
   }
   flOpen = false
