@@ -13,6 +13,7 @@
 import { chromium } from 'playwright'
 import { sqlRead, report, recordFindings, SITE, PROJECT_REF } from './lib.mjs'
 import { pathEvidence, pathSlowVerdict, fetchLine, domesticLine } from './path-slow.mjs'
+import { BLOCK_LINE_FN, judgeBlockLines } from './block-line.mjs'
 import { readFileSync } from 'node:fs'
 import { ANA_DATE_RE } from './ana-date-re.mjs'
 import { phraseCaseSql, anaPendingSql } from './phrase-expect.mjs'
@@ -1708,16 +1709,43 @@ try {
   //    기준선보다 늘어난 serious 이하는 여전히 경고다. 패키지가 없거나 재다 죽어도 warn 이다 — 나머지 점검을 실패로 만들지 않는다.
   //    기준선을 새로 쓰는 것은 claude.ai 판정 뒤에만(a11y.mjs --write-baseline).
   try {
-    const { measure, compare, loadBaseline } = await import('./a11y.mjs')
+    const a11yMod = await import('./a11y.mjs')
+    const { measure, compare, loadBaseline } = a11yMod
     const AxeBuilder = (await import('@axe-core/playwright')).default
     // 🔵 2026-11-22(우편함 「표시층 — 화면 점검 가볍게」 1·2) — 여섯 상태를 쪽 둘에서(a11y.mjs measure 'shared') · 목록은 이 실행 캐시 대역
     const got = await measure(browser, SITE + '?a11y=' + Date.now(), { AxeBuilder, prepCtx: stubCtx })
     const c = compare(got, loadBaseline())
-    extra.a11y = { states: got, increased: c.increased }
-    add('a11y', '접근성(axe-core · WCAG 2.1 A·AA) — 기준선보다 늘었나', c.status, c.value,
-      '여섯 상태(390 추천 · 390 공고 탭 · 390 카드 펼침 · 1280 공고 탭 · 390 어둡게 · 390 매칭 결과) critical 0(넘으면 실패) · 규칙별 위반 요소 수 ≤ 기준선 + max(3, 20%) · 새 규칙 0(넘으면 경고)')
+    // 🔵 2026-12-01(서른여덟째 4) — 카드 펼침 상태가 편 카드(고정 표본 · 없으면 첫 카드 대체) 한 줄
+    const dc = a11yMod.lastDetailCard
+    extra.a11y = { states: got, increased: c.increased, detail_card: dc }
+    add('a11y', '접근성(axe-core · WCAG 2.1 A·AA) — 기준선보다 늘었나', c.status,
+      `${c.value} · 카드 펼침 = ${dc ? dc.id + (dc.fallback ? '(⚠️ 고정 표본 없음 — 첫 카드로 대체)' : '(고정 표본)') : '못 엶'}`,
+      '여섯 상태(390 추천 · 390 공고 탭 · 390 카드 펼침(고정 표본 a11y.mjs DETAIL_SAMPLE) · 1280 공고 탭 · 390 어둡게 · 390 매칭 결과) critical 0(넘으면 실패) · 규칙별 위반 요소 수 ≤ 기준선 + max(3, 20%) · 새 규칙 0(넘으면 경고)')
   } catch (e) {
     add('a11y', '접근성(axe-core · WCAG 2.1 A·AA) — 기준선보다 늘었나', 'warn', '못 잼: ' + String(e).slice(0, 200), '처음엔 경고만')
+  }
+  // ⑧-2 블록 줄 ↔ 펼친 묶음 합(2026-12-01 · 우편함 「코드·운영 — 서른여덟째」 3 · block-line.mjs 머리 주석) — 새 문맥(390 · 목록 캐시 대역)에서
+  //    열린 목록의 다단지 카드를 차례로 펴고 블록마다 펼쳐 화면 함수로 합을 낸다. 다르면 ⚠️(안 멈춤 · 이슈 없음) · 첫 값(2026-12-01 로컬) 카드 29 · 견줌 97 · 다름 0.
+  //    SIMULATE=block_line 이면 첫 견줌 하나를 일부러 어긋나게(⚠️ 가 나야 맞다). 약 2.5분.
+  stage = '블록 줄 대조'
+  {
+    let bctx = null
+    try {
+      bctx = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+      await bctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
+      await stubCtx(bctx)
+      const bp = await bctx.newPage()
+      await bp.goto(SITE + '?blockline=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
+      await bp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 })
+      await bp.evaluate(() => goMain(2)); await bp.waitForTimeout(3000)
+      const r = await withTimeout(bp.evaluate(BLOCK_LINE_FN, { sim: process.env.SIMULATE === 'block_line' }), 300000, '블록 줄 대조')
+      extra.block_line = r
+      const j = judgeBlockLines(r)
+      add('block_line', '블록 줄 ↔ 펼친 묶음 합(열린 다단지 카드)', j.status, j.value,
+        '다름 0 — 상세 블록 줄의 수(예비 N명 · 모집 N세대) = 그 블록을 펼친 세대 묶음 머리 수 합(화면 함수 buildHousingUnitList·zfReserveOnly 그대로) · 넘으면 ⚠️ 경고만')
+    } catch (e) {
+      add('block_line', '블록 줄 ↔ 펼친 묶음 합(열린 다단지 카드)', 'warn', '못 잼: ' + String(e).slice(0, 160), '못 재면 경고만')
+    } finally { if (bctx) await bctx.close().catch(() => {}) }
   }
   // ⑨ 첨부 미리보기(Drive 썸네일 · 2026-10-12 · D-3 단계 c 「썸네일 저장소」 판단) — 화면 갤러리는 공개 끝점
   //    drive.google.com/thumbnail 을 <img> 로 부른다. 공식 API 가 아니라 Google 이 바꾸거나 막으면 갤러리가 자리표시자로만
