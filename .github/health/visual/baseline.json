@@ -1,8 +1,8 @@
 {
- "_at": "2026-12-01T05:13:48.500Z",
+ "_at": "2026-12-01T06:37:24.892Z",
  "_by": "dauntown96",
- "_run": "https://github.com/dauntown96/zipfit/actions/runs/46580989686",
- "_sha": "8fcaec074b091c2004a5113e329173f0b133699c",
+ "_run": "https://github.com/dauntown96/zipfit/actions/runs/46591434039",
+ "_sha": "d0660687af8a5d817b8c05ab68f835e9f87ace49",
  "_fixture_at": "2026-11-10T06:26:48.896Z",
  "_playwright": "1.64.1",
  "missing": [],
@@ -50,12 +50,12 @@
   "2015122300021017-1280-dark-fold": "cd1fc6e84da16fc9",
   "2015122300021017-1280-dark-open": "fcbd8991aff37517",
   "2015122300020972-1280-dark-fold": "e870ebf96db864f4",
-  "2015122300020972-1280-dark-open": "4e7bb3c9d326287d",
+  "2015122300020972-1280-dark-open": "13d194d0a2cecf76",
   "2015122300019376-1280-dark-fold": "cdbfdbaffbe8395b",
   "2015122300019376-1280-dark-open": "c501a2024e33df24",
   "2015122300020977-1280-dark-fold": "a41a7a943511dc2a",
   "2015122300020977-1280-dark-open": "753e67f69cff7fb6",
   "2015122300019546-1280-dark-fold": "d72507040a65396f",
-  "2015122300019546-1280-dark-open": "92abfbf226ddcef8"
+  "2015122300019546-1280-dark-open": "376f6e566177e14c"
  }
 }

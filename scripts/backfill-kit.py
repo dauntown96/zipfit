@@ -27,6 +27,7 @@
 #   { "table": "announcement_policies", "guard": "content_raw", "note": "…",
 #     "rows": [ { "id": "<uuid>", "set": { "content_plain": "…", "content_plain_at": {"sql": "now()"}, "content_plain_check": "plain-check v3 요점" } } ] }
 #   표는 아래 TABLES 만 · 칸은 그 표의 실제 칸만(information_schema 로 확인) · 값은 글자 · 수 · null · {"sql": "now()"} 만.
+#   🔵 2026-12-01 — extracted_facts 를 쓰는 행은 extracted_by 도 값으로(짝 칸 · 없거나 null 이면 계획 단계에서 멈춤).
 # 🔴 이용자 정보 표는 다루지 않는다(TABLES 밖) · 키·토큰 값을 찍지 않는다 · 인증은 프록시가 넣는다(밖에서는 SUPABASE_ACCESS_TOKEN 이 있으면 헤더로).
 #   🔵 2026-11-23(우편함 「코드·운영 — 여덟째 묶음」 4) — 데이터 소급(접수 경로 target_text 등)도 받게 넓힘:
 #     표에 announcement_apply_routes(정수 id) · 계획 선택 칸 셋(빠지면 종전 그대로):
@@ -152,6 +153,10 @@ def load_plan(path):
         for c in r["set"]:
             if not COL_RE.match(c) or c == "id" or c == g:
                 raise SystemExit(f"바꿀 칸 꼴 밖(또는 id · 가드 칸): {c!r}")
+        # 🔵 2026-12-01(우편함 「코드·운영 — 마흔째」 5 · 분석 묶음 ⑦) — 짝 칸: extracted_facts 를 쓰는 행은 extracted_by(누가·어느 회차가 썼나)도
+        #    같은 행에서 비어 있지 않게 쓴다 — 빠지거나 null 이면 계획 단계에서 멈춘다(사실 칸만 바뀌고 출처가 비는 꼴을 막는다).
+        if "extracted_facts" in r["set"] and r["set"].get("extracted_by") in (None, ""):
+            raise SystemExit(f"짝 칸 없음: {r['id']} — extracted_facts 를 쓰면 extracted_by 도 같은 행에 값으로(null·빈 글자 아님)")
     orc = plan.get("other_rows_same")
     if orc is not None and not (isinstance(orc, str) and COL_RE.match(orc)):
         raise SystemExit(f"other_rows_same 칸 이름 꼴 밖: {orc!r}")

@@ -20,7 +20,7 @@ WITH link_map AS (
   WHERE lh.title IS NOT NULL AND lh.hidden_from_listing IS NOT TRUE
   ORDER BY l.linked_announcement_id, l.lh_announcement_id
 ),
-winner AS (
+winner AS MATERIALIZED (
   SELECT d.announcement_id, d.source, d.title, d.announcement_date,
          d.is_revised, d.revision_note, d.apply_end,
          COALESCE(lm.lh_key, announcement_dedup_key(d.title)) AS dedup_key
@@ -48,7 +48,20 @@ group_rows AS (
   WHERE a.title IS NOT NULL
     AND a.hidden_from_listing IS NOT TRUE
 ),
-grp AS (
+-- 🔵 2026-12-01(우편함 「코드·운영 — 마흔째」 4) — 11~12초 → 짧게: 목록 함수 행 수 어림이 37(실제 1,088)이라 grp 집계를 대표 행마다 다시 돌렸다(loops 672 · 중간 30만 행)
+--   → winner · grp 를 MATERIALIZED(한 번만) · 아래 done_keys 도 한 번에. 값은 그대로(전후 md5 같음).
+--   「같은 묶음에 완료 계열 분석이 있나」를 대표 행마다 다시 훑지 않고 한 번에 모은다(종전 상관 NOT EXISTS — 11~12초).
+--   뜻은 그대로: 묶음 키(링크면 LH 제목 키 · 아니면 title_dedup_key) 같음 ∧ (마감 같음 ∨ 링크로 붙은 행) ∧ 완료 계열 분석. 마감·링크 여부를 함께 담아 아래에서 같은 조건으로 거른다.
+done_keys AS MATERIALIZED (
+  SELECT DISTINCT COALESCE(ml.lh_key, m.title_dedup_key) AS dedup_key, m.apply_end, (ml.aid IS NOT NULL) AS linked
+  FROM announcements m
+  JOIN announcement_analysis aa ON aa.announcement_id = m.announcement_id
+  LEFT JOIN link_map ml ON ml.aid = m.announcement_id
+  WHERE m.title IS NOT NULL
+    AND m.hidden_from_listing IS NOT TRUE
+    AND public.analysis_status_done(aa.status)
+),
+grp AS MATERIALIZED (
   SELECT dedup_key,
          sum(child_count)::bigint AS group_child_count,
          array_agg(announcement_id ORDER BY child_count DESC, announcement_id)
@@ -69,15 +82,9 @@ WHERE COALESCE(cw.n, 0) = 0
   --   분석을 가졌으면 그 회차는 이미 분석된 것이라 큐에 올리지 않는다(⑨ 5장 분석률 산식과 같은 축).
   --   대표 apply_end 가 NULL 이면 = 가 성립하지 않아 종전대로 큐에 남는다.
   AND NOT EXISTS (
-    SELECT 1
-    FROM announcements m
-    JOIN announcement_analysis aa ON aa.announcement_id = m.announcement_id
-    LEFT JOIN link_map ml ON ml.aid = m.announcement_id
-    WHERE m.title IS NOT NULL
-      AND m.hidden_from_listing IS NOT TRUE
-      AND COALESCE(ml.lh_key, m.title_dedup_key) = w.dedup_key
-      AND (m.apply_end = w.apply_end OR ml.aid IS NOT NULL)
-      AND public.analysis_status_done(aa.status)
+    SELECT 1 FROM done_keys dk
+    WHERE dk.dedup_key = w.dedup_key
+      AND (dk.apply_end = w.apply_end OR dk.linked)
   )
 -- 🔵 2026-09-29 코드 회차 2 — 둘째 갈래 「분석 뒤 첨부 변경」: 완료 계열로 닫힌 공고인데 analyzed_at 뒤에
 --   첨부 목록이 바뀐 것(announcement_attachment_history 에 그 뒤 행이 있다). 대표 여부와 무관하게 분석된 그 ID 를 올린다.

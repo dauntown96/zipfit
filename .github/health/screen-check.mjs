@@ -156,8 +156,10 @@ const DEADLINE_MIN = Number(process.env.SCREEN_DEADLINE_MIN || 18)
 //    서버 오류 · 국내도 느림 · 근거를 못 읽음)은 종전대로 ❌.
 let listFetch = null          // 측정용 첫 열기가 받은 첫 목록 응답 { status, ttfbMs, ms, bytes }
 let pageT0 = null
-async function addRunner(msg, rule) {
-  if (/^첫 열기/.test(stage)) {
+async function addRunner(msg, rule, err = null) {
+  // 🔵 2026-12-01(마흔째 1) — 쪽 응답 없음(page_hang)은 점검 불능(blind — health-screen-blind 이슈 길) · 목록이 왔거나 오류였거나 안 보낸 것(noPath)은 경로 가름 없이 ❌
+  if (err && err.blind) { add('runner', '점검 실행 — 점검 불능(쪽 응답 없음)', 'fail', msg, `${rule} · 두 번 다 쪽이 응답 없으면 점검 불능(마흔째)`); return }
+  if (/^첫 열기/.test(stage) && !(err && err.noPath)) {
     try {
       const ev = await pathEvidence({ sqlRead, projectRef: PROJECT_REF })
       const f = listFetch ? { ...listFetch, limitMs: 60000 } : { status: 0, ms: pageT0 ? Date.now() - pageT0 : null }
@@ -185,37 +187,52 @@ deadline.unref()
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} ${Math.round(ms / 1000)}초 넘음(바깥 시한)`)), ms).unref())])
 const extra = {}
 try {
-  const ctx = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+  // 🔵 2026-12-01(마흔째 1) — 다시 열기는 새 문맥에서(같은 문맥의 새 쪽은 멈춘 렌더러를 나눠 쓸 수 있다) — 길(route)은 문맥을 만들 때마다 같은 것을 단다(ctxRoutes).
+  let ctx = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+  const ctxRoutes = async c => {
   // 🔴 2026-10-09(고지 회차 1 · 6) — 점검은 운영 이용 기록(usage_events)에 쓰지 않는다. 화면의 송신(page_view · notice_open · search …)을
   //    여기서 받아 201 로 끝낸다 — 화면 동작은 그대로(송신은 fire-and-forget) · 처리방침 「이용 기록」 목적 밖의 행이 집계를 부풀리지 않게.
-  await ctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
+    await c.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
   // 🔵 2026-12-01(서른일곱째 4) — SIMULATE=path_slow: 측정용 첫 열기의 목록 응답을 끊는다(응답 없음 = 해외 길 끊김 꼴) — 「경로 느림」 가름 시험.
-  if (process.env.SIMULATE === 'path_slow') await ctx.route(/\/rest\/v1\/rpc\/get_announcements_deduped/, r => r.abort('timedout'))
-  const page = await ctx.newPage()
-  // 측정용 첫 열기 — 운영 응답 그대로 받고, 받은 목록을 캐시에 심는다(위 LIST_DIR).
-  page.on('response', async r => {
-    try {
-      if (!/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) return
-      listCount.main++
-      const key = listKeyOf(r.request())
-      const ok2xx = r.status() === 200 || r.status() === 206
-      const buf = ok2xx ? await r.body() : null
-      if (!listFetch) {   // 🔵 2026-12-01(서른일곱째 4) — 첫 목록 응답의 첫 바이트·전체·크기(경로 느림 가름 · list_path 한 줄)
-        const tm = r.request().timing()
-        listFetch = { status: r.status(), ttfbMs: Math.round(tm.responseStart), ms: Math.round(tm.responseEnd > 0 ? tm.responseEnd : tm.responseStart), bytes: buf ? buf.length : null }
-      }
-      if (key == null || !ok2xx) return
-      seedListCache(LIST_DIR, key, buf); listCount.seeded++
-    } catch (_) { /* 심지 못하면 대역이 운영에서 한 번 받는다 */ }
-  })
-  page.on('console', m => {
-    if (m.type() !== 'error') return
-    const where = (m.location() && m.location().url) || ''
-    const text = m.text()
-    if (CONSOLE_IGNORE.some(re => re.test(where) || re.test(text))) return
-    consoleErrors.push(`${text.slice(0, 160)}${where ? ' @ ' + where.slice(0, 80) : ''}`)
-  })
-  page.on('pageerror', e => consoleErrors.push('pageerror: ' + String(e.message).slice(0, 160)))
+    if (process.env.SIMULATE === 'path_slow') await c.route(/\/rest\/v1\/rpc\/get_announcements_deduped/, r => r.abort('timedout'))
+    if (process.env.SIMULATE === 'empty_list') await c.route(/\/rest\/v1\/rpc\/get_announcements_deduped/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  }
+  await ctxRoutes(ctx)
+  // 🔵 2026-12-01(우편함 「코드·운영 — 마흔째」 1) — 첫 열기 쪽을 다시 만들 수 있게(목록 기다림이 막히면 새 쪽으로 한 번 더) 듣개를 함수 하나로.
+  //    목록 요청 상태(listReq)도 여기서 센다 — 보냄 · 응답(상태·바이트) · 실패(requestfailed) · 다시 연 쪽은 새로 센다.
+  let listReq = null
+  const wire = p => {
+    listReq = { sent: 0, answered: 0, failed: [], status: [], bytes: 0 }
+    p.on('request', r => { if (/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) listReq.sent++ })
+    p.on('requestfailed', r => { if (/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) listReq.failed.push(String((r.failure() || {}).errorText || '?').slice(0, 60)) })
+    p.on('response', r => { if (/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) { listReq.answered++; listReq.status.push(r.status()); r.body().then(b => { listReq.bytes += b.length }).catch(() => {}) } })
+    // 측정용 첫 열기 — 운영 응답 그대로 받고, 받은 목록을 캐시에 심는다(위 LIST_DIR).
+    p.on('response', async r => {
+      try {
+        if (!/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) return
+        listCount.main++
+        const key = listKeyOf(r.request())
+        const ok2xx = r.status() === 200 || r.status() === 206
+        const buf = ok2xx ? await r.body() : null
+        if (!listFetch) {   // 🔵 2026-12-01(서른일곱째 4) — 첫 목록 응답의 첫 바이트·전체·크기(경로 느림 가름 · list_path 한 줄)
+          const tm = r.request().timing()
+          listFetch = { status: r.status(), ttfbMs: Math.round(tm.responseStart), ms: Math.round(tm.responseEnd > 0 ? tm.responseEnd : tm.responseStart), bytes: buf ? buf.length : null }
+        }
+        if (key == null || !ok2xx) return
+        seedListCache(LIST_DIR, key, buf); listCount.seeded++
+      } catch (_) { /* 심지 못하면 대역이 운영에서 한 번 받는다 */ }
+    })
+    p.on('console', m => {
+      if (m.type() !== 'error') return
+      const where = (m.location() && m.location().url) || ''
+      const text = m.text()
+      if (CONSOLE_IGNORE.some(re => re.test(where) || re.test(text))) return
+      consoleErrors.push(`${text.slice(0, 160)}${where ? ' @ ' + where.slice(0, 80) : ''}`)
+    })
+    p.on('pageerror', e => consoleErrors.push('pageerror: ' + String(e.message).slice(0, 160)))
+  }
+  let page = await ctx.newPage()
+  wire(page)
   // ⑩ 첫 로드 요청 장부(2026-10-18 · 우편함 「표시층 — 첫 로드 가볍게」 4 · 조사 「페이지 첫 로드 요청 묶음 실측」 ⑦) — 비로그인 첫 로드의
   //    요청 수 · 바이트 합(응답 머리+본문) · 같은 50 ms 안에 시작한 요청 최대를 **기록만** 한다(ℹ️ · 판정 없음 · 이슈 없음).
   //    병합 때 곁 요청이 늘면 결과 표에서 보이게. 창 = goto 부터 목록이 처음 찬 때(noticeData > 0)까지.
@@ -223,31 +240,59 @@ try {
   pageT0 = t0
   const flReq = []
   let flOpen = true
-  page.on('request', r => { if (flOpen) flReq.push({ r, t: Date.now() - t0, url: r.url() }) })
+  const flOn = p => p.on('request', r => { if (flOpen) flReq.push({ r, t: Date.now() - t0, url: r.url() }) })
+  flOn(page)
 
-  // 🔵 2026-10-19(우편함 「표시층 — 화면 점검 오탐 막기」 3) — 첫 열기가 시간 초과면 20초 뒤 한 번만 다시 연다(점검 도중 다른 push 의 Pages 배포와 겹친 경우).
-  //    두 번째도 안 열리면 종전대로 「점검 실행」 실패다 — 배포본이 정말 안 열리는 것은 숨기지 않는다.
+  // 🔵 2026-12-01(우편함 「코드·운영 — 마흔째」 1) — 첫 열기·목록 기다림을 짧은 시한 + 새 쪽으로 한 번 더(종전: networkidle 90초 → 같은 쪽 다시 → 기다림에 바깥 시한 없음
+  //    → 진단 evaluate 가 걸려 18분 감시 시한까지 멈춤 · 7일 두 번 — run 46581429941(브랜치 점검 · 첫 goto networkidle 90초 넘음 · 같은 잡의 퍼즈 goto 도 90초 넘음) ·
+  //    46550835842(해외 경로 느림)). networkidle 은 끝나지 않는 요청 하나로도 안 온다 — 첫 열기는 load 까지만 기다리고 목록은 noticeData 로 따로 본다.
+  //    두 번 다 목록이 안 차면 마지막 쪽의 상태로 가른다(판정 뜻은 그대로 — 진짜 빈 화면은 실패):
+  //      ① 쪽이 응답 없음(evaluate 10초 넘음) → 점검 불능(blind_reason page_hang · 러너 쪽 멈춤 — 화면 고장과 갈라 적는다)
+  //      ② 목록 응답 2xx·바이트 > 0 인데 noticeData 0 → ❌(데이터가 왔는데 화면이 안 그림 = 화면 고장)
+  //      ③ 목록 응답이 2xx 아님 → ❌(서버) ④ 목록 요청을 보내지도 않음 → ❌(화면 고장)
+  //      ⑤ 보냈는데 응답 없음·실패 → 「경로 느림」 가름(addRunner — 국내·DB 탐침 정상이면 ⚠️ 아니면 ❌)
+  //    결과 파일 extra.list_wait 에 시도마다 { 자리 · 문서 상태 · 목록 요청(보냄·응답·상태·바이트·실패) · 쪽 상태 } 를 남긴다.
+  //    시험 입력: SIMULATE=empty_list(목록 200 '[]' → ② ❌) · page_hang(첫 열기 뒤 주 스레드 10분 막음 → ① 점검 불능).
   let mainRes = null
-  stage = '첫 열기'
-  try { mainRes = await withTimeout(page.goto(SITE + '?health=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 }), 120000, '첫 열기') }
-  catch (e) {
-    if (!/Timeout|시한/i.test(String(e && e.message))) throw e
-    console.log('첫 열기 시간 초과 — 20초 뒤 한 번 다시 연다:', String(e.message).slice(0, 120))
-    // 🔵 2026-11-19(16장) — 걸린 탐색을 빈 쪽으로 끊고(15초) 다시 연다 · 다시 열기에도 바깥 시한 120초(두 번 다 넘으면 「점검 실행」 ❌ — 종전 뜻 그대로)
-    stage = '첫 열기 다시(빈 쪽으로 끊는 중)'
-    await withTimeout(page.goto('about:blank', { timeout: 15000 }), 20000, '빈 쪽').catch(err => console.log('빈 쪽으로 못 끊음:', String(err).slice(0, 120)))
-    await new Promise(r => setTimeout(r, 20000))
-    stage = '첫 열기 다시'
-    mainRes = await withTimeout(page.goto(SITE + '?health=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 }), 120000, '첫 열기 다시')
+  const SIM = process.env.SIMULATE
+  const openOnce = async label => {
+    stage = label
+    mainRes = await withTimeout(page.goto(SITE + '?health=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, label)
+    if (SIM === 'page_hang') await page.evaluate(() => { setTimeout(() => { const t = Date.now(); while (Date.now() - t < 600000) {} }, 0) }).catch(() => {})
+    stage = label + ' 뒤 목록 기다림'
+    await withTimeout(page.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '목록 기다림')
   }
-  stage = '첫 열기 뒤 목록 기다림'
-  try { await page.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }) }
-  catch (e) {
-    // 🔵 2026-11-03(브랜치 점검 site 입력) — 목록이 안 차면 문서 응답 상태·형식·CSP·화면 글자 앞부분을 실패 문구에 싣는다(githack 첫 실행이 단서 없이 끝났다).
+  const snap = async (err) => {
     const h = mainRes ? mainRes.headers() : {}
-    const st = await page.evaluate(() => ({ nd: typeof noticeData === 'undefined' ? 'undef' : noticeData.length, title: document.title,
-      txt: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 120) })).catch(() => ({}))
-    throw new Error(`${String(e.message).slice(0, 80)} · 문서 ${mainRes ? mainRes.status() : '?'} ${h['content-type'] || ''}${h['content-security-policy'] ? ' · CSP ' + h['content-security-policy'].slice(0, 80) : ''} · noticeData ${st.nd} · 제목 「${st.title || ''}」 · 글자 「${st.txt || ''}」`)
+    const st = await withTimeout(page.evaluate(() => ({ nd: typeof noticeData === 'undefined' ? 'undef' : noticeData.length, title: document.title,
+      txt: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 120) })), 10000, '쪽 상태').catch(() => null)
+    return { stage, err: String(err && err.message || err).slice(0, 120), doc: mainRes ? mainRes.status() : null, ctype: h['content-type'] || null,
+      csp: h['content-security-policy'] ? h['content-security-policy'].slice(0, 80) : null, list: { ...listReq }, page: st }
+  }
+  extra.list_wait = []
+  let openErr = null
+  try { await openOnce('첫 열기') } catch (e) { openErr = e }
+  if (openErr) {
+    extra.list_wait.push(await snap(openErr))
+    console.log('첫 열기·목록 기다림 실패 — 새 쪽으로 한 번 더:', JSON.stringify(extra.list_wait[0]).slice(0, 400))
+    await withTimeout(ctx.close(), 15000, '문맥 닫기').catch(() => {})
+    ctx = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+    await ctxRoutes(ctx)
+    page = await ctx.newPage(); wire(page); flOn(page)
+    openErr = null
+    try { await openOnce('첫 열기 다시') } catch (e) { openErr = e }
+    if (openErr) {
+      const s2 = await snap(openErr)
+      extra.list_wait.push(s2)
+      const L = s2.list, ok2xx = L.status.some(x => x === 200 || x === 206)
+      const detail = `${s2.err} · 문서 ${s2.doc ?? '?'} ${s2.ctype || ''}${s2.csp ? ' · CSP ' + s2.csp : ''} · 목록 요청 보냄 ${L.sent} · 응답 ${L.answered}(${L.status.join(',') || '-'}) · ${L.bytes}B${L.failed.length ? ' · 실패 ' + L.failed.join('/') : ''} · 쪽 ${s2.page ? `noticeData ${s2.page.nd} · 제목 「${s2.page.title}」 · 글자 「${s2.page.txt}」` : '응답 없음(10초)'}`
+      if (!s2.page) {
+        extra.blind = ['runner']; extra.blind_reason = 'page_hang'
+        throw Object.assign(new Error(`점검 불능 — 두 번 다 쪽이 응답 없음(러너 쪽 멈춤 · 화면 고장과 가름) · ${detail}`), { blind: true })
+      }
+      if (L.sent > 0 && !ok2xx && L.answered === 0) throw new Error(`목록 응답 없음 · ${detail}`)   // ⑤ → addRunner 가 경로 느림 가름
+      throw Object.assign(new Error(`${ok2xx ? (L.bytes > 2 ? '목록이 왔는데 화면이 안 그림' : '목록이 빈 채로 옴(2xx · 0행)') : L.answered ? '목록 응답 오류' : '목록 요청을 보내지 않음'} · ${detail}`), { noPath: true })
+    }
   }
   flOpen = false
   try {
@@ -1871,7 +1916,7 @@ try {
     add('empty_tabs', '빈 탭(비로그인 다섯 탭 · 런칭 게이트 G5)', 'warn', '못 잼: ' + String(e).slice(0, 200), '다섯 탭을 열어 잰다(못 재면 경고만)')
   }
 } catch (e) {
-  await addRunner(String(e).slice(0, 300), '점검 스크립트가 끝까지 돈다')
+  await addRunner(String(e).slice(0, 400), '점검 스크립트가 끝까지 돈다', e)
 } finally {
   await browser.close()
 }

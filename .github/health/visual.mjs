@@ -235,7 +235,7 @@ async function main () {
     `기준: ${meta ? `${meta._at} · ${meta._by}${meta._run ? ` · ${meta._run}` : ''}` : '없음'} · 고정본 ${fixture._at}`, '',
     misses.length ? `❌ 고정본 밖 요청 ${misses.length}: ${misses.slice(0, 5).join(' / ')}\n` : '',
     '| 그림 | 판정 | 값 |', '|---|---|---|', ...rows.map(r => `| ${r.name} | ${r.status === 'pass' ? '✅' : '❌'} | ${r.why} |`), '',
-    failed.length ? '차이 그림·지금 그림은 이 실행의 아티팩트 `visual-out` 에 있다. 의도한 변경이면 워크플로 「Visual」을 이 가지에서 `update=true` 로 돌려 기준을 갱신한다.' : ''].join('\n')
+    failed.length ? '차이 그림·지금 그림은 이 실행의 아티팩트 `visual-out` 에 있다. 의도한 변경이면 워크플로 「Visual」을 이 가지에서 `update=true` 로 돌리고 그 실행 번호로 `bash scripts/visual-baseline-pull.sh <run_id>` → push(세션 커밋 — 봇 커밋 「승인 필요」 0 · 2026-12-01).' : ''].join('\n')
   fs.writeFileSync(path.join(ROOT, 'visual-summary.md'), md + '\n')
   console.log(md)
   return ok ? 0 : 1
