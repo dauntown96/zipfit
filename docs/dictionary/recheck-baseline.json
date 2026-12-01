@@ -1,7 +1,7 @@
 {
  "version": 1,
- "generated_at": "2026-11-30 16:27 KST",
- "main_sha": "53c1cc7",
+ "generated_at": "2026-12-01 12:09 KST",
+ "main_sha": "effde3c",
  "project_ref": "neuaeexdxfkkcvyzsicb",
  "files": {
   "asset-108m-student.sql": {
@@ -2408,7 +2408,6 @@
    "status": "ok",
    "seconds": 1.7,
    "result": {
-    "lh_w_eq_end": 7,
     "lh_ex": [
      "2015122300021128",
      "2015122300021045",
@@ -2417,9 +2416,6 @@
      "2015122300020635",
      "2015122300020453"
     ],
-    "lh_title_seonchak": 2,
-    "lh_all_w": 393,
-    "my_placeholder": 45,
     "my_ex": [
      "21624_2_경기도_수원시 권선구 2026-12-04",
      "21624_1_경기도_수원시 권선구 2026-12-04",
@@ -2428,11 +2424,16 @@
      "21587_2_경기도_수원시 권선구 2026-12-04",
      "21587_1_경기도_수원시 권선구 2026-12-04"
     ],
+    "dict_n": 15,
+    "lh_all_w": 394,
+    "my_all_w": 2022,
     "my_groups": 8,
-    "my_all_w": 2018
+    "lh_w_eq_end": 7,
+    "my_placeholder": 45,
+    "lh_title_seonchak": 2
    },
-   "sha256": "fb2a3ffb4b6644ab",
-   "ran_at": "2026-11-30 16:27:06 KST"
+   "sha256": "e1a18ec904290e7c",
+   "ran_at": "2026-12-01 12:09:29 KST"
   }
  }
 }
