@@ -91,8 +91,24 @@ const CONSOLE_IGNORE = [/dapi\.kakao\.com/, /kakao/i,
   // 🔵 2026-11-03 — 브랜치 점검(입력 ref · 러너 안 127.0.0.1:8201)은 카카오 지도 키의 등록 도메인 밖이라 SDK 가 안 온다 → 화면이 남기는 그 실패 한 줄만 뺀다.
   ...(/^http:\/\/127\.0\.0\.1:8201\//.test(SITE) ? [/카카오맵 SDK 로드 실패/] : [])]
 const checks = []
+// 🔵 2026-12-01(우편함 「코드·운영 — 마흔한째」 5) — 절마다 걸린 초. 앞 항목(add)이 끝난 뒤부터 이 항목이 들어오기까지의 벽시계 초를 항목 id 로 쌓는다
+//    (같은 id 가 두 번이면 더한다 · 문맥 열기 시간은 그 문맥의 첫 항목에 실린다). 결과 파일 extra.timing = { id: 초, …, total: 초 }.
+const T0 = Date.now(); let tLast = T0
+const timing = {}
+// 🔵 2026-12-01(마흔한째 6) — 실패 축. 실패 항목마다 데이터(DB 값·원문·외부 파일이 원인일 공산) / 화면(index.html 이 그린 것) / 러너(점검 실행 · 시한 · 브라우저)를
+//    결과 파일에 단다(check.axis · extra.fail_axis). 갈래는 항목 id 로 정하고, 값 글자가 시한·브라우저 끊김이면 id 와 상관없이 러너다.
+const AXIS_RUNNER = new Set(['runner', 'findings_log', 'list_path'])
+const AXIS_DATA = new Set(['geo_names', 'org_supply', 'relax_badge', 'drive_thumb', 'notices'])
+const axisOf = c => /초 넘음\(바깥 시한\)|Timeout \d+ms exceeded|Target (page, context or browser )?(has been )?closed|browser has been closed|net::ERR_/.test(String(c.value)) || AXIS_RUNNER.has(c.id) ? '러너'
+  : AXIS_DATA.has(c.id) || (c.id === 'console' && /status of 5\d\d \(\) @ https:\/\/[a-z0-9]+\.supabase\.co\//.test(String(c.value))) ? '데이터' : '화면'   // 콘솔 오류가 DB 5xx 면 데이터(서버) 축
+const tagAxis = () => {
+  extra.fail_axis = []
+  for (const c of checks) if (c.status === 'fail') { c.axis = axisOf(c); extra.fail_axis.push({ id: c.id, axis: c.axis }) }
+  extra.timing = { ...timing, total: Math.round((Date.now() - T0) / 100) / 10 }
+}
 const add = (id, name, status, value, rule) => {
   checks.push({ id, name, status, value, rule })
+  { const now = Date.now(); timing[id] = Math.round(((timing[id] || 0) * 1000 + now - tLast) / 100) / 10; tLast = now }
   try { stage = `항목 「${id}」 다음` } catch { /* stage 선언 전 */ }   // 🔵 2026-11-19(16장) — 감시 시한이 「마지막 자리」로 싣는다
 }
 // 🔴 ④ 링크 문구는 두 갈래다(화면 zfPostLinkHtml) — LH 카드에 요약이 있으면 「함께 정리돼 있어요」, 없으면 「같은 게시물에 올라왔어요」.
@@ -179,7 +195,7 @@ const deadline = setTimeout(async () => {
   await Promise.race([addRunner(`점검이 ${DEADLINE_MIN}분 넘게 끝나지 않음 — 마지막 자리: ${stage}`, `점검 스크립트가 ${DEADLINE_MIN}분 안에 끝까지 돈다`),
     new Promise(r => setTimeout(r, 60000))]).catch(() => {})
   if (!checks.some(c => c.id === 'runner')) add('runner', '점검 실행', 'fail', `점검이 ${DEADLINE_MIN}분 넘게 끝나지 않음 — 마지막 자리: ${stage}`, `점검 스크립트가 ${DEADLINE_MIN}분 안에 끝까지 돈다`)
-  try { report('screen', 'A. 화면 점검', checks, extra) } catch (e) { console.error(String(e)) }
+  try { tagAxis(); report('screen', 'A. 화면 점검', checks, extra) } catch (e) { console.error(String(e)) }
   process.exit(0)
 }, DEADLINE_MIN * 60000)
 deadline.unref()
@@ -1276,8 +1292,9 @@ try {
       await dctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
       await stubCtx(dctx)
       dp = await dctx.newPage()
-      await dp.goto(SITE + '?wide=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-      await dp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 })
+      await withTimeout(dp.goto(SITE + '?wide=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '1280 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+      await withTimeout(dp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 }), 70000, '1280 문맥 열기 뒤 목록 기다림')
+      await dp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await dp.evaluate(() => { goMain(2); if (typeof zf3SetView === 'function') zf3SetView('list') })
       await dp.waitForTimeout(1500)
       const go = dp.locator('#notice-list .hcard .zf3-go').first()
@@ -1508,8 +1525,9 @@ try {
       await ictx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
       await stubCtx(ictx)
       const ip = await ictx.newPage()
-      await ip.goto(SITE + '?ime=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-      await ip.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 })
+      await withTimeout(ip.goto(SITE + '?ime=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '입력 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+      await withTimeout(ip.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 }), 70000, '입력 문맥 열기 뒤 목록 기다림')
+      await ip.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await ip.evaluate(() => { goMain(2); if (typeof zf3ToggleSheet === 'function') zf3ToggleSheet(true) })
       await ip.waitForTimeout(1200)
       const num = () => ip.evaluate(() => {
@@ -1581,8 +1599,9 @@ try {
     await tctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
     await stubCtx(tctx)
     const tp = await tctx.newPage()
-    await tp.goto(SITE + '?watch=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-    await tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 })
+    await withTimeout(tp.goto(SITE + '?watch=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '시계 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+    await withTimeout(tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '시계 문맥 열기 뒤 목록 기다림')
+    await tp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
     await tp.evaluate(() => goMain(2)); await tp.waitForTimeout(3500)
     const small = () => {
       const sel = 'a, button, summary, input, select, [role="button"], [onclick]'
@@ -1780,8 +1799,9 @@ try {
       await bctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
       await stubCtx(bctx)
       const bp = await bctx.newPage()
-      await bp.goto(SITE + '?blockline=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-      await bp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 })
+      await withTimeout(bp.goto(SITE + '?blockline=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '블록 줄 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+      await withTimeout(bp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '블록 줄 문맥 열기 뒤 목록 기다림')
+      await bp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await bp.evaluate(() => goMain(2)); await bp.waitForTimeout(3000)
       const r = await withTimeout(bp.evaluate(BLOCK_LINE_FN, { sim: process.env.SIMULATE === 'block_line' }), 300000, '블록 줄 대조')
       extra.block_line = r
@@ -1826,8 +1846,9 @@ try {
       await stubCtx(wctx)
       const wp = await wctx.newPage()
       await wp.clock.setFixedTime(new Date(`${kd}T${hm}:00+09:00`))
-      await wp.goto(SITE + '?when=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-      await wp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 })
+      await withTimeout(wp.goto(SITE + '?when=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '언제 줄 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+      await withTimeout(wp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '언제 줄 문맥 열기 뒤 목록 기다림')
+      await wp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await wp.evaluate(() => goMain(2)); await wp.waitForTimeout(3000)
       const rows = []
       for (let pg = 1; pg <= MAX_PAGES; pg++) {
@@ -1859,8 +1880,9 @@ try {
   try {
     const tp = await ctx.newPage()
     await stubCtx(tp)   // 쪽 단위 대역(같은 문맥의 측정용 첫 열기 page 에는 걸리지 않는다)
-    await tp.goto(SITE + '?health=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-    await tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 })
+    await withTimeout(tp.goto(SITE + '?health=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '값 조건 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+    await withTimeout(tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '값 조건 문맥 열기 뒤 목록 기다림')
+    await tp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
     const tabs = []
     for (const i of [1, 2, 3, 4, 5]) {
       await tp.evaluate(n => goMain(n), i)
@@ -1949,4 +1971,5 @@ else add('console', '콘솔 오류(카카오맵 제외)', consoleErrors.length =
   }
 }
 
+tagAxis()
 report('screen', 'A. 화면 점검', checks, extra)

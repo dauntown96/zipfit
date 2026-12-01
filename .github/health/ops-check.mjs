@@ -27,7 +27,7 @@ import { PRIVACY_MATCH_SQL, judgePrivacyMatch, v2StartOf } from './privacy-match
 import { judgeWideFetch, SPOTS as WIDE_SPOTS } from './wide-fetch.mjs'
 import { judgeUnitUnknown, sidoAliasesOf } from './unit-sigungu.mjs'
 import { NEG_TAIL_SQL, judgeNegTail, inSlot as negTailSlot } from './neg-tail.mjs'
-import { ELIG_FORM_NULL_SQL, RENT_NULL_SQL, ROUND_MIX_SQL, LH_CLOSED_WIN_SQL, DEDUP_KEY_PAREN_SQL, UNIT_AREA_ROUND_SQL, judgeEligFormNull, judgeRentNull, judgeRoundMix, judgeLhClosedWin, judgeDedupKeyParen, judgeUnitAreaRound } from './open-gaps.mjs'
+import { ELIG_FORM_NULL_SQL, RENT_NULL_SQL, ROUND_MIX_SQL, LH_CLOSED_WIN_SQL, DEDUP_KEY_PAREN_SQL, UNIT_AREA_ROUND_SQL, judgeEligFormNull, judgeRentNull, judgeRoundMix, judgeLhClosedWin, judgeDedupKeyParen, judgeUnitAreaRound, BLOCK_ADDR_SWAP_SQL, judgeBlockAddrSwap, RESERVE_TEXT_SHAPE_SQL, judgeReserveTextShape } from './open-gaps.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { ROUND_GAP_SQL, judgeRoundGap } from './round-gap.mjs'
 import { thisRoundSql, judgeThisRound } from './this-round.mjs'
@@ -2049,6 +2049,8 @@ try {
 // ㊲ 머리 정정 괄호가 남은 저장 키 · ㊳ 회차 사이 같은 동 다른 전용면적(2026-11-19 · 우편함 「코드·운영 — 16장」 · 순위표 8·10위) — SQL·판정은 open-gaps.mjs.
 for (const [id, name, sql, judge] of [
   ['dedup_key_paren', '저장 키(title_dedup_key) 머리에 정정·수정·변경·연장 괄호가 남음', DEDUP_KEY_PAREN_SQL, judgeDedupKeyParen],
+  ['block_addr_swap', '블록 id 세대 행 주소가 다른 블록 주소(세대가 엉뚱한 블록에)', BLOCK_ADDR_SWAP_SQL, judgeBlockAddrSwap],
+  ['reserve_text_shape', '세대 행 예비자수 text 꼴(「머리: 값」 아님)', RESERVE_TEXT_SHAPE_SQL, judgeReserveTextShape],
   ['unit_area_round', '회차 사이 같은 단지·같은 동·같은 건설 세대수인데 전용면적이 다름(정보)', UNIT_AREA_ROUND_SQL, judgeUnitAreaRound],
 ]) {
   try {

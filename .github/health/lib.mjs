@@ -136,7 +136,7 @@ export function report(kind, title, checks, extra = {}) {
   const gateLine = extra.failed_hard ? [`멈춤(🛑 health-ops) ${extra.failed_hard.length} · 안 멈춤(health-ops-soft) ${(extra.failed_soft || []).length}`, ''] : []
   const lines = [`## ${title} — ${head}`, '', ...gateLine,
     '| | 점검 | 값 | 기준 |', '|---|---|---|---|',
-    ...checks.map(c => `| ${icon(c.status)}${c.gate === 'hard' ? ' 🛑' : ''} | ${c.name} | ${cell(c.value)} | ${cell(c.rule)} |`)]
+    ...checks.map(c => `| ${icon(c.status)}${c.gate === 'hard' ? ' 🛑' : ''}${c.axis ? ' ' + c.axis : ''} | ${c.name} | ${cell(c.value)} | ${cell(c.rule)} |`)]
   const md = lines.join('\n') + '\n'
   writeFileSync('health-summary.md', md)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md)
