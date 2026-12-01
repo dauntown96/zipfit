@@ -1708,14 +1708,18 @@ try {
   //    기준선보다 늘어난 serious 이하는 여전히 경고다. 패키지가 없거나 재다 죽어도 warn 이다 — 나머지 점검을 실패로 만들지 않는다.
   //    기준선을 새로 쓰는 것은 claude.ai 판정 뒤에만(a11y.mjs --write-baseline).
   try {
-    const { measure, compare, loadBaseline } = await import('./a11y.mjs')
+    const a11yMod = await import('./a11y.mjs')
+    const { measure, compare, loadBaseline } = a11yMod
     const AxeBuilder = (await import('@axe-core/playwright')).default
     // 🔵 2026-11-22(우편함 「표시층 — 화면 점검 가볍게」 1·2) — 여섯 상태를 쪽 둘에서(a11y.mjs measure 'shared') · 목록은 이 실행 캐시 대역
     const got = await measure(browser, SITE + '?a11y=' + Date.now(), { AxeBuilder, prepCtx: stubCtx })
     const c = compare(got, loadBaseline())
-    extra.a11y = { states: got, increased: c.increased }
-    add('a11y', '접근성(axe-core · WCAG 2.1 A·AA) — 기준선보다 늘었나', c.status, c.value,
-      '여섯 상태(390 추천 · 390 공고 탭 · 390 카드 펼침 · 1280 공고 탭 · 390 어둡게 · 390 매칭 결과) critical 0(넘으면 실패) · 규칙별 위반 요소 수 ≤ 기준선 + max(3, 20%) · 새 규칙 0(넘으면 경고)')
+    // 🔵 2026-12-01(서른여덟째 4) — 카드 펼침 상태가 편 카드(고정 표본 · 없으면 첫 카드 대체) 한 줄
+    const dc = a11yMod.lastDetailCard
+    extra.a11y = { states: got, increased: c.increased, detail_card: dc }
+    add('a11y', '접근성(axe-core · WCAG 2.1 A·AA) — 기준선보다 늘었나', c.status,
+      `${c.value} · 카드 펼침 = ${dc ? dc.id + (dc.fallback ? '(⚠️ 고정 표본 없음 — 첫 카드로 대체)' : '(고정 표본)') : '못 엶'}`,
+      '여섯 상태(390 추천 · 390 공고 탭 · 390 카드 펼침(고정 표본 a11y.mjs DETAIL_SAMPLE) · 1280 공고 탭 · 390 어둡게 · 390 매칭 결과) critical 0(넘으면 실패) · 규칙별 위반 요소 수 ≤ 기준선 + max(3, 20%) · 새 규칙 0(넘으면 경고)')
   } catch (e) {
     add('a11y', '접근성(axe-core · WCAG 2.1 A·AA) — 기준선보다 늘었나', 'warn', '못 잼: ' + String(e).slice(0, 200), '처음엔 경고만')
   }

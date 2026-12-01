@@ -26,20 +26,44 @@ const waitList = async page => {
 }
 const toTab = (page, n) => page.evaluate(n => goMain(n), n)
 
+// detail-390 고정 표본(2026-12-01 서른여덟째 4) — 나주용산1 영구임대 예비입주자(분석 완료 · 블록 1 · 세대 4 · 마감 2027-01-15).
+//   고른 까닭: 마감이 먼 분석 끝 대표 중 기준선에 「색 회귀」(❌)를 만들지 않는 카드(2026-12-01 로컬 재측 — 처음 보는 꼴 p.map-src ⚠️ 1 · main 과 같음).
+//   군산 상시 …20453(블록 7 · 2027-07-31)은 div.poi-loading 새 글자색(❌ — 기준선은 표시층 몫)이라 뺐다. 2027-01-15 뒤에는 대체(첫 카드)로 돈다 — 그 전에 바꾼다.
+export const DETAIL_SAMPLE = '2015122300021159'
+export let lastDetailCard = null   // { id, fallback } — 마지막 measure 의 detail-390 이 편 카드(screen-check 가 값 줄에 싣는다)
+
 // 상태 이름 → [화면 너비, 어둡게, 준비 함수]
 export const STATES = [
   ['home-390', 390, false, async page => { await toTab(page, 1); await page.waitForTimeout(2500) }],
   ['notices-390', 390, false, async page => { await toTab(page, 2); await page.waitForTimeout(3500) }],
   ['detail-390', 390, false, async page => {
     await toTab(page, 2); await page.waitForTimeout(3500)
-    const ok = await page.evaluate(() => {
+    // 🔵 2026-12-01(우편함 「코드·운영 — 서른여덟째」 4 · 판 T ⑦ 1) — 「그날 첫 카드」 대신 고정 표본 카드를 편다.
+    //    첫 카드는 새 공고가 들어올 때마다 바뀌어 같은 코드에서도 detail 상태가 처음 보는 꼴을 만났다(판 T PR — 11:30 수집된 MYHOME 21629_1).
+    //    표본 = DETAIL_SAMPLE(위 상수 주석). 화면의 zfOpenNoticeByKey 와 같은 길(그 행의 쪽으로 넘겨 toggleDetail).
+    //    목록에 없으면(닫힘·숨김) 종전처럼 첫 카드로 재고 lastDetailCard.fallback 에 남긴다 — 그때 이 상수를 「분석 끝 ∧ 마감 먼 열린 대표」로 바꾼다.
+    lastDetailCard = await page.evaluate(aid => {
+      const pick = () => {
+        if (typeof noticeFiltered === 'undefined' || typeof renderNoticeList !== 'function' || typeof zfCardKey !== 'function') return null
+        const row = noticeFiltered.find(n => String(n['announcement_id']) === aid)
+        if (!row) return null
+        noticePage = Math.floor(noticeFiltered.indexOf(row) / noticePageSize) + 1
+        renderNoticeList(noticeFiltered, noticeData.length)
+        const cardId = 'ncard-' + zfCardKey(aid)
+        const el = cardElFor(cardId)
+        if (!el) return null
+        toggleDetail(cardId, el, 'test'); return { id: aid, fallback: false }
+      }
+      const got = pick()
+      if (got) return got
       const c = [...document.querySelectorAll('.hcard')].find(e => e.offsetParent !== null)
-      if (!c) return false
+      if (!c) return null
       const id = c.getAttribute('data-card-id') || (c.querySelector('[id^="ncard-"]') || {}).id || c.id
-      if (typeof toggleDetail === 'function' && id && typeof cardElFor === 'function') { toggleDetail(id, cardElFor(id), 'test'); return true }
-      c.click(); return true
-    })
-    if (!ok) throw new Error('펼칠 카드가 없다')
+      if (typeof toggleDetail === 'function' && id && typeof cardElFor === 'function') toggleDetail(id, cardElFor(id), 'test')
+      else c.click()
+      return { id: c.getAttribute('data-announcement-id') || id, fallback: true }
+    }, process.env.A11Y_DETAIL_SAMPLE || DETAIL_SAMPLE)
+    if (!lastDetailCard) throw new Error('펼칠 카드가 없다')
     await page.waitForTimeout(5000)
   }],
   ['notices-1280', 1280, false, async page => { await toTab(page, 2); await page.waitForTimeout(3500) }],
