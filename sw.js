@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zipfit-v354';
+const CACHE_NAME = 'zipfit-v355';
 // 코딩원칙 17번 ③: 외부 CDN 스크립트는 PRECACHE에 포함(오프라인/캐시 일관성)
 // 경로는 sw.js 위치 기준 상대 — 2026-10-06 도메인 전환 ①: /zipfit/(github.io)와 /(kkokzip.com) 어디서나 같은 파일을 가리킨다.
 // 🔵 2026-11-26(우편함 「표시층 — 판 L」 5) — './index.html' 을 뺐다. './' 와 같은 문서(456KB)를 다른 주소로 한 번 더 받았다(배포본 실측: 문서 1 + 설치 2).

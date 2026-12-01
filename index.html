@@ -1355,7 +1355,7 @@ html.zf12 .zf12-badges .chip[data-zf-tip][aria-expanded="true"]{box-shadow:inset
 html.zf12 .zf12-badges .chip.zf-recheck{background:var(--surface-2)!important;border-color:var(--line)!important;color:var(--ink-2)!important;font-weight:600}   /* 🔵 판 D ① 재확인 대기 = 정보(경고 색 아님) */
 html.zf12 .zf12-badges .chip[role=button]{position:relative}
 html.zf12 .zf12-badges .chip[role=button]::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}   /* 누르는 자리 44px(보이는 높이 24 + 위아래 10) */
-html.zf12 .zf3-ctop .zf3-dpill:is(.hot,.zf12-soon){background:var(--ink);border-color:var(--ink);color:var(--paper)}   /* 2차 2 — 알약은 상태만 · 임박 경고는 일정 줄 남은 날 조각(.zf12-dd.hot)이 맡는다 */
+html.zf12 .zf3-ctop .zf3-dpill:is(.hot,.zf12-soon):not(.before){background:var(--ink);border-color:var(--ink);color:var(--paper)}   /* 🔵 판 U 5 — 「접수 예정」은 임박이어도 흰 바탕(검은 바탕 = 접수 중 한 뜻) · 임박은 일정 줄 D-n 빨강이 맡는다 */   /* 2차 2 — 알약은 상태만 · 임박 경고는 일정 줄 남은 날 조각(.zf12-dd.hot)이 맡는다 */
 html.zf12 .zf12-cov::before{content:"· ";color:var(--ink-3)}
 /* 겉 ② 제목 최대 2줄 */
 html.zf12 .zf12-card .hname{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -1411,6 +1411,12 @@ html.zf12 .zf12-l2 > .zf3-wsw{order:6}
 html.zf12 .zf12-l2 > .zf-route-slot{order:7}
 html.zf12 .zf12-l2 > .zf-wave-slot{order:8}
 html.zf12 .zf12-card:not(:has(.zf3-wsw,.zf3-bhead)) .zf3-route{display:none!important}
+/* 🔵 2026-12-01(우편함 「표시층 — 판 U」 3 · 다운님 실사용 12-01) — 2층 상자(꼭 볼 것과 한 상자) 안 가로 노선은 걷는다 — 노선은 겉 일정 한 줄 + 「공급일정」 접기 한 곳(LH 한 창 카드와 같은 자리).
+   창이 여럿인 카드의 창 단추·순위별 줄은 「공급일정」 접기 맨 위로(zf12WinToSch) · 접기가 없는 카드는 2층에 그대로. 출처가 아니라 창 수로 가른다(LH 차수 카드도 같음). */
+html.zf12 .zf12-l2 > .zf3-route{display:none!important}
+html.zf12 .zf12-schwin{margin:4px 0 8px}
+html.zf12 .zf12-schwin > .zf3-route{display:none!important}
+html.zf12 .zf12-l2 .chip-row .zf12-demo-dup{display:none}   /* 판 U 3 — 겉 👥 줄이 이미 말한 대상 태그(「청년」 등)는 2층 칩 줄에서 접는다 */
 html.zf12 .zf12-area{font-size:var(--t-xs);color:var(--ink-2);margin:0 0 4px}
 html.zf12 .zf12-schedwhy{font-size:var(--t-s);font-weight:700;color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:var(--r-1);padding:8px 10px}
 /* 🔵 2026-11-23(실사용 판 A 2) — 배너 = 머리 한 줄 + ⚠️ 행마다 원문 첫 문장 한 줄(누르면 그 행) · 글자는 배너 색 그대로 · 밑줄로 누를 수 있음을 보인다 */
@@ -3090,7 +3096,7 @@ function applyUnknownChip(row){
   if(applyWindowState(row) !== 'unknown') return '';
   // 🔴 B62 ③ — 모르는 것이 아니라 「수집값이 공사 공고와 어긋날 수 있다」는 것이라 낱말을 가른다. 색·형식은 그대로다.
   if(row['apply_period_check'] === true){
-    return `<span class="chip" title="이 공급기관은 공고 목록의 접수기간이 공사 공고와 다른 적이 있어요. 공사 공고에서 확인하세요." data-zf-tip tabindex="0" role="button" aria-expanded="false" style="cursor:pointer;padding:4px 10px;font-size:var(--t-xs);background:#F6F6F2;border-color:#E8E8E0;color:#6B6B63">📅 ${APPLY_CHECK_LABEL}</span>`;
+    return `<span class="chip" data-zf-unk="check" title="이 공급기관은 공고 목록의 접수기간이 공사 공고와 다른 적이 있어요. 공사 공고에서 확인하세요." data-zf-tip tabindex="0" role="button" aria-expanded="false" style="cursor:pointer;padding:4px 10px;font-size:var(--t-xs);background:#F6F6F2;border-color:#E8E8E0;color:#6B6B63">📅 ${APPLY_CHECK_LABEL}</span>`;
   }
   return `<span class="chip" data-zf-unk="1" title="이 공고는 접수기간이 공개 목록에 없어요. 원문에서 확인하세요." data-zf-tip tabindex="0" role="button" aria-expanded="false" style="cursor:pointer;padding:4px 10px;font-size:var(--t-xs);background:#F6F6F2;border-color:#E8E8E0;color:#6B6B63">📅 ${APPLY_UNKNOWN_LABEL}</span>`;
 }
@@ -6587,6 +6593,11 @@ async function zfRenderCutoffDetail(annId, id){
   }
   const rows = zfCutoffCache.get(aid) || [];
   if(!rows.length){ slot.innerHTML = ''; return; }
+  // 🔵 2026-12-01(우편함 「표시층 — 판 U」 2) — 단지 머리는 「LH 자료에서 이은 단지가 둘 이상」일 때만 서서, 여러 단지 공고(블록 ≥ 2)인데 한 단지만 이어진 카드
+  //    (…21145 서울가좌 · …21053 원주태장6 · …20090 삼척건지)는 표가 어느 단지 것인지 안 보였다 → 카드 블록이 둘 이상이면 단지가 하나여도 머리를 세운다.
+  //    단지 이름 = RPC complex_name(그 카드 세대 행 단지명 — RPC가 단지마다 이어 준 값 · 짓지 않음). 단지 칩 거름은 zfPickSite(data-zf-cx).
+  const cardRow = (typeof noticeData !== 'undefined' ? noticeData : []).concat(typeof lastFiltered !== 'undefined' && Array.isArray(lastFiltered) ? lastFiltered : []).find(n => String(n.announcement_id || n['announcement_id'] || '') === aid);
+  const multiSite = Number(cardRow && cardRow.block_count) >= 2;
   const byCx = new Map();
   rows.forEach(r => { const k = r.complex_name || ''; if(!byCx.has(k)) byCx.set(k, []); byCx.get(k).push(r); });
   const th = 'text-align:left;font-weight:600;padding:4px 4px;border-bottom:1px solid var(--line-2,#e2e3e6);vertical-align:bottom;word-break:keep-all';
@@ -6712,15 +6723,36 @@ async function zfRenderCutoffDetail(annId, id){
     const head = waitOnlyAll
       ? `<th style="${th}">예비입주자 모집</th>`
       : `<th style="${th}">일반공급</th><th style="${th}">예비자</th>`;
-    body += (byCx.size > 1 ? `<div style="font-size:12px;font-weight:600;margin:8px 0 4px">${escapeHtml(cx)}</div>` : '')
+    body += `<div class="zf-cut-cx" data-zf-cx="${zfAttr(cx)}">` + ((byCx.size > 1 || (multiSite && cx)) ? `<div style="font-size:12px;font-weight:600;margin:8px 0 4px">${escapeHtml(cx)}</div>` : '')
       + above
       + (types.length ? `<div style="overflow-x:auto;margin-top:6px"><table class="zf-cut-table" style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr>`
         + `<th style="${th}">주택형</th>${head}${dropCut ? '' : `<th style="${th}">커트라인</th>`}<th class="zf-cut-trc" style="${th}">지난 신청(회차별)</th></tr></thead><tbody>${trs}</tbody></table></div>` : '')
-      + below + clsHtml;
+      + below + clsHtml + '</div>';
   });
   const waitNote = anyWait ? `<p class="zf-cut-wait-note" style="font-size:var(--t-xs);color:var(--ink-2,#555);margin-top:6px;line-height:1.5">ⓘ ${escapeHtml(ZF_CUT_WAIT_NOTE)}</p>` : '';
   slot.innerHTML = `<details class="hu-past zf-cut-detail"><summary class="hu-past-title">🕘 지난 회차 — LH 공개 커트라인</summary>${body}${waitNote}`
     + `<p style="font-size:var(--t-xs);color:var(--ink-3,#888);margin-top:6px;line-height:1.5">출처 LH 공공데이터(건설임대 당첨 합격점수) · ${ZF_CUTOFF_NOTE}</p></details>`;
+  const on = document.querySelector(`#zf-site-pick-${CSS.escape(id)} .zf-site-chip.on`);   // 🔵 판 U 2 — 단지 칩을 먼저 골라 두었으면 늦게 온 표도 같은 단지로
+  if(on) zfCutSiteFilter(id, on.dataset.site || '');
+}
+// 🔵 2026-12-01(판 U 2) — 지난 회차 커트라인 단지 칸(.zf-cut-cx[data-zf-cx])을 단지 칩과 같은 축으로 거른다.
+//    같은 단지 = RPC 단지 이름 규칙 그대로(get_announcement_cutoff_rounds 주석 — 공백·「-」 빼고 「블럭」→「블록」 · 한쪽이 다른 쪽과 같거나 그 앞머리이고 바로 뒤가 숫자가 아님).
+//    🔴 어느 단지 칩과도 안 맞는 칸은 늘 보인다(공통 행처럼 — 숨겨 거짓으로 비우지 않는다). 「전체」(site '')는 모두.
+function zfCutCxKey(v){ return String(v || '').replace(/[\s-]/g, '').replace(/블럭/g, '블록'); }
+function zfCutCxSame(a, b){
+  a = zfCutCxKey(a); b = zfCutCxKey(b);
+  if(!a || !b) return false;
+  const [x, y] = a.length <= b.length ? [a, b] : [b, a];
+  return y.startsWith(x) && !/\d/.test(y.charAt(x.length));
+}
+function zfCutSiteFilter(id, site){
+  const det = document.getElementById(id); if(!det) return;
+  const sites = [...document.querySelectorAll(`#zf-site-pick-${CSS.escape(id)} .zf-site-chip`)].map(c => c.dataset.site || '').filter(Boolean);
+  det.querySelectorAll('.zf-cut-cx[data-zf-cx]').forEach(el => {
+    const cx = el.dataset.zfCx;
+    const known = sites.some(x => zfCutCxSame(cx, x));
+    el.hidden = !!site && known && !zfCutCxSame(cx, site);
+  });
 }
 
 // 아직 모르는 id만 골라 한 번에 묻는다. 카드마다 부르면 목록 1회에 87번이 된다.
@@ -6924,7 +6956,7 @@ function zfNoticeCardHtml(n, idx){
         ${closingSoon?'<span class="chip sel zf-chip-warn" style="cursor:default;padding:4px 10px;font-size:var(--t-xs);background:#EF9F27;border-color:#EF9F27">⏰ 마감임박</span>':''}
         ${applyUnknownChip(n)}
         ${zfRentLowSlotHtml(n, n['공고명'])}
-        ${demoTags.map(t=>`<span class="chip sel${t.color ? '' : ' zf-chip-info'}" style="cursor:default;padding:4px 10px;font-size:var(--t-xs)${t.color ? `;background:${t.color};border-color:${t.color}` : ''}">${t.label}</span>`).join('')}
+        ${demoTags.map(t=>`<span class="chip sel${t.color ? '' : ' zf-chip-info'} zf-demo-tag" style="cursor:default;padding:4px 10px;font-size:var(--t-xs)${t.color ? `;background:${t.color};border-color:${t.color}` : ''}">${t.label}</span>`).join('')}
         ${convBadges}
         ${zfWarnBadges({contractVerify:n['contract_before_verification']===true, selectionMethod:n['selection_method'], rentExemptUntil:n['rent_exemption_until'], rentExemptNote:n['rent_exemption_note'], specialNotes:n['special_notes']})}
       `}</div>
@@ -10101,6 +10133,7 @@ function loadScheduleLine(annId, cardEl, id){
     if(!slot) return;
     slot.innerHTML = '';
     slot.appendChild(wrap);
+    if(typeof zf12WinToSch === 'function') zf12WinToSch(cardElFor(id));   // 🔵 판 U 3 — 창 단추·순위별 줄을 이 접기 맨 위로
   }).catch(() => {});
 }
 
@@ -11029,10 +11062,11 @@ function zfPickSite(id, btn){
   if(box) box.querySelectorAll('.zf-site-chip').forEach(c => c.classList.toggle('on', c === btn));
   const sid = 'zf-site-style-' + id;
   let st = document.getElementById(sid);
-  if(!site){ if(st) st.remove(); return; }
+  if(!site){ if(st) st.remove(); zfCutSiteFilter(id, ''); return; }
   if(!st){ st = document.createElement('style'); st.id = sid; document.head.appendChild(st); }
   const q = v => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
   st.textContent = `#${CSS.escape(id)} [data-zf-site]:not([data-zf-site=""]):not([data-zf-site=${q(site)}]){display:none !important}`;
+  zfCutSiteFilter(id, site);   // 🔵 판 U 2
 }
 // 🔴 블록 목록 렌더 — 이번 회차 / 다른 회차 / 회차 미상 셋으로 가른다 (2026-09-17).
 //    idx 는 **원래 배열의 자리**를 그대로 쓴다 — blockAnnIds·blockInfo 와 toggleBlockGroup(id, idx)
@@ -13855,7 +13889,7 @@ function renderMatchResults(rows){
         ${closingSoon?'<span class="chip sel zf-chip-warn" style="cursor:default;padding:4px 10px;font-size:var(--t-xs);background:#EF9F27;border-color:#EF9F27">⏰ 마감임박</span>':''}
         ${applyUnknownChip(n)}
         ${zfRentLowSlotHtml(n, n.title)}
-        ${demoTags.map(t=>`<span class="chip sel${t.color ? '' : ' zf-chip-info'}" style="cursor:default;padding:4px 10px;font-size:var(--t-xs)${t.color ? `;background:${t.color};border-color:${t.color}` : ''}">${t.label}</span>`).join('')}
+        ${demoTags.map(t=>`<span class="chip sel${t.color ? '' : ' zf-chip-info'} zf-demo-tag" style="cursor:default;padding:4px 10px;font-size:var(--t-xs)${t.color ? `;background:${t.color};border-color:${t.color}` : ''}">${t.label}</span>`).join('')}
         ${convBadgesM}
         ${zfWarnBadges({contractVerify:n.contract_before_verification===true, selectionMethod:n.selection_method, rentExemptUntil:n.rent_exemption_until, rentExemptNote:n.rent_exemption_note, specialNotes:n.special_notes})}
       </div>
@@ -15544,7 +15578,8 @@ function zf3Md(d, noYear){
 const ZF3_ALWAYS = /상시\s?모집|수시\s?모집/;
 // 상태 알약 — 종전 상태 꼬리표(zfStatusTag 「공고중 · 접수중 · 접수마감」)의 자리. 같은 술어(applyWindowState)를 쓴다.
 function zf3Pill(n){
-  if(n['apply_period_check'] === true) return { cls: 'unknown', t: '접수기간 확인 필요' };
+  // 🔵 2026-12-01(판 U 4) — 알약은 짧은 낱말 하나(「확인 필요」) · 긴 말(「접수기간 확인 필요」 + 까닭)은 알약 title · 같은 말 칩은 접는다(아래 uc).
+  if(n['apply_period_check'] === true) return { cls: 'unknown', t: '확인 필요' };
   const st = applyWindowState(n), today = zf3Today();
   const end = zf3Real(zfSoonestOpenEnd(n)), start = zf3Real(n['신청시작일'] || n['apply_start']);
   if(st === 'open'){
@@ -15731,8 +15766,8 @@ function zf3DecorateIn(list, rowsMap, isMatch){
       if(ZF3_ALWAYS.test(n['공고명'] || '')) top.insertAdjacentHTML('beforeend', '<span class="zf3-always">상시모집</span>');
       if(!cancel){ const pl = zf3Pill(n); top.insertAdjacentHTML('beforeend', `<span class="zf3-dpill ${pl.cls}">${escapeHtml(pl.t)}</span>`);
         // 알약이 「접수기간 미상」이면 같은 말 칩(📅 접수기간 미상)은 접고 그 설명(title)을 알약으로 옮긴다 — 같은 사실을 세 번(알약·칩·날짜 줄) 말하지 않게.
-        const uc = pl.t === APPLY_UNKNOWN_LABEL ? card.querySelector('[data-zf-unk]') : null;
-        if(uc){ uc.classList.add('zf3-dup'); const pe = top.lastElementChild; pe.title = uc.title; } }
+        const uc = pl.t === APPLY_UNKNOWN_LABEL ? card.querySelector('[data-zf-unk="1"]') : n['apply_period_check'] === true && pl.cls === 'unknown' ? card.querySelector('[data-zf-unk="check"]') : null;   // 🔵 판 U 4 — 「확인 필요」 알약도 같은 길
+        if(uc){ uc.classList.add('zf3-dup'); const pe = top.lastElementChild; pe.title = (uc.dataset.zfUnk === 'check' ? APPLY_CHECK_LABEL + ' — ' : '') + uc.title; } }
       card.insertBefore(top, card.firstChild);
       // ② 노선 — 날짜를 믿을 수 있을 때만. 종전 날짜 줄의 배지(단지마다 일정이 달라요 · 원문 확인 일정)는 노선 아래 한 줄로 옮긴다.
       const dl = card.querySelector('.zf-dateline');
@@ -15927,6 +15962,7 @@ function zf3WinMount(card, n){
     zf3WinPaint(card, n);
   });
   zf3WinPaint(card, n);
+  if(typeof zf12WinToSch === 'function') zf12WinToSch(card);   // 🔵 판 U 3 — 「공급일정」 접기가 이미 있으면 그 맨 위로
   return true;
 }
 function zf3WinPaint(card, n){
@@ -17259,6 +17295,10 @@ const ZF12_ELIG_CATS = ['신청자격', '신청 자격', '입주자격', '입주
 const ZF12_SCHED_RE = /일정|기간|날짜|일자|발표일|마감일|접수일|요일|시각|시간/;
 const ZF12_SCHED_NOT_RE = /거주\s*기간/g;
 function zf12IsSched(cat){ const c = String(cat || ''); return /^\s*⚠️/.test(c) && ZF12_SCHED_RE.test(c.replace(ZF12_SCHED_NOT_RE, '')); }
+// 🔵 2026-12-01(우편함 「표시층 — 판 U」 1 · 다운님 실사용 12-01) — 상자·배지 낱말은 행 갈래로: 모든 행이 일정 갈래면 「일정 확인 필요」 · 아니면 「확인 필요」.
+//    「이용기간」(복지시설 이용 기간 — 신청자격 조건 · SH_314150 「⚠️ 청소년복지시설 퇴소 확인서 이용기간」)은 날짜가 아니다 → 낱말만 가른다(상자를 세우는 행 집합 = zf12IsSched 그대로 · 경고를 잃지 않게).
+const ZF12_SCHED_WORD_NOT_RE = /이용\s*기간/g;
+function zf12SchedWord(rows){ return (rows || []).every(r => zf12IsSched(String(r.cat || '').replace(ZF12_SCHED_WORD_NOT_RE, ''))) ? '일정 확인 필요' : '확인 필요'; }
 const zf12Info = new Map();     // 카드 대표 id → { ids, heads, res, sched }
 const zf12Pend = new Set();
 const zf12MustMemo = new Map(); // 카드 대표 id → Promise(꼭 볼 것 행)
@@ -17394,6 +17434,17 @@ function zf12WhenHTML(n){
 // 🔵 2026-11-18(디자인 2차 1단계 5) — 이번 회차는 카드 겉 요소를 더하거나 빼지 않았다(유형 바로가기 줄·오늘 판·공지 한 줄은 카드 밖 공고 탭 머리) → 목록 그대로.
 //    카드 겉에 새 요소를 두는 회차는 여기에 그 선택자를 더해야 한다 — 없으면 카드 정리가 상세 2층으로 옮긴다(조사 회신 2 ⑦ 2).
 const ZF12_FRONT_KEEP = el => el.matches('.zf3-ctop,.htop,.haddr,.zf12-who,.zf13-tcond,[data-sum-for],.zf12-when,.zf12-l2-host,[id^="ncard-"],[id^="mcard-"],.zf3-close') || el.hidden || getComputedStyle(el).display === 'none';
+// 🔵 2026-12-01(판 U 3) — 창이 여럿인 카드(창 단추 .zf3-wsw)의 창 단추와 순위별 줄(.zf-route-slot)을 「공급일정」 접기 맨 위(.zf12-schwin)로 옮긴다.
+//    자리만 옮긴다 — 단추가 바꾸는 겉 일정 줄·접수기간 칸 · 순위별 줄 글자 그대로(날짜·순위 값 변화 0). 접기가 아직 없거나 없으면 2층에 그대로.
+function zf12WinToSch(card){
+  const det = card && document.getElementById(card.getAttribute('data-card-id')); if(!det) return;
+  const wsw = det.querySelector('.zf3-wsw'); if(!wsw) return;   // 이미 옮긴 뒤 늦게 2층에 온 순위별 줄도 같은 자리로(zf12Sweep 가 다시 부른다)
+  const sch = det.querySelector('[id^="schedule-slot-"] details.zf-sch'); if(!sch) return;
+  let host = sch.querySelector(':scope > .zf12-schwin');
+  if(!host){ host = document.createElement('div'); host.className = 'zf12-schwin'; sch.querySelector(':scope > summary').after(host); }
+  if(wsw.parentNode !== host) host.insertBefore(wsw, host.firstChild);
+  const rs = det.querySelector('.zf12-l2 > .zf-route-slot'); if(rs) host.appendChild(rs);
+}
 function zf12Sweep(card){
   const l2 = card.querySelector('.zf12-l2'); if(!l2) return;
   // 겉에 다시 그려진 같은 꼴 줄(지난 회차 줄 등 — 그리는 쪽이 겉에서 옛것을 못 찾아 새로 만든다)은 2층의 옛것과 바꿔 끼운다(두 번 서지 않게)
@@ -17406,6 +17457,7 @@ function zf12Sweep(card){
   card.querySelectorAll('.zf12-badges').forEach(b => {   // 늦게 붙은 경고 칩도 ①로
     card.querySelectorAll('.zf12-l2 .chip-row .zf-chip-warn, .zf12-l2 .chip-row .zf-chip-new, .zf12-l2 .chip-row .zf-recheck').forEach(x => b.appendChild(x));
   });
+  zf12WinToSch(card);   // 🔵 판 U 3
 }
 function zf12Front(card, n){
   if(card.dataset.zf12 === '1'){
@@ -17560,11 +17612,17 @@ function zf12FillWho(){
     I.inq && zf12InqLine(card, I.inq);
     I.sched.length && zf12SchedBadge(card, I.sched);
     // 🔵 2차 시안 1(claude.ai 의견 2 · 다운님 11-16) — 군·목 꼴(가군·나군 · 가목 …) 카드는 겉에 거주 조각만 · 군 이름은 안 자격 절(원문 괄호 뜻과 함께)
-    const heads = I.heads.some(h => /(^|\s)[가-하](군|목)$/.test(h)) ? [] : I.heads;
+    let heads = I.heads.some(h => /(^|\s)[가-하](군|목)$/.test(h)) ? [] : I.heads;
+    // 🔵 2026-12-01(판 U 3 · 다운님 실사용 12-01) — 세대 계층(supply_target)·거주 조각이 없는 카드(SH·GH 매입 등)는 대상 태그(제목·유형에서 뽑은 「청년」 등)가
+    //    2층 칩 줄(꼭 볼 것 상자 안)에만 섰다 → LH 카드와 같은 자리(겉 👥 줄)로 올리고 2층에서는 접는다(아래 zf12-demo-dup · 글자 그대로 · 새 낱말 0).
+    if(!heads.length && !I.res) heads = [...card.querySelectorAll('.zf-demo-tag')].map(t => t.textContent.trim()).filter(Boolean);
     if(!heads.length && !I.res) return;
     card.dataset.zf12Who = '1';
     p.innerHTML = `<span class="zf12-wi" aria-hidden="true">👥</span>${I.res ? `<span class="zf12-res">${escapeHtml(I.res)}</span>${heads.length ? ' ' : ''}` : ''}${escapeHtml(heads.join(' · '))}`;
     p.hidden = false;
+    // 🔵 판 U 3 — 👥 줄이 이미 말한 대상 태그(제목에서 뽑은 「청년」 등)는 2층 칩 줄에서 접는다(같은 말 두 번 0 · 👥 줄에 없는 태그는 그대로)
+    const whoT = p.textContent.replace(/\s+/g, '');
+    card.querySelectorAll('.zf-demo-tag').forEach(t => { const w = t.textContent.replace(/\s+/g, ''); if(w && whoT.includes(w)) t.classList.add('zf12-demo-dup'); });
     // 「누가」가 서면 지역은 ①로(겉 다섯 줄 상한 유지 — 설계 9절)
     const cov = card.querySelector('.haddr .zf-cover'), top = card.querySelector('.zf3-ctop');
     if(cov && top){ cov.classList.add('zf12-cov'); top.insertBefore(cov, top.querySelector('.zf3-dpill')); card.querySelector('.haddr').classList.add('zf12-off'); }
@@ -17662,12 +17720,13 @@ function zf12SchedBadge(card, rows){
   const b = card.querySelector('.zf12-badges'); if(!b) return;
   // 「일정 확인 필요」 — 설계 14절 규칙 5(다운님 판정 2026-11-12 ①) · 근거는 펼치면 2층 첫 자리에
   // 🔵 2026-11-23(우편함 「표시층 — 실사용 판 B 시안」 ⑤ · 판 A ⑦1) — 배지를 누르면 상세를 열고 첫 배너 줄과 같은 동작(zf12SchedGo) — 목록에서 한 번에 근거 행까지.
-  b.insertAdjacentHTML('beforeend', `<button type="button" class="chip sel zf-chip-warn zf12-sched" aria-label="일정 확인 필요 — 근거 행 보기" onclick="event.stopPropagation();zf12SchedBadgeGo(this)">⚠️ 일정 확인 필요</button>`);
+  const word = zf12SchedWord(rows);   // 🔵 판 U 1
+  b.insertAdjacentHTML('beforeend', `<button type="button" class="chip sel zf-chip-warn zf12-sched" aria-label="${word} — 근거 행 보기" onclick="event.stopPropagation();zf12SchedBadgeGo(this)">⚠️ ${word}</button>`);
   const l2 = card.querySelector('.zf12-l2');
   // 🔴 2026-11-23(우편함 「표시층 — 실사용 판 A」 2 ②③ · 다운님 승인 13:06 「배너 문구 = ⚠️ 행 첫 문장 그대로」) — 종전 일괄 문장 「원문에 같은 단계 날짜가 둘 적혀 있어요」는
   //    요일만 다름 · 날짜 하나가 깨짐 · 시각만 다름(수원당수 …21119 현장접수 16시 ↔ 17시)에서 틀린 말이었다. 이제 행마다 그 ⚠️ 행 원문 첫 문장 한 줄(글자 그대로) ·
   //    한 줄을 누르면 그 행(「⚠️ 특이사항 안내」 안 정책 행)을 펼치고 그리로 옮겨 초점을 둔다(zf12SchedGo).
-  if(l2) l2.insertAdjacentHTML('afterbegin', `<div class="zf12-schedwhy" role="group" aria-label="일정 확인 필요"><p class="zf12-schedh">⚠️ 일정 확인 필요</p>`
+  if(l2) l2.insertAdjacentHTML('afterbegin', `<div class="zf12-schedwhy" role="group" aria-label="${word}"><p class="zf12-schedh">⚠️ ${word}</p>`
     + rows.map(r => `<button type="button" class="zf12-schedgo" data-pid="${zfAttr(r.pid)}" onclick="event.stopPropagation();zf12SchedGo(this)">${escapeHtml(r.first)}</button>`).join('') + `</div>`);
 }
 // 1층 배지 → 상세가 닫혀 있으면 펴고(카드 펼침 단추 그대로) · 2층 첫 배너 줄이 서면 그 줄과 같은 동작. 배너는 배지와 함께 서므로 대개 바로 있다 · 없으면 잠깐(최대 약 4초) 기다린다.
