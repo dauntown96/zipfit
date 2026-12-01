@@ -888,6 +888,7 @@ html[data-ui="d3"] .zf3-vline .policy-item.next .policy-category::after{content:
 html[data-ui="d3"] .zf3-vline .policy-item.now::before{background:linear-gradient(var(--ln,var(--ink)) 0 12px,var(--rail) 12px)}
 html[data-ui="d3"] .zf3-vline .policy-item.now::after{background:var(--ln,var(--ink));border-color:var(--ln,var(--ink));box-shadow:0 0 0 3px var(--surface-2)}
 html[data-ui="d3"] .zf3-vline .policy-item.now .policy-category::after{content:" · 진행 중";color:var(--ink);font-weight:700}
+html[data-ui="d3"] .zf3-vline .policy-item.now.day1 .policy-category::after{content:" · 오늘"}   /* 🔵 노선 규칙 덧 6(설계 15절 · #1016 ⑦ 승인) — 하루짜리 역(공고일 등)은 「진행 중」이 아니라 「오늘」 */
 /* 🔵 2026-10-15 상세 세로 노선(일정 표) — 범위 단추 · 범위 글자 · 출처 꼬리표 */
 .zf-sch .zf-sch-src{font-size:var(--t-xs);font-weight:600;color:var(--ink-3,#777);margin-left:6px}
 :is(.zf-sch,.zf-sch-ann) .zf-sch-scope{display:inline-block;font-size:var(--t-xs);font-weight:600;color:var(--ink-2,#555);background:var(--surface-2,#f1f1ee);border-radius:var(--r-s);padding:0 6px;margin-left:4px}
@@ -1419,6 +1420,14 @@ html.zf12 .zf12-card:not(:has(.zf3-wsw,.zf3-bhead)) .zf3-route{display:none!impo
    창이 여럿인 카드의 창 단추·순위별 줄은 「공급일정」 접기 맨 위로(zf12WinToSch) · 접기가 없는 카드는 2층에 그대로. 출처가 아니라 창 수로 가른다(LH 차수 카드도 같음). */
 html.zf12 .zf12-l2 > .zf3-route{display:none!important}
 html.zf12 .zf12-l2 > :empty{display:none}
+/* 🧪 재편 시안 상세 읽기(?read=a|b) — 위계 세 층: 절 18px/700 · 소절 16px/700 · 본문 14px(행 머리는 13px/600 이름표) · 행은 접지 않음 */
+.pol-sub-head{margin:14px 0 6px;font-size:16px;font-weight:700;color:var(--ink);line-height:1.4}
+.pol-blk{padding:8px 0 10px;border-bottom:1px solid var(--line-2,#e2e3e6)}
+.pol-blk:last-child{border-bottom:0}
+.pol-blk-h{font-size:13px;font-weight:600;color:var(--ink-2);margin:0 0 4px;line-height:1.4}
+.pol-blk .policy-content,.pol-blk .pol-pl{font-size:14px;line-height:1.65;color:var(--ink)}
+.pol-nav-a button{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pol-nav-src{font-weight:600}
 html.zf12 .zf12-l2 > .zf3-dl-tags:not(:has(> :not([style*="display: none"]))){display:none}   /* 판 V 3 — 「단지마다 일정이 달라요」 칩이 꺼진(style display:none) 태그 줄도 띠 0 */   /* 🔵 판 V 3 — 아직 안 찬(또는 채울 것 없는) 자리표(경로·공고문·지난 회차 자리)는 flex 간격 띠도 남기지 않는다 · 차면 :empty 가 풀려 그대로 선다 */
 html.zf12 .zf12-schwin{margin:4px 0 8px}
 html.zf12 .zf12-schwin > .zf3-route{display:none!important}
@@ -1949,9 +1958,13 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
         <label class="label">공고 상태</label>
         <div class="chip-group" id="noticeStatusChips"></div>
       </div>
-      <div class="field" style="margin-bottom:0.5rem">
+      <div class="field">
         <label class="label">대상 계층</label>
         <div class="chip-group" id="noticeTargetChips"></div>
+      </div>
+      <div class="field" style="margin-bottom:0.5rem">
+        <label class="label">공급 기관</label>
+        <div class="chip-group" id="noticeOrgChips"></div>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:0.5rem">
         <div style="display:flex;align-items:center;gap:8px">
@@ -2264,6 +2277,20 @@ let activeNoticeRegion = null;
 let activeNoticeType   = null;
 let activeNoticeStatus = null;
 let activeNoticeTarget = null;
+// 🧪 2026-12-01(우편함 「표시층 — 12월 재편 A·B 시안 판」 1 · 다운님 승인 11:46·11:57·12:07) — 공급 기관 칩 다섯(클라이언트 거름 · 재질의 0).
+//    규칙 한 벌: LH(「LH」·한국토지주택공사) · SH(서울주택도시(개발)공사) · GH(경기주택도시공사) · 이름에 「공사」 = 지방공사 · 그 밖(시·재단·공단 …) = 그 외.
+//    예외 한 줄 ZF_ORG_OTHER_EX — 이름에 「공사」가 있어도 주택 공급 지방공사가 아닌 곳(한국자산관리공사). 새 기관은 규칙으로 저절로 칸이 정해진다.
+let activeNoticeOrg = null;
+const ZF_ORG_CHIPS = ['LH', 'SH', 'GH', '지방공사', '그 외'];
+const ZF_ORG_OTHER_EX = ['한국자산관리공사'];
+function zfOrgBucket(n){
+  const o = String((n && (n['공급기관'] || n.supply_org)) || '').replace(/\s+/g, '');
+  if(/^LH$|한국토지주택공사/.test(o)) return 'LH';
+  if(/^SH$|서울주택도시(?:개발)?공사/.test(o)) return 'SH';
+  if(/^GH$|경기주택도시공사/.test(o)) return 'GH';
+  if(o.includes('공사') && !ZF_ORG_OTHER_EX.includes(o)) return '지방공사';
+  return '그 외';
+}
 let zfTargetOrigOnly = null;   // 🔵 2026-11-25(판 I 2) — 「원문 표시만」을 건 계층 이름(그 칩이 걸려 있을 때만 먹는다 · 칩이 바뀌면 저절로 풀림)
 
 // 필터 칩 목록 (DB에서 한 번만 가져옴)
@@ -3993,9 +4020,10 @@ async function zfOpenNoticeByKey(key){
     return;
   }
   if(noticeFiltered.indexOf(row) === -1){
-    activeNoticeStatus = null; activeNoticeTarget = null;
+    activeNoticeStatus = null; activeNoticeTarget = null; activeNoticeOrg = null;
     refreshChipSel('noticeStatusChips', null);
     refreshChipSel('noticeTargetChips', null);
+    refreshChipSel('noticeOrgChips', null);
     const q = document.getElementById('noticeSearchInput');
     if(q) q.value = '';
     const chk = document.getElementById('hideClosedChk');
@@ -4027,7 +4055,7 @@ function updateFilterToggleBtn(forceHidden){
   if(!btn) return;
   const panel = document.getElementById('noticeFilterPanel');
   const hidden = forceHidden !== undefined ? forceHidden : panel.classList.contains('hidden');
-  const hasFilter = activeNoticeRegion || activeNoticeType || activeNoticeStatus
+  const hasFilter = activeNoticeRegion || activeNoticeType || activeNoticeStatus || activeNoticeOrg
     || !(document.getElementById('hideClosedChk')?.checked ?? true);
   if(!hidden){
     btn.textContent = '🔍 필터 닫기 ▴';
@@ -4045,8 +4073,10 @@ function resetNoticeFilters(){
   activeNoticeType   = null;
   activeNoticeStatus = null;
   activeNoticeTarget = null;
+  activeNoticeOrg    = null;
   const chk = document.getElementById('hideClosedChk');
   if(chk) chk.checked = true;
+  refreshChipSel('noticeOrgChips',     null);
   refreshChipSel('noticeRegionChips',  null);
   refreshChipSel('noticeTypeChips',    null);
   refreshChipSel('noticeStatusChips',  null);
@@ -4197,6 +4227,7 @@ function buildNoticeFilterChips(){
   const targetOptions = ['청년','신혼·신생아','대학생','고령자','한부모가족','장애인'];
   // 🔴 대상 계층 칩은 RPC 인자가 아니라 클라이언트 필터다(applyNoticeSubFilters) — 재질의하지 않는다(2026-09-16).
   buildSingleSelectChips('noticeTargetChips',  targetOptions,                ()=>activeNoticeTarget,  v=>{ activeNoticeTarget=v;  applyNoticeFiltersAndRender(); });
+  buildSingleSelectChips('noticeOrgChips',     ZF_ORG_CHIPS,                 ()=>activeNoticeOrg,     v=>{ activeNoticeOrg=v;     applyNoticeFiltersAndRender(); });   // 🧪 재편 시안 1
   // 🔴 마감 숨기기도 클라이언트 필터다 — noticeData 에 마감이 이미 들어 있어 서버에 다시 묻지 않는다.
   document.getElementById('hideClosedChk').onchange = () => applyNoticeFiltersAndRender();
 }
@@ -4956,6 +4987,7 @@ function zfTargetOrig(n, target){
 }
 function applyNoticeSubFilters(rows, opts){
   let out = rows;
+  if(activeNoticeOrg) out = out.filter(n => zfOrgBucket(n) === activeNoticeOrg);   // 🧪 재편 시안 1 — 공급 기관
   if(activeNoticeTarget){
     if(!zfTierTagsReady) zfLoadTierTags().then(ok => { if(ok) applyNoticeFiltersAndRender(); });
     // 🔵 2026-11-25(우편함 「표시층 — 판 H」 1 · 다운님 승인 11-24 23:02) — 계층 칩 결과 = 원문에 그 계층이 적힌 공고(zfTargetOrig) + 누구나형(zfAnyoneState 'anyone') 한 목록.
@@ -10051,6 +10083,7 @@ function zfScheduleMarkLine(box){
   const items = [...box.querySelectorAll(':scope > .policy-item:not(.zf-sch-side)')];
   const nextI = items.findIndex(it => (it.dataset.zfD || '') > today);
   items.forEach((it, i) => it.classList.add(!it.dataset.zfD ? 'unk' : it.dataset.zfD <= today ? ((it.dataset.zfE || '') >= today ? 'now' : 'past') : i === nextI ? 'next' : 'fut'));
+  items.forEach(it => { if(it.dataset.zfD && it.dataset.zfD === it.dataset.zfE) it.classList.add('day1'); });   // 🔵 노선 덧 6 — 시작 = 끝인 하루짜리 역
   return items.some(it => (it.dataset.zfE || '') >= today);
 }
 function zfScheduleTab(btn){
@@ -11424,6 +11457,52 @@ function zfRowSite(siteLabel, r){
   if(!siteLabel || !r) return '';
   return String(r.site_label || '').trim() || siteLabel.get(r.announcement_id) || '';
 }
+// 🧪 2026-12-01(우편함 「표시층 — 12월 재편 A·B 시안 판」 2 · 설계 9절 위계 세 층 · 백로그 3eb8 「상세 읽기」 11-25) — 병합 0 · 다운님 그림 판정용.
+//    주소 ?read=a — 시안 A 「원문 장 차례」: D3 section_path(원문 장 › 소절 — 공고문 글자 그대로)로 절을 세운다 · 붙는 탭 = 원문 장 이름 · 소절 머리 16px ·
+//      행은 접지 않고 펼친 채(행 머리 = category · 소절 머리와 같은 말이면 생략) — 접기 수 = 0(요점 아래 「원문 보기」만 남음). section_path 없는 행은 앞 행의 장을 따른다.
+//    주소 ?read=b — 시안 B 「꼭집 고정 절 · 접기 줄임」: 지금 고정 절 10(ZF_POL_SECS)·붙는 탭 그대로 · 행만 펼친 채.
+//    없으면 지금 화면 그대로(배포본과 같음). 표 복원은 재료가 없어 넣지 않음(content_raw 는 「칸 : 값 / …」로 풀린 글 — 칸 구조 0 · 데이터 선행).
+const ZF_READ = (() => { try{ const v = new URLSearchParams(location.search).get('read'); return v === 'a' || v === 'b' ? v : null; }catch(e){ return null; } })();
+function zfPolBlkHtml(p, opts, skipHead){
+  const o = opts || {};
+  const site = p._zfSite ? `<span class="pol-site">${escapeHtml(p._zfSite)}</span>`
+    : (p._zfCommon ? `<span class="pol-site pol-common">공통</span>` : '');
+  const body = zfPolPlainOk(p)
+    ? `<ul class="pol-pl">${zfPolPlainLines(p.content_plain).map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`
+      + `<details class="pol-raw"${o.rawOpen ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary><div class="policy-content">${escapeHtml(p.content_raw || '')}</div></details>`
+    : `<div class="policy-content">${escapeHtml(p.content_raw || '')}</div>`;
+  return `<div class="policy-item pol-item pol-blk" data-pid="${zfAttr(p.id)}" data-zf-site="${zfAttr(String(p._zfSite || ''))}">`
+    + (skipHead && !site ? '' : `<div class="pol-blk-h">${site}${skipHead ? '' : escapeHtml(p.category || '')}</div>`) + body + `</div>`;
+}
+const zfPolPathParts = p => String(p.section_path || '').split(/\s*›\s*/).map(x => x.trim()).filter(Boolean);
+function zfPolReadAHtml(id, rows, open, rawOpen){
+  const sid = k => 'polsec-' + String(id).replace(/[^\w-]/g, '_') + '-a' + k;
+  const chaps = [], etc = { name: (ZF_POL_SECS[ZF_POL_SECS.length - 1] || [])[1] || '', rows: [] };   // 장 앞에 온 경로 없는 행 → 맨 끝 「그 밖의 안내」(지금 고정 절 이름 그대로)
+  let cur = null;
+  rows.forEach(p => {
+    const parts = zfPolPathParts(p);
+    if(!parts.length && !cur){ etc.rows.push(p); return; }
+    const name = parts[0] || cur.name;
+    if(!cur || cur.name !== name){ cur = chaps.find(c => c.name === name) || null; if(!cur){ cur = { name, rows: [] }; chaps.push(cur); } }
+    cur.rows.push(p);
+  });
+  if(etc.rows.length) chaps.push(etc);
+  let out = `<nav class="pol-nav pol-nav-a" aria-label="정책 안내 절"><span class="pol-nav-ai pol-nav-src">공고문에 적힌 차례 그대로예요</span>`
+    + chaps.map((c, i) => `<button type="button" data-target="${zfAttr(sid(i))}" title="${zfAttr(c.name)}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(c.name)} <b>${c.rows.length}</b></button>`).join('') + `</nav>`;
+  chaps.forEach((c, i) => {
+    out += `<h4 class="pol-sec-head pol-chap" id="${zfAttr(sid(i))}">${escapeHtml(c.name)}</h4>`;
+    let sub = null;
+    c.rows.forEach(p => {
+      const parts = zfPolPathParts(p);
+      const sh = parts.length >= 2 ? parts[1] : null;
+      if(sh && sh !== sub){ out += `<h5 class="pol-sub-head">${escapeHtml(sh)}</h5>`; sub = sh; }
+      const cat = String(p.category || '').replace(/\s+/g, '');
+      const skip = !!sh && cat && sh.replace(/[\s■□○●▪·]/g, '').indexOf(cat) !== -1 || (!sh && cat && c.name.replace(/\s+/g, '').indexOf(cat) !== -1);
+      out += zfPolBlkHtml(p, { open, rawOpen }, skip);
+    });
+  });
+  return out;
+}
 function zfPolicyBodyHtml(rows, cls, id){
   // 🔵 2026-11-25(판 J 1) — 가나다(category) 정렬을 걷고 원문 차례(seq)로. 고정 행(⚠️ · 정정)도 원문 차례.
   const pinned = rows.filter(p => zfPolPinRank(cls, p) >= 0)
@@ -11459,7 +11538,7 @@ function zfPolicyBodyHtml(rows, cls, id){
   if(rest.length){
     const seqOn = !!zfPolSeqMode[id];
     html += `<div class="pol-tools"><button type="button" class="pol-seq-sw" role="switch" aria-checked="${seqOn ? 'true' : 'false'}" data-pol-id="${zfAttr(id)}" onclick="event.stopPropagation();zfPolSeqToggle(this)"><i aria-hidden="true"></i>원문 차례로 보기</button>`
-      + `<button type="button" class="pol-toggle-all" data-pol-id="${zfAttr(id)}" onclick="event.stopPropagation();zfPolToggleAll(this)">모두 펼치기</button></div>`;
+      + (ZF_READ ? '' : `<button type="button" class="pol-toggle-all" data-pol-id="${zfAttr(id)}" onclick="event.stopPropagation();zfPolToggleAll(this)">모두 펼치기</button>`) + `</div>`;   // 🧪 시안은 행 접기가 없어 「모두 펼치기」 없음
   }
   html += `<div class="pol-list" data-pol-list="${zfAttr(id)}">${zfPolListHtml(id)}</div>`;
   return html;
@@ -11476,6 +11555,8 @@ function zfPolListHtml(id){
   if(!rows.length) return `<p class="pol-empty">${q ? ((st.pinned || []).concat(st.keyBox || []).some(hit) ? '위 고정 안내에서 찾았어요.' : '찾는 말이 들어간 안내가 없어요.') : ''}</p>`;
   // 🔵 2026-11-25(판 J 1) — 원문 차례 보기 = 절 없이 seq 한 줄 · 기본 = 고정 절(붙는 절 탭 + 절 머리 · 절 안은 seq).
   if(zfPolSeqMode[id]) return `<div class="pol-seq-note">공고문에 적힌 차례 그대로예요</div>` + rows.map(p => zfPolItemHtml(p, { open, rawOpen })).join('');
+  // 🧪 시안 A — 원문 장 차례(D3) · section_path 가 있는 행이 하나라도 있을 때(없으면 시안 B 꼴로)
+  if(ZF_READ === 'a' && rows.some(p => p.section_path)) return zfPolReadAHtml(id, rows, open, rawOpen);
   if(st.rest.every(p => p._zfSec != null)){
     const secs = ZF_POL_SECS.map(([k, name], i) => ({ k, name, rows: rows.filter(p => p._zfSec === i) })).filter(g => g.rows.length);
     const sid = k => 'polsec-' + String(id).replace(/[^\w-]/g, '_') + '-' + k;
@@ -11483,7 +11564,7 @@ function zfPolListHtml(id){
       + secs.map(g => `<button type="button" data-target="${zfAttr(sid(g.k))}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(g.name)} <b>${g.rows.length}</b></button>`).join('') + `</nav>`;
     secs.forEach(g => {
       out += `<h4 class="pol-sec-head" id="${zfAttr(sid(g.k))}">${escapeHtml(g.name)} <span class="pol-sec-n">${g.rows.length}</span></h4>`
-        + g.rows.map(p => zfPolItemHtml(p, { open, rawOpen })).join('');
+        + g.rows.map(p => ZF_READ ? zfPolBlkHtml(p, { open, rawOpen }) : zfPolItemHtml(p, { open, rawOpen })).join('');   // 🧪 시안 B — 행 펼친 채
     });
     return out;
   }
@@ -15562,9 +15643,10 @@ async function zf3GoCard(aid){
   }
   if(!row) return;
   if(noticeFiltered.indexOf(row) === -1){
-    activeNoticeStatus = null; activeNoticeTarget = null;
+    activeNoticeStatus = null; activeNoticeTarget = null; activeNoticeOrg = null;
     refreshChipSel('noticeStatusChips', null);
     refreshChipSel('noticeTargetChips', null);
+    refreshChipSel('noticeOrgChips', null);
     const q = document.getElementById('noticeSearchInput');
     if(q) q.value = '';
     const chk = document.getElementById('hideClosedChk');
@@ -16060,6 +16142,7 @@ function zf3EmptyChips(){
   if(activeNoticeType) conds.push(['type', activeNoticeType]);
   if(activeNoticeStatus) conds.push(['status', activeNoticeStatus]);
   if(activeNoticeTarget) conds.push(['target', activeNoticeTarget]);
+  if(activeNoticeOrg) conds.push(['org', `기관 ${activeNoticeOrg}`]);
   if(activeNoticeTarget && zfTargetOrigOnly === activeNoticeTarget) conds.push(['origonly', '원문 표시만']);
   if(q && q.value.trim()) conds.push(['q', `검색 「${q.value.trim()}」`]);
   if(!conds.length) return '';
@@ -16067,18 +16150,19 @@ function zf3EmptyChips(){
     // 🔴 2026-10-13(우편함 「코드 — 한글 중복 입력 …」 1) — 검색어를 뺀 건수는 칸의 value 를 비웠다 되돌리지 않고 인자로 센다.
     //    종전에는 q.value = '' → 복원을 했는데, 한글 조합 중(「ㅂ」 = 0건 → 이 화면)에 value 를 다시 쓰면 조합이 깨져
     //    「부산」이 「ㅂ부붓부사산」이 됐다(CDP 조합 이벤트로 재현 · 이 두 줄만 뺀 사본에서 「부산」 그대로).
-    const save = { g: activeNoticeTarget, o: zfTargetOrigOnly };
+    const save = { g: activeNoticeTarget, o: zfTargetOrigOnly, org: activeNoticeOrg };
     try{
       if(drop === 'target') activeNoticeTarget = null;
+      if(drop === 'org') activeNoticeOrg = null;
       if(drop === 'origonly') zfTargetOrigOnly = null;
       const hide = document.getElementById('hideClosedChk')?.checked;
       const sta = drop === 'status' ? null : activeNoticeStatus;
       let base = (hide && !sta) ? rows.filter(n => !isHiddenAsClosed(n)) : rows;
       if(sta) base = base.filter(n => noticeStateLabel(n) === sta);
       return applyNoticeSubFilters(base, drop === 'q' ? { q: '' } : undefined).length;
-    }finally{ activeNoticeTarget = save.g; zfTargetOrigOnly = save.o; }
+    }finally{ activeNoticeTarget = save.g; zfTargetOrigOnly = save.o; activeNoticeOrg = save.org; }
   };
-  const key = JSON.stringify([activeNoticeRegion, activeNoticeType, activeNoticeStatus, activeNoticeTarget, zfTargetOrigOnly, q ? q.value : '']);
+  const key = JSON.stringify([activeNoticeRegion, activeNoticeType, activeNoticeStatus, activeNoticeTarget, zfTargetOrigOnly, activeNoticeOrg, q ? q.value : '']);
   conds.forEach(([k]) => {
     const put = cnt => {
       const el = document.querySelector(`#notice-status [data-zf3-clear="${k}"]`);
@@ -16137,6 +16221,7 @@ function zf3EnhanceSchedule(root){
     const items = [...w.querySelectorAll('.policy-item')];
     const nextI = items.findIndex(it => (it.dataset.zfD || '') > today);
     items.forEach((it, i) => it.classList.add(!it.dataset.zfD ? 'unk' : it.dataset.zfD <= today ? ((it.dataset.zfE || '') >= today ? 'now' : 'past') : i === nextI ? 'next' : 'fut'));
+  items.forEach(it => { if(it.dataset.zfD && it.dataset.zfD === it.dataset.zfE) it.classList.add('day1'); });   // 🔵 노선 덧 6 — 시작 = 끝인 하루짜리 역
   });
 }
 let zf3DetailQ = false;
@@ -16156,6 +16241,7 @@ function zf3CondChips(){
   if(activeNoticeType) out.push(['type', activeNoticeType]);
   if(activeNoticeStatus) out.push(['status', activeNoticeStatus]);
   if(activeNoticeTarget) out.push(['target', `대상 ${activeNoticeTarget}`]);
+  if(activeNoticeOrg) out.push(['org', `기관 ${activeNoticeOrg}`]);   // 🧪 재편 시안 1
   if(activeNoticeTarget && zfTargetOrigOnly === activeNoticeTarget) out.push(['origonly', '원문 표시만']);   // 🔵 2026-11-25(판 I 2)
   const q = (document.getElementById('noticeSearchInput')?.value || '').trim();
   if(q) out.push(['q', `검색 「${q}」`]);
@@ -16279,6 +16365,7 @@ function zf3ClearCond(k){
   if(k === 'status'){ activeNoticeStatus = null; refreshChipSel('noticeStatusChips', null); }
   if(k === 'target'){ activeNoticeTarget = null; zfTargetOrigOnly = null; refreshChipSel('noticeTargetChips', null); }
   if(k === 'origonly') zfTargetOrigOnly = null;   // 🔵 2026-11-25(판 I 2) — 한 목록으로 되돌림
+  if(k === 'org'){ activeNoticeOrg = null; refreshChipSel('noticeOrgChips', null); }   // 🧪 재편 시안 1
   if(k === 'q'){ const q = document.getElementById('noticeSearchInput'); if(q) q.value = ''; }
   if(k === 'closed'){ const c = document.getElementById('hideClosedChk'); if(c) c.checked = true; }
   if(k === 'place'){ zf3PlaceSel = null; zf3PlaceName = ''; }
