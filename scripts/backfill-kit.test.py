@@ -101,5 +101,11 @@ t("바꾸기만 = 장부 줄 0(회차 없어도 됨)", "intended_drops" not in k
 t("보관 정리 표 = 장부 줄 0", kit.ledger_line("collection_run_log", 5, "회차", "n") == "")
 t("지우기 + set 같이 = 거름", bad_plan({"table": "announcement_policies", "rows": [{"id": A, "delete": True, "set": {"x": 1}}]}))
 t("delete 값 true 아님 = 거름", bad_plan({"table": "announcement_policies", "rows": [{"id": A, "delete": "yes"}]}))
+# 🔵 2026-12-01(마흔째 5) — 짝 칸 extracted_facts ↔ extracted_by
+t("짝 칸: facts 만 = 거름", bad_plan({"table": "housing_units", "rows": [{"id": A, "set": {"extracted_facts": {"x": 1}}}]}))
+t("짝 칸: by null = 거름", bad_plan({"table": "housing_units", "rows": [{"id": A, "set": {"extracted_facts": {"x": 1}, "extracted_by": None}}]}))
+t("짝 칸: by 빈 글자 = 거름", bad_plan({"table": "housing_units", "rows": [{"id": A, "set": {"extracted_facts": {"x": 1}, "extracted_by": ""}}]}))
+t("짝 칸: 둘 다 = 통과", not bad_plan({"table": "housing_units", "rows": [{"id": A, "set": {"extracted_facts": {"x": 1}, "extracted_by": "backfill 시험"}}]}))
+t("짝 칸: facts 없는 행 = 종전 그대로", not bad_plan({"table": "housing_units", "rows": [{"id": A, "set": {"recruit_count": 3}}]}))
 print(f"backfill-kit 시험 {ok}/{ok + bad}")
 sys.exit(1 if bad else 0)

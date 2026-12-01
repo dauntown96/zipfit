@@ -388,6 +388,13 @@ try {
                          from ops_dispatch_log l left join net._http_response r on r.id = l.net_request_id and r.created >= l.at - interval '1 minute' and r.created < l.at + interval '10 minutes'
                         where l.target = t.target order by l.id desc limit 1))
                          from (values ('zipfit-backup/backup.yml'), ('zipfit-backup/heartbeat.yml')) t(target)),
+      -- 🔵 2026-12-01(우편함 「코드·운영 — 마흔째」 3) — 주간 워크플로 발송(dictionary-recheck 화 · dict-gap 월 · ops_workflow_dispatch) 마지막 · 발송 장치가 선 지 몇 분(첫 주 「기록 없음」 가름).
+      'weekly_dispatch', (select json_build_object('since_min', (select extract(epoch from now() - m.applied_at)/60 from zipfit_ops.schema_migrations m where m.filename like '2026-12-01_04_weekly_workflow_dispatch%'),
+                           'last', (select json_object_agg(t.target, (select json_build_object('age_min', extract(epoch from now() - l.at)/60, 'status', coalesce(l.status_code, r.status_code), 'pending', l.status_note is null and r.id is null,
+                              'err', left(coalesce(l.error_msg, r.error_msg, case when r.status_code >= 300 then r.content end), 200))
+                         from ops_dispatch_log l left join net._http_response r on r.id = l.net_request_id and r.created >= l.at - interval '1 minute' and r.created < l.at + interval '10 minutes'
+                        where l.target = t.target order by l.id desc limit 1))
+                         from (values ('dictionary-recheck.yml'), ('dict-gap.yml')) t(target)))),
       -- 🔵 2026-10-09(고지 회차 1 · 7 ①) — 직전 운영 점검 실행(ops_health_runs · 이번 실행은 끝에 기록되므로 아직 없다).
       -- 🔵 2026-10-18 — 화면 점검(kind='screen')도 같은 표에 한 줄을 남긴다 → 운영 점검만 센다.
       'last_health_run_age_min', (select extract(epoch from now() - max(run_at))/60 from ops_health_runs where kind = 'ops'),
@@ -892,6 +899,19 @@ try {
       const ok = y.age_min <= 25 * 60 && (y.pending ? y.age_min <= 5 : y.status === 204)
       add('screen_dispatch', '화면 점검 발송(pg_cron → workflow_dispatch) 마지막', ok ? 'pass' : 'fail',
         `${Math.round(y.age_min)}분 전 · ${y.pending ? '응답 대기' : `HTTP ${y.status}`}${y.err ? ' · ' + y.err : ''}`, '≤ 25시간(매일 23:50 UTC) · 응답 204(GitHub workflow_dispatch)')
+    }
+    // 🔵 2026-12-01(마흔째 3 · 서른아홉째 ⑦ 1) — 주간 발송(pg_cron → workflow_dispatch) 「7일 + 하루 안 204」. 없으면 ⚠️(안 멈춤 · 이슈 없음).
+    //    ops_dispatch_log 는 7일만 남는다(ops_health_dispatch 가 지움) — 한 주를 빠뜨리면 기록이 사라져 「기록 없음」이 된다 → 장치가 선 지 8일 넘었으면 ⚠️ · 그 전은 ⏭.
+    {
+      const w = d.weekly_dispatch || {}
+      for (const [key, id, name, when] of [['dictionary-recheck.yml', 'weekly_dict_recheck', '사전 재계산 주간 발송(pg_cron → workflow_dispatch) 마지막', '화 01:33 UTC'],
+                                           ['dict-gap.yml', 'weekly_dict_gap', '사전 빈칸 주간 발송(pg_cron → workflow_dispatch) 마지막', '월 01:17 UTC']]) {
+        const b = (w.last || {})[key]
+        const rule = `≤ 7일 + 하루(${when}) · 응답 204 — 넘으면 ⚠️ 경고만(GitHub schedule 은 2026-11-30 뒤 멈춤 · 정본은 pg_cron)`
+        if (!b) { add(id, name, (w.since_min ?? 0) > 8 * 1440 ? 'warn' : 'skip', `기록 없음${(w.since_min ?? 0) > 8 * 1440 ? '(장치 8일 넘음 — 한 주 빠짐)' : '(첫 발송 전)'}`, rule); continue }
+        const ok = b.age_min <= 8 * 1440 && (b.pending ? b.age_min <= 5 : b.status === 204)
+        add(id, name, ok ? 'pass' : 'warn', `${Math.round(b.age_min / 60)}시간 전 · ${b.pending ? '응답 대기' : `HTTP ${b.status}`}${b.err ? ' · ' + b.err : ''}`, rule)
+      }
     }
     // 🔵 2026-10-08(운영 기반 후속 1) — 백업(18:00 UTC)·생존 신호(18:40 UTC) 발송 — 첫 발송 전(기록 없음)은 건너뛴다.
     for (const [key, id, name, when] of [['zipfit-backup/backup.yml', 'backup_dispatch', '백업 발송(pg_cron → zipfit-backup workflow_dispatch) 마지막', '매일 18:00 UTC'],
