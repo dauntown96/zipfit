@@ -161,6 +161,24 @@ export function judgeReserveTextShape(j) {
   return { status: 'warn', value: `${j.n}원소 · ${j.ann}공고: ${j.ex.join(', ')} ${tail}`, rule }
 }
 
+// ㊷ 처음 보는 공급기관(2026-12-01 · 우편함 「코드·운영 — 마흔둘째」 4 · A·B 시안 ⑦ 2 — 새 공급기관이 조용히 「그 외」로 묶인다).
+//    announcements.supply_org distinct 가 아래 알려진 목록 밖이면 ℹ️ 한 줄(기관 이름 · 행 수만 · 판정 아님 · 이슈 없음).
+//    목록 = 2026-12-01 운영 DB distinct 22종 그대로. 새 기관을 화면·사전에 맞춘 회차가 이 목록에 한 줄 더한다.
+export const KNOWN_SUPPLY_ORGS = ['LH', '서울주택도시개발공사', '부산도시공사', '경상북도개발공사', '제주특별자치도개발공사', '충남개발공사',
+  '인천도시공사', '경남개발공사', '경기주택도시공사', '광주광역시도시공사', '세종특별자치시시설관리공단', '안양도시공사', '충북개발공사',
+  '강원개발공사', '안산도시공사', '광명도시공사', '한국자산관리공사', '김제시', '전북개발공사', '대전도시공사', '군산시', '한국사학진흥재단']
+export const NEW_SUPPLY_ORG_SQL = known => `
+select json_build_object('known', ${known.length}, 'all', (select count(distinct supply_org) from public.announcements where supply_org is not null),
+  'new', (select coalesce(json_agg(json_build_object('org', o, 'n', n) order by n desc, o), '[]'::json)
+            from (select supply_org o, count(*) n from public.announcements
+                   where supply_org is not null and supply_org <> all (array[${known.map(k => `'${k.replace(/'/g, "''")}'`).join(', ')}]::text[])
+                   group by 1) z)) j`
+export function judgeNewSupplyOrg(j) {
+  const rule = 'ℹ️ 정보 — announcements.supply_org 가 알려진 목록(open-gaps.mjs KNOWN_SUPPLY_ORGS) 밖이면 기관 이름·행 수 · 판정 아님(화면 기관 묶음·사전에 맞출 몫)'
+  if (!j.new.length) return { status: 'pass', value: `0(알려진 ${j.known} · DB ${j.all}종)`, rule }
+  return { status: 'info', value: `${j.new.length}: ${j.new.map(x => `${x.org} ${x.n}행`).join(', ')} (알려진 ${j.known} · DB ${j.all}종)`, rule }
+}
+
 // ㊳ 회차 사이 같은 동 다른 전용면적(2026-11-19 · 16장 · 순위표 10위 · 💡 「회차 사이 같은 동·다른 전용면적 감시」) — ℹ️ 정보(판정 0 · 원문 오기 후보).
 //    세대 행 extra_note 「해당동: …」 · 「건설 세대수: N호」가 같고 complex_id 가 같은 행을 묶어, 공고 둘 이상에 걸쳐 전용면적(area_sqm) 종류가
 //    한 공고 안 종류 수보다 많으면 센다(한 공고 안에서 원래 여러 형이면 빼는 셈). 근거: 광주하남1 101동 60호 8월 …20524 40.32㎡ ↔ 10월 …20970 31.32㎡(2026-11-02 국면 C 7회차).
