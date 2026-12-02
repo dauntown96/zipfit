@@ -583,7 +583,7 @@ declare v_aid text; v_key text; a int; b int; c text; d date := (now() at time z
     insert into public.announcement_analysis (announcement_id, status, analyzed_at, batch_label)
     values (v_aid, '완료(보조 누락)', now(), '시험') on conflict (announcement_id) do update set status = '완료(보조 누락)';
     insert into public.announcement_complex_images (announcement_id, sbd_lgo_no, tab, tab_index, file_sn, file_name, file_kind)
-    values (v_aid, 'TEST', '시험', 0, 999999901, '시험.jpg', 'img');
+    values (v_aid, 'TEST', '이미지', 0, 999999901, '시험.jpg', 'img');
     update public.analysis_dispatch_config set supplement_enabled = false, enabled = false where id = 1;
     perform public.analysis_dispatch_tick(false);
     select count(*) into a from public.analysis_dispatch_queue where group_key = v_key and state = 'waiting';
