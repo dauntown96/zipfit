@@ -35,6 +35,9 @@ on:
       # 2026-11-17(우편함 「코드·운영 — 3장 …」 0장 4) — 접근성 점검기·기준선만 고친 PR에도(작은 판 3 ②).
       - '.github/health/a11y*.mjs'
       - '.github/health/a11y*.json'
+      # 2026-12-02(우편함 「코드·운영 — 마흔여섯째」 2) — 마무리(DB 실행 요약 · 브랜치·PR 행)와 이 워크플로를 고친 PR에도.
+      - '.github/health/screen-finish.mjs'
+      - '.github/workflows/health-screen.yml'
   workflow_dispatch:
     inputs:
       simulate:
