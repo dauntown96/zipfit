@@ -56,15 +56,15 @@ declare v_id text; v_t text; v_d date; a int; p text; o boolean; b int; c int; b
        and x.title ~ '모집\s*공고$' order by (x.title ~ '[0-9]+차') desc, x.announcement_id limit 1;
     if v_id is null then raise exception 'ZIPFIT_TEST_ROLLBACK'; end if;
     insert into public.gh_notice_rows (sn, title, posted_on, pinned, has_files, link_url, first_seen_at, last_seen_at)
-    values (999901, '(1순위마감)' || regexp_replace(v_t, '\s*공고$', '') || ' 청약접수 마감 안내', (now() at time zone 'Asia/Seoul')::date, false, false, null, now(), now());
+    values (999901, '(1순위마감)' || regexp_replace(v_t, '\s*공고$', '') || ' 청약접수 마감 안내', (now() at time zone 'Asia/Seoul')::date, false, false, 'https://example.invalid/', now(), now());
     select count(*), max(m.partial_tag), bool_and(m.card_open) into a, p, o from public.gh_notice_card_matches() m where m.announcement_id = v_id and m.notice_sn = 999901;
     insert into public.gh_notice_rows (sn, title, posted_on, pinned, has_files, link_url, first_seen_at, last_seen_at)
-    values (999902, '(마감)' || regexp_replace(v_t, '([0-9]+)차', '9\1차') || ' 접수마감 안내', (now() at time zone 'Asia/Seoul')::date, false, false, null, now(), now()),
-           (999903, regexp_replace(v_t, '\s*공고$', '') || ' 마감 당첨자 발표', (now() at time zone 'Asia/Seoul')::date, false, false, null, now(), now());
+    values (999902, '(마감)' || regexp_replace(v_t, '([0-9]+)차', '9\1차') || ' 접수마감 안내', (now() at time zone 'Asia/Seoul')::date, false, false, 'https://example.invalid/', now(), now()),
+           (999903, regexp_replace(v_t, '\s*공고$', '') || ' 마감 당첨자 발표', (now() at time zone 'Asia/Seoul')::date, false, false, 'https://example.invalid/', now(), now());
     select count(*) into b from public.gh_notice_card_matches() m where m.announcement_id = v_id and m.notice_sn in (999902, 999903)
        and (v_t ~ '[0-9]+차' or m.notice_sn = 999903);
     insert into public.gh_notice_rows (sn, title, posted_on, pinned, has_files, link_url, first_seen_at, last_seen_at)
-    values (999904, '(마감)' || v_t, coalesce(v_d, (now() at time zone 'Asia/Seoul')::date) - 400, false, false, null, now(), now());
+    values (999904, '(마감)' || v_t, coalesce(v_d, (now() at time zone 'Asia/Seoul')::date) - 400, false, false, 'https://example.invalid/', now(), now());
     select count(*) into c from public.gh_notice_card_matches() m where m.announcement_id = v_id and m.notice_sn = 999904;
     raise exception 'ZIPFIT_TEST_ROLLBACK';
   exception when raise_exception then
