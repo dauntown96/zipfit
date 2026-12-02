@@ -85,6 +85,33 @@ export function parseList(html: string, board: GhBoard): GhListRow[] {
   return out
 }
 
+// 🔵 2026-12-02(우편함 「코드·운영 — 마흔다섯째」 2 · 마흔넷째 ⑦ 2) — 공지사항 목록(/sr/sr7190/selectNoticeList.do 1쪽 · GET).
+//   행 = <tr>(고정 공지는 class="noti") · 제목 <a data-sn="번호"> · 셋째 칸 첨부 그림(hwp·pdf …) · 넷째 칸 게시일 · 다섯째 칸 조회수(싣지 않음).
+//   상세 = GET /sr/sr7190/selectNoticeDetailView.do?bbsSn=번호(2026-12-02 실측 200 — 화면은 POST 폼).
+export type GhNotice = { sn: number; title: string; postedOn: string | null; pinned: boolean; hasFiles: boolean }
+export function parseNoticeList(html: string): GhNotice[] {
+  const h = html.replace(/<!--[\s\S]*?-->/g, '')
+  const tb = h.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i)
+  if (!tb) return []
+  const out: GhNotice[] = []
+  for (const trM of tb[1].matchAll(/<tr([^>]*)>([\s\S]*?)<\/tr>/gi)) {
+    const tr = trM[2]
+    const a = tr.match(/<a\b[^>]*\bdata-sn="(\d+)"[^>]*>([\s\S]*?)<\/a>/i)
+    if (!a) continue
+    const title = text(a[2])
+    if (!title) continue
+    const cells = tr.split(/<td\b[^>]*>/i).slice(1)
+    const row = { sn: parseInt(a[1]), title, postedOn: ymd(text(cells[3] ?? '')),
+      pinned: /\bnoti\b/.test(trM[1]), hasFiles: /<img\b/i.test(cells[2] ?? '') }
+    // 🔵 2026-12-02(마흔여섯째 회차 중 · 마흔다섯째 첫 수집 12:38 upsert 실패 「ON CONFLICT … a second time」) — 고정 공지가 일반 목록에도 다시 나온다(459 · 449) →
+    //    번호마다 한 행(첫 행 제목 · 고정·첨부는 둘 중 하나라도 참).
+    const seen = out.find(x => x.sn === row.sn)
+    if (seen) { seen.pinned ||= row.pinned; seen.hasFiles ||= row.hasFiles }
+    else out.push(row)
+  }
+  return out
+}
+
 export function parseDetail(html: string): GhDetail {
   const h = html.replace(/<!--[\s\S]*?-->/g, '')
   const th = (name: string) => {

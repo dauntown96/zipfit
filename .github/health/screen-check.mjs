@@ -91,8 +91,24 @@ const CONSOLE_IGNORE = [/dapi\.kakao\.com/, /kakao/i,
   // 🔵 2026-11-03 — 브랜치 점검(입력 ref · 러너 안 127.0.0.1:8201)은 카카오 지도 키의 등록 도메인 밖이라 SDK 가 안 온다 → 화면이 남기는 그 실패 한 줄만 뺀다.
   ...(/^http:\/\/127\.0\.0\.1:8201\//.test(SITE) ? [/카카오맵 SDK 로드 실패/] : [])]
 const checks = []
+// 🔵 2026-12-01(우편함 「코드·운영 — 마흔한째」 5) — 절마다 걸린 초. 앞 항목(add)이 끝난 뒤부터 이 항목이 들어오기까지의 벽시계 초를 항목 id 로 쌓는다
+//    (같은 id 가 두 번이면 더한다 · 문맥 열기 시간은 그 문맥의 첫 항목에 실린다). 결과 파일 extra.timing = { id: 초, …, total: 초 }.
+const T0 = Date.now(); let tLast = T0
+const timing = {}
+// 🔵 2026-12-01(마흔한째 6) — 실패 축. 실패 항목마다 데이터(DB 값·원문·외부 파일이 원인일 공산) / 화면(index.html 이 그린 것) / 러너(점검 실행 · 시한 · 브라우저)를
+//    결과 파일에 단다(check.axis · extra.fail_axis). 갈래는 항목 id 로 정하고, 값 글자가 시한·브라우저 끊김이면 id 와 상관없이 러너다.
+const AXIS_RUNNER = new Set(['runner', 'findings_log', 'list_path'])
+const AXIS_DATA = new Set(['geo_names', 'org_supply', 'relax_badge', 'drive_thumb', 'notices'])
+const axisOf = c => /초 넘음\(바깥 시한\)|Timeout \d+ms exceeded|Target (page, context or browser )?(has been )?closed|browser has been closed|net::ERR_/.test(String(c.value)) || AXIS_RUNNER.has(c.id) ? '러너'
+  : AXIS_DATA.has(c.id) || (c.id === 'console' && /status of 5\d\d \(\) @ https:\/\/[a-z0-9]+\.supabase\.co\//.test(String(c.value))) ? '데이터' : '화면'   // 콘솔 오류가 DB 5xx 면 데이터(서버) 축
+const tagAxis = () => {
+  extra.fail_axis = []
+  for (const c of checks) if (c.status === 'fail') { c.axis = axisOf(c); extra.fail_axis.push({ id: c.id, axis: c.axis }) }
+  extra.timing = { ...timing, total: Math.round((Date.now() - T0) / 100) / 10 }
+}
 const add = (id, name, status, value, rule) => {
   checks.push({ id, name, status, value, rule })
+  { const now = Date.now(); timing[id] = Math.round(((timing[id] || 0) * 1000 + now - tLast) / 100) / 10; tLast = now }
   try { stage = `항목 「${id}」 다음` } catch { /* stage 선언 전 */ }   // 🔵 2026-11-19(16장) — 감시 시한이 「마지막 자리」로 싣는다
 }
 // 🔴 ④ 링크 문구는 두 갈래다(화면 zfPostLinkHtml) — LH 카드에 요약이 있으면 「함께 정리돼 있어요」, 없으면 「같은 게시물에 올라왔어요」.
@@ -179,7 +195,7 @@ const deadline = setTimeout(async () => {
   await Promise.race([addRunner(`점검이 ${DEADLINE_MIN}분 넘게 끝나지 않음 — 마지막 자리: ${stage}`, `점검 스크립트가 ${DEADLINE_MIN}분 안에 끝까지 돈다`),
     new Promise(r => setTimeout(r, 60000))]).catch(() => {})
   if (!checks.some(c => c.id === 'runner')) add('runner', '점검 실행', 'fail', `점검이 ${DEADLINE_MIN}분 넘게 끝나지 않음 — 마지막 자리: ${stage}`, `점검 스크립트가 ${DEADLINE_MIN}분 안에 끝까지 돈다`)
-  try { report('screen', 'A. 화면 점검', checks, extra) } catch (e) { console.error(String(e)) }
+  try { tagAxis(); report('screen', 'A. 화면 점검', checks, extra) } catch (e) { console.error(String(e)) }
   process.exit(0)
 }, DEADLINE_MIN * 60000)
 deadline.unref()
@@ -918,10 +934,33 @@ try {
       isl as (select aid, gid, min(x) x, max(y) y from g where aid in (select aid from gd where gd is null or gd >= (select d from today)) and aid not in (select aid from bys) group by aid, gid),
       ${ROUTE_LHC_SQL}
       agg as (select aid, count(*) n, bool_or(x <= t.d and t.d <= y) inwin, bool_or(x <= t.d and t.d <= y and x = fx) infirst, bool_or(lhc) lhc,
-                     min(x) filter (where x > t.d) nxt from isl2, today t group by aid)
-      select coalesce(json_agg(json_build_object('aid', aid, 'next', nxt) order by aid), '[]'::json) j from agg
-       where n >= 2 and (not inwin or (${process.env.SIMULATE === 'route_cur_lh' ? 'false' : 'true'} and infirst and lhc and nxt is not null))`)
-    const want = gq.j || []
+                     min(x) filter (where x > t.d) nxt,
+                     bool_or(y = t.d and gid < (select max(i2.gid) from isl2 i2 where i2.aid = isl2.aid)) edge from isl2, today t group by aid)
+      select coalesce(json_agg(json_build_object('aid', aid, 'next', nxt, 'edge', inwin and edge and not (infirst and lhc)) order by aid), '[]'::json) j from agg
+       where n >= 2 and (not inwin or (${process.env.SIMULATE === 'route_cur_lh' ? 'false' : 'true'} and infirst and lhc and nxt is not null)
+                         or (inwin and edge and nxt is not null))`)
+    const all = gq.j || []
+    // 🔵 2026-12-02(우편함 「코드·운영 — 마흔셋째」 3 · 💡 route_gap 끝 시각) — 오늘이 마지막 아닌 창의 마지막 날인 카드(edge)는 원문 끝 시각이 지났으면
+    //    차수 사이다(화면 zfWinEnded — 판 L · 판 Q). 끝 시각 글자는 DB 로 따로 셀 수 없어(⑦-1a0′ 와 같은 한계) 화면 zfEndHmOf 로 읽고,
+    //    지난 것만 표본에 넣는다(안 지났거나 시각 없음 = 그날 건너뜀 · 값에 센다). SIMULATE=route_gap_hm 이면 edge 를 모두 「끝 시각 지남」으로 넣는다
+    //    (끝 시각 앞에 돌면 화면은 아직 「이번 차수 오늘 마감」이라 실패해야 맞다 · edge 카드가 없는 날은 잴 것 없음).
+    const edgeSeen = await page.evaluate(async ([edge, sim]) => {
+      if (!edge.length) return []
+      if (typeof zfWinEnded !== 'function' || typeof zfEndHmOf !== 'function') return edge.map(a => [a, 'err'])
+      if (typeof zfLoadRoutes === 'function') await zfLoadRoutes()
+      const t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
+      return edge.map(a => {
+        const r = noticeData.find(n => String(n.announcement_id) === a)
+        if (!r) return [a, 'row']
+        const e = zfEndHmOf(zfDedupKey(r['공고명'] ?? r.title), t)
+        if (sim) return [a, 'passed', e ? e.hm : null]
+        if (!e) return [a, 'nohm']
+        return [a, Date.now() >= Date.parse(t + 'T' + e.hm + ':00+09:00') ? 'passed' : 'before', e.hm]
+      })
+    }, [all.filter(x => x.edge).map(x => x.aid), process.env.SIMULATE === 'route_gap_hm'])
+    const edgeOf = new Map(edgeSeen.map(([a, st, hm]) => [a, { st, hm }]))
+    const want = all.filter(x => !x.edge || (edgeOf.get(x.aid) || {}).st === 'passed')
+    const edgeSkip = edgeSeen.filter(([, st]) => st !== 'passed')
     const got = await page.evaluate(([want, sim]) => {
       if (typeof zfRouteGap !== 'function') return { err: 'zfRouteGap 없음' }
       if (sim) zfSide.routesReady = false
@@ -942,11 +981,46 @@ try {
         return nx ? !(open && st !== 'open' && pill.startsWith('다음 접수 ' + md(nx))) : open
       }).map(([aid, open, st, pill]) => `${aid}: ${open === null ? '목록 행 없음' : `${open ? '열림' : '닫힘'} · ${st} · 「${pill}」`}`)
       ok = bad.length === 0
-      value = `차수 사이 카드 ${want.length}${want.length ? ` (${want.map(x => x.aid.slice(-5) + (x.next ? '→' + md(x.next) : '·끝')).join(' ')})` : ''} · 어긋남 ${bad.length}${bad.length ? ': ' + bad.slice(0, 3).join(' / ') : ''}`
-      extra.route_gap = { want, out: got.out, bad }
+      const nEdge = want.filter(x => x.edge).length
+      value = `차수 사이 카드 ${want.length}${want.length ? ` (${want.map(x => x.aid.slice(-5) + (x.next ? '→' + md(x.next) : '·끝') + (x.edge ? '(끝 시각 ' + (edgeOf.get(x.aid).hm || '?') + ' 지남)' : '')).join(' ')})` : ''}`
+        + ` · 끝 시각 표본 ${nEdge}${edgeSkip.length ? `(창 끝 날 건너뜀 ${edgeSkip.length}: ${edgeSkip.map(([a, st, hm]) => a.slice(-5) + ' ' + (st === 'before' ? hm + ' 전' : st === 'nohm' ? '시각 없음' : st)).join(' · ')})` : ''}`
+        + ` · 어긋남 ${bad.length}${bad.length ? ': ' + bad.slice(0, 3).join(' / ') : ''}`
+      extra.route_gap = { want, out: got.out, bad, edge: edgeSeen }
     } else value = `못 잼(${got.err})`
     add('route_gap', '차수 사이 카드 — 접수 중이 아니고 열린 목록에 있고 다음 창 시작일을 말한다', ok ? 'pass' : 'fail', value,
-      'DB 로 따로 계산한 창 사이 카드(경로 표 창 둘 이상 · 오늘이 창 밖 · 카드 기간 안) — 다음 창이 있으면 열린 목록 · 상태 ≠ 접수 중 · 알약 「다음 접수 MM-DD」 / 없으면 닫힘')
+      'DB 로 따로 계산한 창 사이 카드(경로 표 창 둘 이상 · 오늘이 창 밖 · 카드 기간 안 · 오늘이 마지막 아닌 창 끝 날이면 화면이 읽은 원문 끝 시각이 지난 것만) — 다음 창이 있으면 열린 목록 · 상태 ≠ 접수 중 · 알약 「다음 접수 MM-DD」 / 없으면 닫힘')
+  }
+  // ⑦-1′ 화면이 못 읽은 시각 글자(2026-12-02 · 우편함 「코드·운영 — 마흔셋째」 4 · 💡 못 읽은 시각 ℹ️) — 열린 카드(목록 RPC 대표 · 같은 제목 키 묶음)의
+  //    아직 안 끝난 접수 행(경로 표 · 일정 표 stage 「접수」 · end_date ≥ 오늘) period_text 에 시각 꼴(HH:MM · N시 · 점 꼴 HH.MM~HH.MM · 전각 「：」)이 있는데
+  //    화면 zf3EndHm 이 null 을 내는 행 수 = ℹ️ 셈만(판정하지 않는다 · 0 이 정상). 새 시각 꼴이 들어온 날 바로 보인다(…21057 「10.00~16.00」 꼴이 하루 내내 상태를 틀리게 했다 — 판 X).
+  //    시각 꼴은 점심·「… 제외」 조각을 뺀 글에서 본다(그 시각은 끝 시각이 아니다 — zf3EndHm 과 같은 뜻) · 날짜 범위(「’26.12.01.~02」)는 시각 꼴이 아니다.
+  //    SIMULATE=hm_unread 면 못 읽는 꼴 한 행(「10.15~16.45」)을 더해 잰다(1 이어야 맞다).
+  {
+    let value, status = 'info'
+    try {
+      const [hq] = await sqlRead(`with t as (select (now() at time zone 'Asia/Seoul')::date d),
+        op as (select x.announcement_id rep, announcement_dedup_key(a.title) k from get_announcements_deduped() x join announcements a on a.announcement_id = x.announcement_id, t where x.apply_end >= t.d),
+        g as (select distinct op.rep, a.announcement_id aid from op join announcements a on announcement_dedup_key(a.title) = op.k),
+        r as (select g.rep, ro.period_text p from g join announcement_apply_routes ro on ro.announcement_id = g.aid, t where ro.end_date >= t.d
+              union all select g.rep, s.period_text from g join announcement_schedule s on s.announcement_id = g.aid and s.stage = '접수', t where s.end_date >= t.d)
+        select coalesce(json_agg(json_build_array(rep, p)), '[]'::json) j from r where p is not null`)
+      const rows = (hq.j || []).concat(process.env.SIMULATE === 'hm_unread' ? [['(시험)', '10.15~16.45']] : [])
+      const got = await page.evaluate(rows => {
+        if (typeof zf3EndHm !== 'function') return { err: 'zf3EndHm 없음' }
+        const HM = /(^|[^\d.])\d{1,2}\s*(?:[:：]\s*\d{2}|시(?!간)|\.\d{2}(?=\s*[~∼～-]\s*\d{1,2}\.\d{2}(?![\d.])))/
+        const strip = t => String(t).replace(/\([^)]*(?:점심|제외)[^)]*\)/g, '').replace(/점심[^0-9]*\d{1,2}\s*[:시]\s*\d{0,2}\s*[~∼-]\s*\d{1,2}\s*[:시]\s*\d{0,2}/g, '')
+          .replace(/\d{1,2}\s*(?:[:시]\s*\d{0,2})?\s*[~∼-]\s*\d{1,2}\s*[:시]\s*\d{0,2}\s*분?\s*(?:까지\s*)?제외/g, '')
+        const cand = rows.filter(([, p]) => HM.test(strip(p)))
+        return { n: rows.length, cand: cand.length, bad: cand.filter(([, p]) => zf3EndHm(p) == null) }
+      }, rows)
+      if (got.err) { status = 'warn'; value = `못 잼(${got.err})` }
+      else {
+        value = `${got.bad.length}행${got.bad.length ? ' — ' + got.bad.slice(0, 3).map(([a, p]) => '…' + String(a).slice(-5) + ' 「' + String(p).slice(0, 30) + '」').join(' · ') : ''} · 열린 접수 행 ${got.n} 중 시각 꼴 ${got.cand}`
+        extra.hm_unread = got.bad
+      }
+    } catch (e) { value = `못 잼(${String(e).slice(0, 120)})` }
+    add('hm_unread', '화면이 못 읽은 시각 글자 — 열린 접수 행 시각 꼴 중 zf3EndHm 이 null(정보)', status, value,
+      '정보 — 판정하지 않는다 · 0 이 정상(판 X 점 꼴 뒤) · 경로 표 · 일정 표 「접수」 행(end_date ≥ 오늘 · 열린 카드 묶음) · 시각 꼴 = HH:MM · N시 · HH.MM~HH.MM · 전각 「：」(점심·제외 조각 뺌)')
   }
   // ⑦-1a 차수 카드 마감 표시(2026-10-16 · 우편함 「표시층 — 차수 카드 마감 표시 …」 1·2·4 · 원칙 33) — 기대값은 DB 에서 **따로**(route_gap 과 같은 창 계산).
   //    ⓐ 차수 사이 카드: 매칭 결과 경로(renderMatchResults 가 넘기는 꼴 — 목록 RPC 행 그대로)로 잰 마감임박이 거짓이어야 한다
@@ -1276,8 +1350,9 @@ try {
       await dctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
       await stubCtx(dctx)
       dp = await dctx.newPage()
-      await dp.goto(SITE + '?wide=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-      await dp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 })
+      await withTimeout(dp.goto(SITE + '?wide=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '1280 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+      await withTimeout(dp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 }), 70000, '1280 문맥 열기 뒤 목록 기다림')
+      await dp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await dp.evaluate(() => { goMain(2); if (typeof zf3SetView === 'function') zf3SetView('list') })
       await dp.waitForTimeout(1500)
       const go = dp.locator('#notice-list .hcard .zf3-go').first()
@@ -1508,8 +1583,9 @@ try {
       await ictx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
       await stubCtx(ictx)
       const ip = await ictx.newPage()
-      await ip.goto(SITE + '?ime=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-      await ip.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 })
+      await withTimeout(ip.goto(SITE + '?ime=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '입력 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+      await withTimeout(ip.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0 && noticeLoaded, null, { timeout: 60000 }), 70000, '입력 문맥 열기 뒤 목록 기다림')
+      await ip.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await ip.evaluate(() => { goMain(2); if (typeof zf3ToggleSheet === 'function') zf3ToggleSheet(true) })
       await ip.waitForTimeout(1200)
       const num = () => ip.evaluate(() => {
@@ -1581,8 +1657,9 @@ try {
     await tctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
     await stubCtx(tctx)
     const tp = await tctx.newPage()
-    await tp.goto(SITE + '?watch=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-    await tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 })
+    await withTimeout(tp.goto(SITE + '?watch=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '시계 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+    await withTimeout(tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '시계 문맥 열기 뒤 목록 기다림')
+    await tp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
     await tp.evaluate(() => goMain(2)); await tp.waitForTimeout(3500)
     const small = () => {
       const sel = 'a, button, summary, input, select, [role="button"], [onclick]'
@@ -1753,7 +1830,13 @@ try {
   //    🔴 critical ≥ 1 은 실패(fail — 이슈가 열린다 · 2026-10-13 claude.ai 판정으로 승격 · 기준선은 같은 날 배포 v201 다섯 상태 0 으로 다시 씀).
   //    기준선보다 늘어난 serious 이하는 여전히 경고다. 패키지가 없거나 재다 죽어도 warn 이다 — 나머지 점검을 실패로 만들지 않는다.
   //    기준선을 새로 쓰는 것은 claude.ai 판정 뒤에만(a11y.mjs --write-baseline).
-  try {
+  // 🔵 2026-12-01(우편함 「코드·운영 — 마흔둘째」 2) — 무거운 둘(접근성 약 47초 · 블록 줄 약 109초 = 화면 점검의 절반)은 push(병합 뒤 배포본) 실행에서 뺀다.
+  //    매일 실행(pg_cron workflow_dispatch) · 수동 · 화면 파일을 고친 PR(pull_request — 그 PR head 를 잰다)에서는 그대로 돈다 — 화면을 바꾼 PR 은 병합 전에 둘을 거친다.
+  //    push 에서는 ⏭(skip) 한 줄로 남긴다. SCREEN_EVENT 가 비면(로컬) 돈다.
+  const HEAVY_ON = process.env.SCREEN_EVENT !== 'push'
+  const HEAVY_SKIP = '이 실행은 돌지 않는다(push — 병합 뒤 배포본) · 매일 실행·수동·화면 파일 PR 에서 돈다(마흔둘째 2)'
+  if (!HEAVY_ON) add('a11y', '접근성(axe-core · WCAG 2.1 A·AA) — 기준선보다 늘었나', 'skip', HEAVY_SKIP, '매일·PR·수동 실행에서 잰다')
+  else try {
     const a11yMod = await import('./a11y.mjs')
     const { measure, compare, loadBaseline } = a11yMod
     const AxeBuilder = (await import('@axe-core/playwright')).default
@@ -1773,15 +1856,17 @@ try {
   //    열린 목록의 다단지 카드를 차례로 펴고 블록마다 펼쳐 화면 함수로 합을 낸다. 다르면 ⚠️(안 멈춤 · 이슈 없음) · 첫 값(2026-12-01 로컬) 카드 29 · 견줌 97 · 다름 0.
   //    SIMULATE=block_line 이면 첫 견줌 하나를 일부러 어긋나게(⚠️ 가 나야 맞다). 약 2.5분.
   stage = '블록 줄 대조'
-  {
+  if (!HEAVY_ON) add('block_line', '블록 줄 ↔ 펼친 묶음 합(열린 다단지 카드)', 'skip', HEAVY_SKIP, '매일·PR·수동 실행에서 잰다')
+  else {
     let bctx = null
     try {
       bctx = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
       await bctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
       await stubCtx(bctx)
       const bp = await bctx.newPage()
-      await bp.goto(SITE + '?blockline=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-      await bp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 })
+      await withTimeout(bp.goto(SITE + '?blockline=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '블록 줄 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+      await withTimeout(bp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '블록 줄 문맥 열기 뒤 목록 기다림')
+      await bp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await bp.evaluate(() => goMain(2)); await bp.waitForTimeout(3000)
       const r = await withTimeout(bp.evaluate(BLOCK_LINE_FN, { sim: process.env.SIMULATE === 'block_line' }), 300000, '블록 줄 대조')
       extra.block_line = r
@@ -1826,8 +1911,9 @@ try {
       await stubCtx(wctx)
       const wp = await wctx.newPage()
       await wp.clock.setFixedTime(new Date(`${kd}T${hm}:00+09:00`))
-      await wp.goto(SITE + '?when=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-      await wp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 })
+      await withTimeout(wp.goto(SITE + '?when=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '언제 줄 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+      await withTimeout(wp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '언제 줄 문맥 열기 뒤 목록 기다림')
+      await wp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
       await wp.evaluate(() => goMain(2)); await wp.waitForTimeout(3000)
       const rows = []
       for (let pg = 1; pg <= MAX_PAGES; pg++) {
@@ -1859,8 +1945,9 @@ try {
   try {
     const tp = await ctx.newPage()
     await stubCtx(tp)   // 쪽 단위 대역(같은 문맥의 측정용 첫 열기 page 에는 걸리지 않는다)
-    await tp.goto(SITE + '?health=' + Date.now(), { waitUntil: 'networkidle', timeout: 90000 })
-    await tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 })
+    await withTimeout(tp.goto(SITE + '?health=' + Date.now(), { waitUntil: 'load', timeout: 60000 }), 75000, '값 조건 문맥 열기')   // 마흔한째 4 — networkidle 90초 → load + 바깥 시한
+    await withTimeout(tp.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }), 70000, '값 조건 문맥 열기 뒤 목록 기다림')
+    await tp.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})   // 마흔한째 4 — 짧은 가라앉음(못 와도 진행 · 목록 다시 그리기 뒤 요소가 떨어지지 않게)
     const tabs = []
     for (const i of [1, 2, 3, 4, 5]) {
       await tp.evaluate(n => goMain(n), i)
@@ -1949,4 +2036,5 @@ else add('console', '콘솔 오류(카카오맵 제외)', consoleErrors.length =
   }
 }
 
+tagAxis()
 report('screen', 'A. 화면 점검', checks, extra)

@@ -331,6 +331,20 @@ begin
     where cfg.wave_notice_enabled is true and t.due and not t.has_warn and r.apply_end is not null
       and exists (select 1 from public.lh_notice_matches m where m.announcement_id = t.announcement_id and m.scope_text = t.scope_text)
   ),
+  -- 🔵 2026-12-02(우편함 「코드·운영 — 마흔다섯째」 1 · 마흔넷째 ⑦ 1) — #마감 갈래: 선순위 마감 공지가 맞은(lh_cutoff_notice_matches) 대상 카드
+  --   (wave_cutoff_targets() — ⚠️ 선순위 마감 정책 행이 있으면 대상에서 빠진다)를 키 「<대표 ID> #마감」으로 올린다(note = 공지 제목 · 게시일 · bbsSn).
+  --   🔴 켜기 칸 analysis_dispatch_config.cutoff_notice_enabled 가 참일 때만(기본 거짓 — reverify 「선순위 마감 공지 몫」 절이 생긴 날 claude.ai 가 켠다).
+  --   ⚠️ 행이 쓰이면 대상에서 빠져 waiting 몫은 아래 drp 가 dropped 로 옮긴다.
+  mcand as (
+    select r.announcement_id, r.title, r.source, r.housing_type, r.apply_start, r.apply_end,
+           r.announcement_id || ' #마감' as k,
+           (select '공지 ' || string_agg(m.bbs_tl || ' · 게시 ' || m.posted_on::text || ' · bbsSn ' || m.bbs_sn, ' / ' order by m.posted_on, m.bbs_sn)
+              from public.lh_cutoff_notice_matches m where m.announcement_id = t.announcement_id) as wnote
+    from public.wave_cutoff_targets() t
+    join reps r on r.announcement_id = t.announcement_id
+    where cfg.cutoff_notice_enabled is true and r.apply_end is not null
+      and exists (select 1 from public.lh_cutoff_notice_matches m where m.announcement_id = t.announcement_id)
+  ),
   acand as (
     select r.announcement_id, r.title, r.source, r.housing_type, r.apply_start, r.apply_end, x.group_key as k, x.seen_at
     from public.attachment_change_candidates() x
@@ -344,17 +358,19 @@ begin
     select c.announcement_id, c.title, c.source, c.housing_type, c.apply_start,
            coalesce(c.apply_end, date '9999-12-31') as apply_end,
            case when c.apply_end is null then c.k || ' #접수기간 없음 ' || coalesce(c.announcement_date::text, '공고일 없음') else c.k end as k,
-           false as rev, (c.apply_end is null) as noend, false as wave, null::text as wnote, false as att
+           false as rev, (c.apply_end is null) as noend, false as wave, null::text as wnote, false as att, false as cut
     from cand c
     where not exists (select 1 from rcand x where x.announcement_id = c.announcement_id)
     union all
-    select x.announcement_id, x.title, x.source, x.housing_type, x.apply_start, x.apply_end, x.k, true, false, false, null::text, false from rcand x
+    select x.announcement_id, x.title, x.source, x.housing_type, x.apply_start, x.apply_end, x.k, true, false, false, null::text, false, false from rcand x
      where not exists (select 1 from rsame s where s.announcement_id = x.announcement_id)
     union all
-    select w.announcement_id, w.title, w.source, w.housing_type, w.apply_start, w.apply_end, w.k, false, false, true, w.wnote, false from wcand w
+    select w.announcement_id, w.title, w.source, w.housing_type, w.apply_start, w.apply_end, w.k, false, false, true, w.wnote, false, false from wcand w
+    union all
+    select m.announcement_id, m.title, m.source, m.housing_type, m.apply_start, m.apply_end, m.k, false, false, false, m.wnote, false, true from mcand m
     union all
     select t.announcement_id, t.title, t.source, t.housing_type, t.apply_start, t.apply_end, t.k, false, false, false,
-           '첨부 변경 ' || to_char(t.seen_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') || ' KST', true from acand t
+           '첨부 변경 ' || to_char(t.seen_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') || ' KST', true, false from acand t
   ),
   ins as (
     insert into public.analysis_dispatch_queue (group_key, apply_end, announcement_id, title, apply_start, phase, needs_promo, note)
@@ -362,6 +378,7 @@ begin
            case when c.noend then '접수기간 없음' when c.apply_start > (now() at time zone 'Asia/Seoul')::date then '접수 전' else '접수 중' end,
            (c.source = 'LH' and c.housing_type = '주거복지 - 매입임대'),
            case when c.wave then '차수 대상주택 — reverify 스킬 「차수 공지」 갈래 · ' || coalesce(c.wnote, '')
+                when c.cut then '선순위 마감 공지 — reverify 스킬 「선순위 마감 공지 몫」 갈래 · ' || coalesce(c.wnote, '')
                 when c.att then '분석 뒤 첨부 변경 — reverify 스킬 「첨부 변경」 갈래(sha 대조) · ' || coalesce(c.wnote, '')
                 when c.rev then '정정본 — reverify 스킬 「정정공고」 갈래'
                 when c.noend then '접수기간 없음(SH 목록 모집중) — apply_end 9999-12-31 은 대기열 키 전용 · 접수기간은 원문으로 확정' end

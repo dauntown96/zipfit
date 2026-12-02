@@ -47,6 +47,7 @@
   - 인자는 타입만(`pg_proc`의 `oid::regprocedure` 꼴) · ACL은 적용 뒤 `proacl::text` 그대로(PUBLIC 없음이면 `=X/postgres`가 빠진다) · ACL이 기본값(NULL)이면 `acl=null`.
 - 🔴 **함수 정의를 바꾸면 같은 PR에서 `supabase/rpc/<이름>.sql` 사본도 바꾼다** — 사본은 `pg_get_functiondef()` 출력 그대로다(`CLAUDE.md` 원칙 20). 체크가 「적용 뒤 정의 md5 = 사본 md5」를 되돌리기 전용 트랜잭션 안에서 본다. 원칙 20의 「고치기 전 현재 정의를 먼저 커밋」은 그대로다 — 앞 커밋에 옛 정의, 뒤 커밋에 새 정의.
 - 설명(`comment on`)은 `pg_get_functiondef()`에 나오지 않는다 — 사본을 바꿀 필요가 없다.
+- 🔴 **표를 통째로 다시 쓰는 DDL을 쓰지 않는다 — 생성 칸 다시 계산은 `SET EXPRESSION` 금지, 키가 바뀌는 행만 `UPDATE … SET <원 칸> = <원 칸>`**(2026-12-01 · 우편함 「코드·운영 — 마흔둘째」 1). `ALTER COLUMN … SET EXPRESSION`·`… TYPE`·`ADD COLUMN … GENERATED … STORED`·휘발성 `DEFAULT` 칸 추가·`SET LOGGED/UNLOGGED/TABLESPACE`·`CLUSTER`는 표를 다시 쓰며 배타 잠금을 잡아 그동안 공개 읽기가 막힌다 — 마흔한째 첫 판 `set expression`이 되돌리기 전용 체크 24.6초 동안 공개 목록 RPC를 500으로 만들었다. 체크가 아직 적용 안 된 파일에서 이 꼴을 찾으면 ⚠️(실패 아님 · `.github/db/migrate.py` `TABLE_REWRITE_WARN`) — 꼭 필요하면 요청서에 잠금 시간 실측과 함께 적는다.
 
 ## 🔴 긴급 되돌리기
 

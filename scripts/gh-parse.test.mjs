@@ -3,7 +3,7 @@
 //   임대주택 목록 1쪽 · 매입임대 목록 1쪽 · 상세 811(지구 하나 · 끝 없는 접수 창) · 상세 792(매입 · 공급일정 없음 · 첨부 넷)
 //   + 손으로 짠 짧은 HTML(지구 여러 개 같은 창 · 창 둘 · 「-」 칸) — 839(지구 24 · 455KB)는 너무 커 싣지 않고 꼴만 옮겼다.
 import { readFileSync } from 'node:fs'
-import { parseList, parseTotalPages, parseDetail, applyWindow, winnerDate, sigunguOf } from '../supabase/functions/collect-gh-announcements/parse.ts'
+import { parseList, parseTotalPages, parseDetail, applyWindow, winnerDate, sigunguOf, parseNoticeList } from '../supabase/functions/collect-gh-announcements/parse.ts'
 
 const read = (f) => readFileSync(new URL(`./testdata/${f}`, import.meta.url), 'utf8')
 const l50 = read('gh-sr7150-list-p1.html'), l55 = read('gh-sr7155-list-p1.html')
@@ -51,6 +51,12 @@ const cases = [
     'https://apply-cdn.gh.or.kr/sr/sr7150/selectCtlgFileDown.do?bizCd=2017029&atchFileSn=1296053&ver=20241119083407&atchFileDtlSn=1'],
   ['상세 792(매입) — 이미지 탭 없음', d792.images, []],
   ['nextUrl 스크립트가 없으면 탭을 내지 않는다(주소를 짓지 않음)', parseDetail(`<button onclick="javascript:fn_chgSn('1','2','1','3')" >조감도</button>`).images, []],
+  // 2026-12-02(우편함 「코드·운영 — 마흔다섯째」 2) — 공지사항 목록 1쪽(2026-12-02 12:0x KST 받음 · 공개 페이지) — 고정 공지 4 + 일반 10
+  ['공지 목록 — 번호마다 한 행 12(고정 4 · 고정 459·449가 일반 목록에도 다시 나옴 — upsert 두 번 막기)', (() => { const n = parseNoticeList(read('gh-sr7190-notice-list-p1.html')); return [n.length, n.filter(x => x.pinned).length, new Set(n.map(x => x.sn)).size] })(), [12, 4, 12]],
+  ['공지 목록 — 안성공도 접수마감 안내 행', parseNoticeList(read('gh-sr7190-notice-list-p1.html')).find(x => x.sn === 472),
+    { sn: 472, title: '안성공도 참아름 2단지(39형, 49형, 59형) 국민임대주택 예비입주자 모집 접수마감 안내', postedOn: '2026-11-24', pinned: false, hasFiles: false }],
+  ['공지 목록 — 첨부 그림 있으면 hasFiles', parseNoticeList(read('gh-sr7190-notice-list-p1.html')).find(x => x.sn === 459).hasFiles, true],
+  ['공지 목록 — tbody 없으면 빈 배열', parseNoticeList('<table></table>'), []],
 ]
 let bad = 0
 for (const [name, got, want] of cases) {

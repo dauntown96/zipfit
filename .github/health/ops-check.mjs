@@ -27,7 +27,7 @@ import { PRIVACY_MATCH_SQL, judgePrivacyMatch, v2StartOf } from './privacy-match
 import { judgeWideFetch, SPOTS as WIDE_SPOTS } from './wide-fetch.mjs'
 import { judgeUnitUnknown, sidoAliasesOf } from './unit-sigungu.mjs'
 import { NEG_TAIL_SQL, judgeNegTail, inSlot as negTailSlot } from './neg-tail.mjs'
-import { ELIG_FORM_NULL_SQL, RENT_NULL_SQL, ROUND_MIX_SQL, LH_CLOSED_WIN_SQL, DEDUP_KEY_PAREN_SQL, UNIT_AREA_ROUND_SQL, judgeEligFormNull, judgeRentNull, judgeRoundMix, judgeLhClosedWin, judgeDedupKeyParen, judgeUnitAreaRound } from './open-gaps.mjs'
+import { ELIG_FORM_NULL_SQL, RENT_NULL_SQL, ROUND_MIX_SQL, LH_CLOSED_WIN_SQL, DEDUP_KEY_PAREN_SQL, UNIT_AREA_ROUND_SQL, judgeEligFormNull, judgeRentNull, judgeRoundMix, judgeLhClosedWin, judgeDedupKeyParen, judgeUnitAreaRound, BLOCK_ADDR_SWAP_SQL, judgeBlockAddrSwap, RESERVE_TEXT_SHAPE_SQL, judgeReserveTextShape, KNOWN_SUPPLY_ORGS, NEW_SUPPLY_ORG_SQL, judgeNewSupplyOrg } from './open-gaps.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { ROUND_GAP_SQL, judgeRoundGap } from './round-gap.mjs'
 import { thisRoundSql, judgeThisRound } from './this-round.mjs'
@@ -210,6 +210,7 @@ const EXPECTED_JOBS = [
   'zipfit-collect-lh-images',    // 2026-10-02 LH 단지 이미지 탭 목록(마이그레이션 2026-10-02_02)
   'zipfit-health-ops-dispatch',  // 2026-10-03 운영 점검 예약을 GitHub 밖으로 — pg_cron → workflow_dispatch(마이그레이션 2026-10-02_05)
   'zipfit-health-screen-dispatch', // 2026-10-06 화면 점검 예약도 GitHub 밖으로(마이그레이션 2026-10-06_02)
+  'zipfit-health-screen-dispatch-pm', // 2026-12-02 오후 화면 점검 한 번 KST 17:10(마이그레이션 2026-12-02_02 · 마흔넷째 7)
   'zipfit-check-source-pages',   // 2026-10-08 열린 원문 키 정기 대조(3-B ③ 1단계 · 마이그레이션 2026-10-08_02)
   'zipfit-check-source-pages-new-sh',   // 2026-10-13 새 SH 키만 SH 수집 10분 뒤 대조(마이그레이션 2026-10-13_03)
   'zipfit-uptime-ping',          // 2026-10-08 바깥 감시 1단계(마이그레이션 2026-10-08_05)
@@ -503,6 +504,21 @@ try {
             and not exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
                              where g.k = rp.k and public.analysis_status_done(aa.status))
             and not exists (select 1 from analysis_dispatch_queue q where q.announcement_id = rp.announcement_id and q.state in ('waiting', 'sent', 'claimed'))),
+      -- 🔵 2026-12-02(우편함 「코드·운영 — 마흔넷째」 4) — 접수 시작 > 끝(수집 섞임 — …19807 · …19800 · 분석 묶음 42a8…e8be65 0장 2). 숨김 아닌 공고 행 · 열림 = apply_end ≥ 오늘 KST.
+      'start_after_end', (select json_build_object(
+          'open', (select coalesce(json_agg(a.announcement_id order by a.announcement_id), '[]'::json) from announcements a
+                    where a.apply_start > a.apply_end and a.apply_end >= (now() at time zone 'Asia/Seoul')::date and a.hidden_from_listing is not true),
+          'closed', (select coalesce(json_agg(a.announcement_id order by a.announcement_id), '[]'::json) from announcements a
+                    where a.apply_start > a.apply_end and a.apply_end < (now() at time zone 'Asia/Seoul')::date and a.hidden_from_listing is not true))),
+      -- 🔵 2026-12-02(마흔넷째 5 · 💡 경로 0 ∧ 완료) — 대표 카드(목록 RPC · status 공고중·접수중) × 묶음(get_announcement_group_ids) 중
+      --    묶음에 완료 계열 분석 ∧ 경로 표 0 ∧ 「모집일정」 정책 행에 경로 낱말 — 분석 묶음 42a8…e8be65 할 일 3과 같은 셈(그날 9 → 0).
+      'route0_done', (with rp as materialized (select x.announcement_id from get_announcements_deduped() x where x.status in ('공고중', '접수중')),
+           g as materialized (select rp.announcement_id rep, y.gid from rp cross join lateral public.get_announcement_group_ids(rp.announcement_id) y(gid))
+         select coalesce(json_agg(z.rep order by z.rep), '[]'::json) from (select g.rep from g group by g.rep
+           having bool_or(exists (select 1 from announcement_analysis aa where aa.announcement_id = g.gid and public.analysis_status_done(aa.status)))
+              and not bool_or(exists (select 1 from announcement_apply_routes r where r.announcement_id = g.gid))
+              and bool_or(exists (select 1 from announcement_policies p where p.announcement_id = g.gid and p.category ~ '모집일정'
+                                    and p.content_raw ~ '(인터넷|모바일|현장|방문|우편|이메일)'))) z),
       -- 🔵 2026-10-28(우편함 「코드·운영 — 런칭 뒤 첫 주 DB 쪽 묶음」 2 · 백로그 「첨부를 못 받는 공고는 …」) — 첨부 0 · 미분석 열린 대표.
       --    발송기 후보(analysis_dispatch_tick cand)와 dispatch_orphan 이 같은 「묶음 첨부 > 0」 조건이라, 첨부를 못 받는 호스트의 공고는 어디에도 안 잡힌다.
       --    열린 대표(apply_end ≥ 오늘) ∧ 같은 묶음(링크 키 포함) 첨부 0 ∧ 완료 계열 분석 0 ∧ 접수 시작이 오늘+14일 안(이미 시작 포함 · NULL 은 빼지 않고 센다).
@@ -712,6 +728,25 @@ try {
     add('noend_orphan', '접수 끝(apply_end) 없는 열린 대표 · 미분석 · 대기열 밖', xs.length === 0 ? 'pass' : 'warn',
       xs.length ? `${xs.length}: ${xs.slice(0, 6).map(x => `${x.id}(${x.src})`).join(', ')}` : 0,
       '0 — get_announcements_deduped 대표 ∧ apply_end NULL ∧ status 공고중·접수중 ∧ 같은 묶음 완료 계열 분석 0 ∧ 대기열 waiting·sent·claimed 없음 · SH 「접수기간 없음」 갈래(원문 페이지 모집중)는 뺌 · 넘으면 ⚠️(경고만)')
+  }
+  // ⑧-2a⁗ 접수 시작 > 끝(2026-12-02 · 우편함 「코드·운영 — 마흔넷째」 4 · 백로그 「접수 시작>끝」) — 열린 공고 행이 있으면 ⚠️(경고만 · gate.mjs HARD 밖) ·
+  //    닫힌 공고는 ℹ️ 값만(첫 값 …19800 · …19807 — 수집 섞임 · 닫힌 카드라 안 고침). SIMULATE=start_after_end 면 열린 쪽에 가짜 한 줄(시험).
+  {
+    const x = d.start_after_end || { open: [], closed: [] }
+    const open = [...(x.open || [])], closed = x.closed || []
+    if (process.env.SIMULATE === 'start_after_end') open.push('SIMULATE_START')
+    add('start_after_end', '접수 시작 > 접수 끝 — 열린 공고 행(닫힌 공고는 값만)', open.length === 0 ? 'pass' : 'warn',
+      `열림 ${open.length}${open.length ? ': ' + open.slice(0, 5).join(', ') : ''} · (ℹ️) 닫힘 ${closed.length}${closed.length ? ': ' + closed.slice(0, 5).map(i => '…' + String(i).slice(-5)).join(' · ') : ''}`,
+      '열림 0 — announcements apply_start > apply_end ∧ apply_end ≥ 오늘 KST ∧ 숨김 아님 · 넘으면 ⚠️(경고만 — 수집 섞임) · 닫힌 공고는 셈만')
+  }
+  // ⑧-2a⁗′ 경로 0 ∧ 완료(2026-12-02 · 마흔넷째 5 · 💡 4298aaa7e155815ca83d) — 대표 카드 묶음에 완료 계열 분석이 있는데 접수 경로 표 0 ∧ 「모집일정」 정책 행에
+  //    경로 낱말(인터넷·모바일·현장·방문·우편·이메일) → ⚠️(경고만 · gate.mjs HARD 밖 · 지금 0이 정상 — 12-02 분석 묶음이 9 → 0). SIMULATE=route0_done 면 가짜 한 줄(시험).
+  {
+    const xs = [...(d.route0_done || [])]
+    if (process.env.SIMULATE === 'route0_done') xs.push('SIMULATE_ROUTE0')
+    add('route0_done', '분석 완료인데 접수 경로 표 0(원문 모집일정에 경로 낱말) — 열린 대표 카드 묶음', xs.length === 0 ? 'pass' : 'warn',
+      xs.length ? `${xs.length}: ${xs.slice(0, 6).join(', ')}` : 0,
+      '0 — get_announcements_deduped 대표(공고중·접수중) × get_announcement_group_ids 묶음 · 완료 계열 분석 ∧ 경로 행 0 ∧ 「모집일정」 정책 행에 인터넷·모바일·현장·방문·우편·이메일 · 넘으면 ⚠️(경고만 — 분석 묶음 몫)')
   }
   // ⑧-2a″ 분석 뒤 첨부 변경 대기열 빈틈(2026-11-21 · 우편함 「코드·운영 — 첫 묶음」 A (나) · 백로그 「분석 뒤 LH가 공고문을 조용히 바꿔도 …」).
   //    🔴 ⚠️ 경고만이다(이슈를 열지 않는다 · gate.mjs HARD 밖) — 고치는 길이 재확인 회차(루틴 reverify 「첨부 변경」)라 루틴 착수를 막으면 스스로 풀리지 않는다.
@@ -1846,11 +1881,18 @@ try {
     'ids', (select coalesce(json_agg(distinct announcement_id), '[]'::json) from public.lh_cutoff_notice_matches),
     'last', (select json_build_object('at', to_char(r.run_at at time zone 'Asia/Seoul', 'MM-DD HH24:MI'), 't', r.cutoff_targets, 'm', r.cutoff_matched,
                     'from', r.window_from, 'to', r.window_to) from public.lh_notice_run_log r order by r.run_at desc limit 1),
-    'q', (select count(*) from public.analysis_dispatch_queue q where q.group_key ~ '#선순위')) j`)
+    'q', (select count(*) from public.analysis_dispatch_queue q where q.group_key ~ ' #마감$'),
+    'stale', (select coalesce(json_agg(distinct m.announcement_id), '[]'::json) from public.lh_cutoff_notice_matches m
+               join public.wave_cutoff_targets() t on t.announcement_id = m.announcement_id
+              where m.matched_at < now() - interval '24 hours')) j`)
   const c = x.j, l = c.last || {}
-  add('lh_cutoff_notice', '선순위 마감 공지 감지 — 맞은 공지 · 대기열 진입(셈)', 'info',
-    `맞은 공지 ${c.n}(30일 ${c.d30})${c.ids.length ? ': ' + c.ids.slice(0, 5).join(', ') : ''} · 대기열 진입 ${c.q} · 마지막 런 ${l.at ?? '—'} 대상 ${l.t ?? '—'} · 맞음 ${l.m ?? '—'}(창 ${l.from ?? '—'}~${l.to ?? '—'})`,
-    'ℹ️ 숫자만(판정 0 · 안 멈춤) — 대기열 진입은 0이 정상(루틴·스킬 개정 전) · 대상 = 둘째 이후 창 카드 중 앞 창 끝남 ∧ ⚠️ 선순위 마감 행 없음')
+  // 🔵 2026-12-02(우편함 「코드·운영 — 마흔다섯째」 3 · 마흔넷째 ⑦ 3 다리) — 맞음 ∧ 그 카드가 아직 대상(⚠️ 선순위 마감 정책 행 없음 · wave_cutoff_targets) ∧
+  //    맞은 지 24시간 넘음 → ⚠️(경고만 · gate.mjs HARD 밖) — 발송기 #마감 갈래가 꺼진 동안 사람(데이터 쓰기 회차)이 옮길 자리. SIMULATE=cutoff_notice_stale 면 가짜 한 줄.
+  const stale = [...(c.stale || [])]
+  if (process.env.SIMULATE === 'cutoff_notice_stale') stale.push('SIMULATE_CUTOFF')
+  add('lh_cutoff_notice', '선순위 마감 공지 감지 — 맞은 공지 · ⚠️ 행 없이 24시간 · 대기열 진입', stale.length ? 'warn' : 'info',
+    `${stale.length ? `⚠️ 행 없이 24시간 넘은 맞음 ${stale.length}: ${stale.slice(0, 5).join(', ')} · ` : ''}맞은 공지 ${c.n}(30일 ${c.d30})${c.ids.length ? ': ' + c.ids.slice(0, 5).join(', ') : ''} · 대기열 진입(#마감) ${c.q} · 마지막 런 ${l.at ?? '—'} 대상 ${l.t ?? '—'} · 맞음 ${l.m ?? '—'}(창 ${l.from ?? '—'}~${l.to ?? '—'})`,
+    '⚠️ = 맞은 공지가 있는 카드가 24시간 넘게 아직 대상(⚠️ 선순위 마감 정책 행 없음 — 경고만 · 안 멈춤) · 나머지 숫자는 ℹ️ · 대기열 #마감 진입은 켜기 칸 cutoff_notice_enabled 가 참일 때만 · 대상 = 둘째 이후 창 카드 중 앞 창 끝남 ∧ ⚠️ 선순위 마감 행 없음')
 } catch (e) {
   add('lh_cutoff_notice', '선순위 마감 공지 감지(셈)', 'info', String(e).slice(0, 200), 'lh_cutoff_notice_matches · lh_notice_run_log 를 읽는다(적용 전이면 표 없음 · 실패면 ℹ️)')
 }
@@ -2049,6 +2091,9 @@ try {
 // ㊲ 머리 정정 괄호가 남은 저장 키 · ㊳ 회차 사이 같은 동 다른 전용면적(2026-11-19 · 우편함 「코드·운영 — 16장」 · 순위표 8·10위) — SQL·판정은 open-gaps.mjs.
 for (const [id, name, sql, judge] of [
   ['dedup_key_paren', '저장 키(title_dedup_key) 머리에 정정·수정·변경·연장 괄호가 남음', DEDUP_KEY_PAREN_SQL, judgeDedupKeyParen],
+  ['block_addr_swap', '블록 id 세대 행 주소가 다른 블록 주소(세대가 엉뚱한 블록에)', BLOCK_ADDR_SWAP_SQL, judgeBlockAddrSwap],
+  ['reserve_text_shape', '세대 행 예비자수 text 꼴(「머리: 값」 아님)', RESERVE_TEXT_SHAPE_SQL, judgeReserveTextShape],
+  ['new_supply_org', '처음 보는 공급기관(알려진 목록 밖 supply_org)', NEW_SUPPLY_ORG_SQL(KNOWN_SUPPLY_ORGS), judgeNewSupplyOrg],
   ['unit_area_round', '회차 사이 같은 단지·같은 동·같은 건설 세대수인데 전용면적이 다름(정보)', UNIT_AREA_ROUND_SQL, judgeUnitAreaRound],
 ]) {
   try {

@@ -105,7 +105,8 @@ from (
       --    발송 기록은 ops_health_dispatch() 가 7일 넘게 두지 않는다 · 90분 안 발송(아직 모름)은 세지 않는다 · 같은 문턱 = health-ops screen_run_missing.
       'missing_7d', (select count(*) from ops_dispatch_log l where l.target = 'health-screen.yml' and l.status_code = 204
                        and l.at > now() - interval '7 days' and l.at < now() - interval '90 minutes'
-                       and not exists (select 1 from ops_health_runs h where h.kind = 'screen' and h.run_at >= l.at and h.run_at < l.at + interval '90 minutes')),
+                       and not exists (select 1 from ops_health_runs h where h.kind = 'screen' and h.ref = 'main' and h.simulate is null
+                                         and h.run_at >= l.at and h.run_at < l.at + interval '90 minutes')),   -- 2026-12-02 마흔여섯째 2 — 브랜치·PR 행 빼기
       'last_run', (select json_build_object('at_kst', to_char(run_at at time zone 'Asia/Seoul', 'MM-DD HH24:MI'), 'failed', failed, 'warned', warned)
                      from r where kind = 'screen' order by run_at desc limit 1),
       -- 통과 항목은 ops_health_findings 에 남지 않는다(경고·실패만) → 마지막 화면 점검이 있고 그 행이 없으면 「통과」.

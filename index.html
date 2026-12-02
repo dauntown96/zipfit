@@ -83,6 +83,8 @@ body.fs-large{font-size:17px}
 .label{font-size:13px;color:#555;margin-bottom:6px;display:block;font-weight:500}
 .zf-agex>summary{cursor:pointer;margin:0}
 .diag-hint{font-size:12px;color:#6B6B63;margin:0.35rem 0 0;line-height:1.5;word-break:keep-all}
+.zf-car-none{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--t-s,14px);color:var(--ink,#333);cursor:pointer}   /* 판 Y 2 */
+.zf-car-none input{width:18px;height:18px;margin:0}
 .zf-cls{border:0;margin:0;padding:0;min-width:0}
 .zf3-sgg{margin-top:8px}
 .zf3-sgg-h{margin:0 0 6px;font-size:var(--t-xs);color:var(--ink-3);font-weight:600}
@@ -1374,6 +1376,9 @@ html.zf12 .zf12-card [data-sum-for] > div[data-zf12]{white-space:nowrap;overflow
    한 줄에 다 안 들어가면 짧은 말부터 다음 줄로 내린다(줄바꿈 자리는 덩이 사이 띄어쓰기뿐 — 다 들어가면 종전과 같은 한 줄) —
    금액 글자는 그대로(말줄임은 금액 덩이 혼자 상자보다 길 때만) · 짧은 말은 늘 다 보인다. */
 html.zf12 .zf12-card [data-sum-for] > div[data-zf12].zf12-hascond{white-space:normal;overflow:visible}
+html.zf12 .zf12-card [data-sum-for] > div[data-zf12].zf12-won{white-space:normal;overflow:visible}   /* 판 Y 1 — 매칭 카드 원 단위: 금액 하나 안에서는 줄을 안 바꿈 */
+html.zf12 .zf12-card [data-sum-for] > div.zf12-won > .zf12-wp,html.zf12 .zf12-card [data-sum-for] > div.zf12-won > .zf12-cond{white-space:nowrap}
+.zf12-wp{white-space:nowrap}   /* 판 Z 1 — 금액 하나(「27만 9,900원」) 안에서는 줄을 안 바꿈(추천 패널 바탕 줄 포함) */
 html.zf12 .zf12-card [data-sum-for] > div.zf12-hascond > *{white-space:nowrap}
 html.zf12 .zf12-card [data-sum-for] > div.zf12-hascond > .zf12-amt{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 html.zf12 .zf12-cond{font-weight:500;color:var(--ink-2)}
@@ -1825,6 +1830,9 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
       <div class="field">
         <label class="label" for="carValue">자동차 가액 (만원)</label>
         <input type="number" id="carValue" placeholder="모르면 비워두세요" min="0">
+        <!-- 🔵 2026-12-02(우편함 「표시층 — 판 Y」 2 · 다운님 승인 2026-12-02 09:34) — 「차 없음」 체크 = 가액 0원으로 판정(비움 = 종전 「모름」).
+             저장하지 않는 칸이다 — 자동차 가액도 프로필 저장(saveUserProfile)에 실리지 않아 짝을 맞춘다(처리방침 영향 0). -->
+        <label class="zf-car-none"><input type="checkbox" id="carNone" autocomplete="off" onchange="zfCarNoneSync()"> 차 없음</label>
       </div>
       <div class="field">
         <label class="label">&nbsp;</label>
@@ -4585,10 +4593,11 @@ async function zfLoadTypeStd(){
 //    [VERIFY] 2026-09-16 활성 876건에서, 이 거울로 찾은 짝 원공고 집합이 RPC 가 스스로 표시한
 //    `has_cancel_notice=true` 집합과 **완전히 같았다**(양쪽 2건 · 짝 없는 취소공고 0건).
 const ZF_CANCEL_PREFIX = '[취소공고]';
+// 🔵 2026-12-01(판 X 4) — 머리 「(일정 (재)변경)」 괄호도 걷는다 — DB 2026-12-01_07 마이그레이션과 같은 한 줄(SH_314111).
 // 🔵 2026-10-22 — 머리의 날짜 붙은 정정 괄호(「('26.10.21. 정정)」 · 「(26.10.21 정정)」 · 「[10.21 수정]」)도 걷는다(창녕영산 …20937 카드 두 장).
 function zfDedupKey(title){
   return String(title || '')
-    .replace(/^(\s*(\[정정공고\]|\[\s*조기\s*(접수)?\s*마감\s*\]|[[(]\s*(재)?(수정|정정)[^\])]*[\])]|[[(]\s*['‘’`]?\s*(\d{2,4}\s*[-./]\s*)?\d{1,2}\s*[-./]\s*\d{1,2}\s*\.?\s*(재)?(수정|정정)\s*(공고)?\s*[\])])\s*)+/, '')
+    .replace(/^(\s*(\[정정공고\]|\[\s*조기\s*(접수)?\s*마감\s*\]|[[(]\s*일정\s*(재)?\s*변경\s*[\])]|[[(]\s*(재)?(수정|정정)[^\])]*[\])]|[[(]\s*['‘’`]?\s*(\d{2,4}\s*[-./]\s*)?\d{1,2}\s*[-./]\s*\d{1,2}\s*\.?\s*(재)?(수정|정정)\s*(공고)?\s*[\])])\s*)+/, '')
     .replace(/['‘’`"“”″]/g, '')
     .replace(/\s+/g, '')
     .replace(/\.{2,}/g, '.');
@@ -6050,6 +6059,9 @@ function zfPriceNum(v, digits){
 // 값이 하나뿐이면(min===max) 범위가 아니므로 그때만 반올림한다. 한 값을 내리거나 올리면
 // 실제와 다른 수가 되지만, 범위는 바깥으로 넓히는 쪽이 안전하다.
 // renderEligValue가 원 단위 끝자리를 반올림해 실제보다 좁게 보였던 문제를 되풀이하지 않기 위함.
+// 🔵 2026-12-02(판 Z 1 · 원칙 37) — 금액 범위를 원 단위 그대로(manwonText · 내림·올림 0) · 같으면 한 값. 금액 하나마다 줄바꿈 없는 칸(.zf12-wp).
+function zfWonRange(a, b){ return (b == null || Number(a) === Number(b)) ? manwonText(a) : manwonText(a) + '~' + manwonText(b); }
+function zfWonWrap(html){ return String(html).replace(/[0-9][0-9,]*만(?: [0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`); }
 function zfPriceRange(min, max, div, digits, unit, unitEach){
   if(min === null || min === undefined) return '';
   if(max === null || max === undefined) max = min;
@@ -6138,12 +6150,12 @@ function zfRoundTagExpand(el){
 function zfSummaryLine(s, dualTag){
   const parts = [];
   if(s.deposit_min !== null && s.deposit_min !== undefined){
-    parts.push('보증금 ' + zfPriceRange(s.deposit_min, s.deposit_max, 10000, 0, '만', true));
+    parts.push(zfWonWrap('보증금 ' + zfWonRange(s.deposit_min, s.deposit_max)));   // 🔵 판 Z 1 — 원 단위(추천 패널 카드 · 12월 재편 겉 줄의 바탕)
   }
   if(s.rent_min !== null && s.rent_min !== undefined){
     parts.push((Number(s.rent_min) === 0 && Number(s.rent_max) === 0)
       ? '월세 없음'
-      : '월 ' + zfPriceRange(s.rent_min, s.rent_max, 10000, 1, '만', true));
+      : zfWonWrap('월 ' + zfWonRange(s.rent_min, s.rent_max)));
   }
   if(dualTag && parts.length) parts[parts.length - 1] += dualTag;   // 2026-10-20 — 가격 범위 바로 뒤(면적 앞)
   if(s.area_min !== null && s.area_min !== undefined){
@@ -6959,8 +6971,8 @@ function zfNoticeCardHtml(n, idx){
     const detailRows = [];
     if(n['공급기관']) detailRows.push(['공급기관', escapeHtml(n['공급기관'])]);
     if(n['area_min']){
-      const areaStr = parseFloat(n['area_min']).toFixed(1) + '㎡' +
-        (n['area_max']&&n['area_max']!==n['area_min'] ? ' ~ '+parseFloat(n['area_max']).toFixed(1)+'㎡' : '');
+      const areaStr = huAreaText(n['area_min']) +   // 🔵 판 Z 3 — 저장값 둘째 자리(종전 toFixed(1))
+        (n['area_max']&&n['area_max']!==n['area_min'] ? ' ~ '+huAreaText(n['area_max']) : '');
       detailRows.push(['단지 전용면적', areaStr]);
     }
     if(n['total_units']) detailRows.push([zfUnitsLabel(n['source']), zfUnitsCell(n['source'], n['total_units'], cardId)]);
@@ -8162,8 +8174,17 @@ function zfDiagMoneyInputs(){
   const income=(parseFloat(document.getElementById('income').value)||0)*10000;
   // 🔵 2026-11-09(우편함 「표시층 — 카드 ✓ 관문 자산 축」) — ✓ 관문 자산·자동차 축 입력(원 · 0 = 안 넣음 = 그 축은 안 봄). 진단은 따로 읽는다(값 같음).
   const assets=(parseFloat(document.getElementById('assets')?.value)||0)*10000;
-  const car=(parseFloat(document.getElementById('carValue')?.value)||0)*10000;
+  // 🔵 판 Y 2 — 「차 없음」 체크면 0원(✓ 관문은 0원을 어느 한도와도 견줘 통과 — 진단과 같은 규칙 · 넘을 수 없어 따로 재지 않는다).
+  const car=document.getElementById('carNone')?.checked ? 0 : (parseFloat(document.getElementById('carValue')?.value)||0)*10000;
   return { children, members, dualInput, dualApplied, birthInput, birthTierApplied, income, assets, car };
+}
+// 🔵 2026-12-02(판 Y 2) — 「차 없음」을 고르면 가액 칸을 비우고 잠근다(두 값이 함께 서지 않게) · 풀면 다시 쓸 수 있다(비운 채 = 「모름」).
+function zfCarNoneSync(){
+  const on = !!document.getElementById('carNone')?.checked, v = document.getElementById('carValue');
+  if(!v) return;
+  if(on) v.value = '';
+  v.disabled = on;
+  v.placeholder = on ? '차 없음 — 0원으로 판정해요' : '모르면 비워두세요';
 }
 async function diagnose(){
   const marital=document.getElementById('marital').value;
@@ -8175,7 +8196,11 @@ async function diagnose(){
   const birthYearRaw=parseInt(document.getElementById('birthYear')?.value)||0;
   // 🔴 자동차 가액은 「모름」이 기본값이다. 즉시 답하기 어려운 값이라(보험개발원 차량기준가액)
   // 필수로 만들면 첫 사용자가 이탈한다. 0 = 모름 = 판정에서 제외하고 안내만 한다.
-  const carValue=(parseFloat(document.getElementById('carValue')?.value)||0)*10000;
+  // 🔵 2026-12-02(판 Y 2) — 「차 없음」 체크 = 가액 0원으로 **판정한다**(carKnown). 0원은 어느 한도(0 포함)도 넘지 않아 통과는 「모름」과 같고,
+  //    달라지는 것은 「판정에서 뺐어요」 대신 「자동차 기준 충족」이라 말하는 것 · 축 이름에 자동차를 넣는 것이다. 한도 칸이 빈 행(NULL)은 종전처럼 그 축을 안 본다.
+  const carNone=!!document.getElementById('carNone')?.checked;
+  const carValue=carNone ? 0 : (parseFloat(document.getElementById('carValue')?.value)||0)*10000;
+  const carKnown=carNone || carValue>0;
   const nowYear=new Date().getFullYear();
   // 사람이 살아 있을 수 있는 범위 밖이면 미입력으로 본다(오타를 판정 근거로 쓰지 않는다).
   const birthYear=(birthYearRaw>=nowYear-120 && birthYearRaw<=nowYear) ? birthYearRaw : 0;
@@ -8234,7 +8259,7 @@ async function diagnose(){
     const L = limitsFor(c, tier, dual);
     const incOk   = income===0    || (L.incLim!=null && income <= L.incLim);
     const assetOk = assets===0    || (L.assetLim!=null && L.assetLim>0 && assets <= L.assetLim);
-    const carOk   = carValue===0  || L.carLim==null || carValue <= L.carLim;
+    const carOk   = !carKnown  || L.carLim==null || carValue <= L.carLim;
     return incOk && assetOk && carOk;
   }
 
@@ -8382,7 +8407,10 @@ async function diagnose(){
   // 안 보여주면 사용자가 통과로 착각한다 — 그래서 「모름」일 때도 문구는 반드시 낸다.
   const carLimits = [...new Set(judgeRows.map(c => Number(c.car_limit)).filter(v => v > 0))].sort((a,b)=>a-b);
   let carMsg='';
-  if(carValue>0){
+  if(carNone){
+    // 🔵 판 Y 2 — 자동차 한도가 있는 유형이 있을 때만 말한다(한도 칸이 빈 행만이면 자동차 축 자체가 없다 — 종전 「모름」도 그때는 아무 말 안 함).
+    if(judgeRows.some(c => limitsFor(c,birthTierApplied,dualApplied).carLim!=null)) carMsg = '자동차 없음 — 자동차 기준을 충족해요';
+  } else if(carValue>0){
     const carOk1 = judgeRows.some(c => { const L = limitsFor(c,birthTierApplied,dualApplied); return L.carLim!=null && L.carLim>0 && carValue <= L.carLim; });
     const carMax = carLimits.length ? carLimits[carLimits.length-1] : 0;
     carMsg = carOk1
@@ -8406,7 +8434,7 @@ async function diagnose(){
     const L = limitsFor(c, birthTierApplied, dualApplied);
     const incOk   = income===0   || L.incLim==null   || income   <= L.incLim || inTargetedDualBand(c);
     const assetOk = assets===0   || L.assetLim==null || L.assetLim<=0 || assets <= L.assetLim;
-    const carOk   = carValue===0 || L.carLim==null   || carValue <= L.carLim;
+    const carOk   = !carKnown || L.carLim==null   || carValue <= L.carLim;
     return incOk && assetOk && carOk;
   }
 
@@ -8600,7 +8628,7 @@ async function diagnose(){
     // 제한 없는 행들에 지배되므로, 나이만으로 목록이 비지 않는다). 다만 그 전제가 깨졌을 때
     // 원인을 단정하지 않도록 세 갈래로 갈라 적는다 — 나이 보류 / 요건 보류 / 정말로 없음.
     // 축 이름에는 사용자가 실제로 입력한 것만 넣는다(자동차는 「모름」이면 판정에 쓰이지 않았다).
-    const axisLabel = carValue>0 ? '소득·자산·자동차' : '소득·자산';
+    const axisLabel = carKnown ? '소득·자산·자동차' : '소득·자산';
     html = ageCheckEntries.length
       ? `<div class="rbox warn"><p class="rtitle">🎂 나이 확인이 필요해요</p><p class="rdesc">꼭집이 판정하는 요건은 통과했지만, 남은 유형이 모두 나이 요건에 걸려 있어요.<br>출생연도를 입력하거나 공고문의 기준일로 확인해주세요.</p></div>`
       : (ageExceptionEntries.length
@@ -8623,7 +8651,7 @@ async function diagnose(){
     }).join(' ');
     // 자동차를 축에 적는 조건: 실제로 입력했고, 목록의 모든 행에 한도가 있어 정말로 판정된 경우.
     // 한도가 없는 행이 섞이면 「자동차 요건을 충족했다」가 그 행에 대해 거짓이 된다.
-    const carJudged = carValue>0 && eligibleEntries.every(c => limitsFor(c,birthTierApplied,dualApplied).carLim!=null);
+    const carJudged = carKnown && eligibleEntries.every(c => limitsFor(c,birthTierApplied,dualApplied).carLim!=null);
     const okAxes = carJudged ? '소득·자산·자동차·나이' : '소득·자산·나이';
     html=`<div class="rbox ok"><p class="rtitle">✅ 신청 가능한 주택 유형</p><p class="rdesc">${entryLabels}<br><span style="font-size:var(--t-xs);color:var(--ink-3)">${okAxes} 기준을 충족한 유형이에요. 공급형태(전세형 등)별로 기준이 다를 수 있어요.</span></p></div>`;
     html+=commonMsgs;
@@ -9042,7 +9070,8 @@ function zfLoadTargetRows(){
 //    「금회 모집은 n순위에 한함」(…20366 · …20625 · …20874 · 「1,2순위」 …20786) · 「n순위 : 이번 공고는 모집하지 않음」(…21098).
 //    🔴 category 가 ⚠️로 시작하는 행(우리가 쓴 원문 주의 행)은 재료에서 뺀다 — 우리 글을 「원문」으로 인용하지 않게(…20625).
 //    🔴 받기에 실패하면 닫힌 쪽으로: zfRankOnlyFailed 동안 「맞아요」는 모두 「확인 필요」(순위 조건을 못 불러왔다고 말함) · 다음 매칭·추천 때 다시 받는다.
-const ZF_RANK_ONLY_RE = '금회\\s*(모집|공급|접수)[은는]?\\s*[0-9][0-9,·ㆍ\\s]*순위에?\\s*한(하|합|함)|[0-9](\\s*[,·ㆍ]\\s*[0-9])*\\s*순위\\s*:?\\s*(이번|금회)\\s*(공고는|모집은|공고에서는)?\\s*모집하지\\s*않';
+// 🔵 2026-12-01(판 X 1) — 「2순위,3순위 / 이번 공고에서는 모집하지 않음」(빗금 꼴 · …21145 · …19941)도 잡는다 — 순위 뒤 [:：/] · 1순위 줄도 빗금 꼴. this-round.mjs KUMHOE_RE 와 함께 고침.
+const ZF_RANK_ONLY_RE = '금회\\s*(모집|공급|접수)[은는]?\\s*[0-9][0-9,·ㆍ\\s]*순위에?\\s*한(하|합|함)|[0-9](\\s*[,·ㆍ]\\s*[0-9])*\\s*순위\\s*[:：/]?\\s*(이번|금회)\\s*(공고는|모집은|공고에서는)?\\s*모집하지\\s*않';
 const zfRankOnlyByAnn = new Map(), zfRankOnlyByKey = new Map();
 let zfRankOnlyFailed = false, zfRankOnlyP = null;
 // 맞은 자리 둘레의 한 문장(줄 안 · 「다.」·「.」 경계) — 원문 글자 그대로 자른다(고치지 않음).
@@ -9069,7 +9098,7 @@ function zfLoadRankOnly(){
         const m = lines[li].match(re);
         const rest = zfRankOnlySentence(lines[li], m.index);
         // 「n순위 : 이번 공고는 모집하지 않음」 꼴이면 받는 순위 줄(「1순위 : …」)도 함께 — 그 행에 있을 때만.
-        const first = /모집하지\s*않/.test(m[0]) ? ((t.match(/^[ \t]*1\s*순위\s*[:：][^\n]*/m) || [])[0] || '').trim() : '';
+        const first = /모집하지\s*않/.test(m[0]) ? ((t.match(/^[ \t]*1\s*순위\s*[:：/][^\n]*/m) || [])[0] || '').trim() : '';
         const a = String(r.announcement_id);
         if(!zfRankOnlyByAnn.has(a)) zfRankOnlyByAnn.set(a, []);
         const list = zfRankOnlyByAnn.get(a);
@@ -9333,6 +9362,9 @@ async function matchHouses(){
     rows = rows.filter(r => {
       const v = zfTargetIncomeGate(zfTargetVerdictFor(r.announcement_id, tf, r.title), r.announcement_id, r.title, tf, tm, tTables);
       r._zfTarget = v;
+      // 🔴 2026-12-01(판 X 2) — 진단 기준이 없는 유형(_zfTypeCheck · 전세임대 …19551 · …19546)에 「대상 조건에 맞아요」를 함께 세우지 않는다 —
+      //    「📄 이 유형 기준이 없어요」와 어긋난다. 기준 없는 유형이면 그 쪽 한 줄만(✓ 배지·👥 줄·제목 📄 없음 · 'check'·'no' 갈래는 종전).
+      if(r._zfTypeCheck && v && v.state === 'ok'){ r._zfTarget = null; r._zfSupplyCheck = []; }
       if(v && v.state === 'no'){ lastTargetOut.push({ id: r.announcement_id, title: r.title, v }); return false; }
       return true;
     });
@@ -10348,12 +10380,14 @@ function zfBlkFallbackWord(sums, b){
   const k = zfBlockKey(b.announcement_id, b.site_label);
   return sums.__w[k] === '당첨' && sums.__wn && sums.__wn[k] === Number(b.total_units) ? '당첨 ' : null;
 }
+const zfAnnHasUg = new Set();   // 🔵 판 Y 3 — unit_group 행이 있는 원문 공고 id(블록 카드의 블록 목록 조회가 채운다 · zfHuAnnGrouped)
 function fetchBlockRecruitSums(ids, siteIds){
   if(!Array.isArray(ids) || ids.length === 0) return Promise.resolve(null);
   return fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,building_name,unit_group,group_recruit_count,recruit_count,extracted_facts,extra_note&${idFilterFor(ids)}`, {   // 🔵 판 V 2 — extra_note(zfMainWordOf 재료)
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   }).then(r => r.ok ? r.json() : null).then(rows => {
     if(!Array.isArray(rows) || rows.length === 0) return null;
+    rows.forEach(r => { if(r && r.announcement_id && r.unit_group) zfAnnHasUg.add(String(r.announcement_id)); });   // 🔵 판 Y 3 — 블록을 펴기 전에 카드 전체의 묶음 유무
     const keyOf = r => (siteIds && siteIds.has(r.announcement_id)) ? zfBlockKey(r.announcement_id, String(r.building_name || '').trim()) : r.announcement_id;
     // 🔴 먼저 「계층 행을 가진 블록」만 추린다. 이 관문이 없으면 `recruit_count` 만 있는 블록까지
     //    합이 생겨, 계층 행마다 같은 수를 되풀이해 둔 옛 회차 데이터가 그대로 부풀려진다.
@@ -12836,7 +12870,7 @@ function renderHousingGroupRows(id, visibleCount, mapOnly){
     const g = groups[0];
     const rentHead = zfRentLowHeadHtml(id, g);
     listEl.innerHTML = (rentHead ? `<div class="zf-rentlow-head">${rentHead}</div>` : '')
-      + `<div class="hu-x-single">${zfUnitChipSlot(g.label)}</div>` + renderHousingUnitList(g.units);
+      + `<div class="hu-x-single">${zfUnitChipSlot(g.label)}</div>` + renderHousingUnitList(g.units, zfHuAnnGrouped(id, groups));   // 🔵 판 Y 3 — 블록 하나에 건물 하나
     zfFillUnitChips(id);
     if(zfWeakHeadPending[id]) zfPlaceWeakHead(id);
     const addr = g.address || g.building_name;
@@ -13076,7 +13110,11 @@ function renderExtraNoteHtml(note, ctx){
 //    ② 묶음이 있는 목록에서 unit_group 이 NULL 인 행(원문에서 따로 선 주택형)은 그 행의 unit_type 을 이름으로 한 묶음이 된다
 //       — 한 목록에 아코디언과 펼친 카드가 섞여 같은 층위의 주택형이 다른 꼴로 보이지 않게. 묶음이 하나도 없는 목록은 종전 그대로다.
 //    묶음 순서와 묶음 안 줄 순서는 넘겨받은 목록 순서다(종전 묶음과 같은 규칙 — 펼친 카드가 맨 뒤로 몰리던 것만 사라진다).
-function buildHousingUnitList(units){
+// 🔵 2026-12-02(우편함 「표시층 — 판 Y」 3 · 다운님 승인 2026-12-02 09:34) — ②를 목록 하나에서 **같은 카드의 세대 목록 전체**로 넓힌다(annGrouped):
+//    카드의 다른 건물(단지)에 묶음이 있으면 이 목록에 묶음이 없어도 unit_group 빈 행을 unit_type 머리 묶음으로 그린다
+//    (…21098 서울삼전 — 같은 공고 강동천호는 「36B · 전용 … · 예비 10명 모집」 머리 + 공급대상 줄인데 서울삼전만 주소 머리 + 칸 나열이라 공급대상이 안 보였다).
+//    값은 그대로(묶음 꼴이 같은 행 값을 다른 자리에 그릴 뿐 · 면적은 huAreaText 저장값 그대로) · unit_type 도 빈 행은 종전 꼴 · 지난 회차 목록은 종전 그대로(넘기지 않음).
+function buildHousingUnitList(units, annGrouped){
   const byKey = new Map();
   let groups = [];
   let plain = [];
@@ -13104,7 +13142,7 @@ function buildHousingUnitList(units){
     if(g.units.indexOf(u) === -1) g.units.push(u);
     if(u.recruit_count != null){ g.extra += Number(u.recruit_count); g.extraN++; }
   });
-  if(groups.length){
+  if(groups.length || (annGrouped && plain.some(u => u.unit_type))){
     const rest = [];
     plain.forEach(u => {
       if(!u.unit_type){ rest.push(u); return; }
@@ -13121,14 +13159,22 @@ function buildHousingUnitList(units){
   });
   return { groups, plain };
 }
+// 🔵 판 Y 3 — 같은 카드에 unit_group 있는 행이 하나라도 있는가.
+//    ⓐ 이 목록의 건물 묶음 전부(huGroupsCache[id]) ⓑ 블록 카드(id 「…-blkN」)면 같은 카드의 모든 블록 공고(blockInfo — 블록 목록을 그리기 전에
+//    fetchBlockRecruitSums 가 zfAnnHasUg 를 채운다 · 어느 블록을 먼저 펴도 같은 꼴).
+function zfHuAnnGrouped(id, groups){
+  if((groups || []).some(g => (g && g.units || []).some(u => u && u.unit_group))) return true;
+  const base = String(id || '').replace(/-blk\d+$/, '');
+  return base !== String(id || '') && (blockInfo[base] || []).some(b => b && zfAnnHasUg.has(String(b.announcement_id)));
+}
 // unit_group 이 NULL 인 행은 묶이지 않으므로 종전대로 **행 수**가 곧 줄 수다.
 function countHousingUnitLines(units){
   const b = buildHousingUnitList(units);
   return b.groups.reduce((n, g) => n + g.lines.length, 0) + b.plain.length;
 }
-function renderHousingUnitList(units){
+function renderHousingUnitList(units, annGrouped){
   if(!Array.isArray(units) || units.length === 0) return '';
-  const b = buildHousingUnitList(units);
+  const b = buildHousingUnitList(units, annGrouped);
   if(b.groups.length === 0) return b.plain.map(renderHousingUnitRow).join('');
   // 🔵 5단계 시안(백로그 「디자인 2차」 11-19 ⑤ · 다음 행동) — 묶음이 하나면 펼친 채 · 둘 이상이면 모두 접음(행 하나뿐인 묶음도 접는다 — 꼴 하나로).
   //    접힌 머리에 원문 값 범위(보증금 · 월)와 계층 수를 둬 접힌 채로도 견준다.
@@ -13290,7 +13336,7 @@ function renderHousingUnitGroup(g, mode){
     } else body += body0[i];
   }
   // 🔵 2026-11-17(우편함 「표시층 — 작은 판 2」 3) — 행이 하나뿐인 묶음은 접고 펴는 칸 없이 그 행을 바로 보인다(머리 줄은 그대로 · 칩 자리 키도 묶음 키 그대로).
-  const head = `<span class="hu-ug-name">${escapeHtml(zfUgHeadLabel(g.group, g.units[0] && g.units[0].building_name))}</span><span class="hu-ug-meta"${headPick ? ` title="${zfAttr('원문: ' + headPick.texts.join(' / '))}"` : ''}>${escapeHtml(headAreas + headCount)}</span>${headWait ? zfWaitReserveHtml(g.units) : ''}${zfUnitChipSlot(zfUnitTypeKey(g.units[0], g.group))}`;
+  const head = `<span class="hu-ug-name">${escapeHtml(zfUgHeadLabel(g.group, g.units[0] && g.units[0].building_name))}</span><span class="hu-ug-meta"${headPick ? ` title="${zfAttr('원문: ' + headPick.tips.join(' / '))}"` : ''}>${escapeHtml(headAreas + headCount)}</span>${headWait ? zfWaitReserveHtml(g.units) : ''}${zfUnitChipSlot(zfUnitTypeKey(g.units[0], g.group))}`;
   // 🔵 5단계 시안 — 묶음이 둘 이상인 목록(mode 'fold')에서는 행 하나뿐인 묶음도 접는다 · 묶음이 하나면(mode 'open') 펼친 채.
   if(lines.length === 1 && mode !== 'fold') return `<div class="hu-ug hu-ug-one">
     <div class="hu-ug-head">${head}</div>
@@ -13298,7 +13344,7 @@ function renderHousingUnitGroup(g, mode){
   </div>`;
   const rangeTxt = mode === 'fold' ? zfUgRangeText(g) : '';
   return `<details class="hu-ug"${mode === 'open' ? ' open' : ''}>
-    <summary><span class="hu-ug-name">${escapeHtml(zfUgHeadLabel(g.group, g.units[0] && g.units[0].building_name))}</span><span class="hu-ug-meta"${headPick ? ` title="${zfAttr('원문: ' + headPick.texts.join(' / '))}"` : ''}>${escapeHtml(headAreas + headCount)}</span>${headWait ? zfWaitReserveHtml(g.units) : ''}${zfUnitChipSlot(zfUnitTypeKey(g.units[0], g.group))}${rangeTxt ? `<span class="hu-ug-range">${escapeHtml(rangeTxt)}</span>` : ''}</summary>
+    <summary><span class="hu-ug-name">${escapeHtml(zfUgHeadLabel(g.group, g.units[0] && g.units[0].building_name))}</span><span class="hu-ug-meta"${headPick ? ` title="${zfAttr('원문: ' + headPick.tips.join(' / '))}"` : ''}>${escapeHtml(headAreas + headCount)}</span>${headWait ? zfWaitReserveHtml(g.units) : ''}${zfUnitChipSlot(zfUnitTypeKey(g.units[0], g.group))}${rangeTxt ? `<span class="hu-ug-range">${escapeHtml(rangeTxt)}</span>` : ''}</summary>
     <div class="hu-ug-list">${permStock}${body}</div>
   </details>`;
 }
@@ -13306,14 +13352,17 @@ function renderHousingUnitGroup(g, mode){
 // 🔵 2026-11-09(우편함 「표시층 — 예비자 두 말」) — 예비자 두 말: 모집예비자수 = 「이번에 뽑는 예비자」 · 대기예비자수 = 「지금 기다리는 예비자」.
 //    행들의 그 칸 값이 하나뿐이면 { value, texts } — 칸 없는 행이 하나라도 있거나 값이 둘 이상이면 null(그때는 종전처럼 행마다).
 function zfReserveCommon(units, key){
-  const vals = new Set(), texts = [];
+  const vals = new Set(), texts = [], tips = [];
   for(const u of (units || [])){
     const a = u && u.extracted_facts && u.extracted_facts[key];
     if(!Array.isArray(a) || !a.length) return null;
-    for(const it of a){ if(!it || it.value == null) return null; vals.add(String(it.value)); if(it.text && texts.indexOf(it.text) === -1) texts.push(it.text); }
+    for(const it of a){ if(!it || it.value == null) return null; vals.add(String(it.value)); if(it.text && texts.indexOf(it.text) === -1) texts.push(it.text); const tp = zfReserveTip(it); if(tp && tips.indexOf(tp) === -1) tips.push(tp); }
   }
-  return vals.size === 1 ? { value: Number([...vals][0]), texts } : null;
+  return vals.size === 1 ? { value: Number([...vals][0]), texts, tips } : null;
 }
+// 🔵 2026-12-02(판 Z 4 · 다운님 결정 12-01 18:00) — 칩 title 의 원문 조각: 원소에 원문 열 머리(title — 「모집예비자수(60)」처럼 합계 괄호까지)가 있으면
+//    「<title>: <value>」 · 없으면 종전 text. 판정(zfReserveOnly 의 입주자·당첨자 낱말)은 종전 texts 그대로 본다.
+function zfReserveTip(it){ return it && it.title ? `${it.title}: ${it.value}` : (it && it.text) || ''; }
 // 머리·행의 모집 수가 곧 예비자 수인가 — 값이 같고 원문 문구가 입주자·당첨자 수를 함께 말하지 않을 때만(「공급호수: 입주자 9호·예비자 9호」는 아님).
 function zfReserveOnly(pick, shown){
   return !!pick && shown != null && Number(shown) === Number(pick.value) && !pick.texts.some(t => /(?<!예비)(?:입주자|당첨자)/.test(t));   // 🔵 2026-11-10(… 남은 몫 2) — 「예비입주자 N」은 예비자 몫만 말한다
@@ -13332,7 +13381,7 @@ function zfMainWordOf(units, nOf){
   return w || '모집';
 }
 function zfCountPairHtml(word, n, pick){
-  return `<span class="chip hu-recruit-badge hu-pair-badge" title="${zfAttr('원문: ' + pick.texts.join(' / '))}">${escapeHtml(word)} ${escapeHtml(Number(n).toLocaleString())}세대 · 예비 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
+  return `<span class="chip hu-recruit-badge hu-pair-badge" title="${zfAttr('원문: ' + pick.tips.join(' / '))}">${escapeHtml(word)} ${escapeHtml(Number(n).toLocaleString())}세대 · 예비 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
 }
 // 🔵 2026-11-30(같은 판 · 시안 2 = 원문 낱말 + 본문 첫 줄 · 💡 3ec8) — 영구임대 예비 공고 묶음 본문 첫 줄(작은 글씨) 「건설 N호 · 현재 공가 K호」 · title 「공고문 기준」.
 //    건설 = extracted_facts 건설호수 한 값 · 공가 = 비고 원문 「현재 공가 호수: K」의 숫자(0 포함) — 「-」·숫자 아닌 글자·칸 없음이면 그 조각 없음 · 둘 다 없으면 줄 없음 · 머리 글자는 그대로.
@@ -13354,7 +13403,7 @@ function zfPermStockHtml(units){
   return parts.length ? `<p class="hu-perm-stock" title="${zfAttr((day ? day + ' ' : '') + '공고문 기준')}">${escapeHtml(parts.join(' · '))}</p>` : '';
 }
 function zfPickReserveHtml(pick){
-  return `<span class="chip hu-wait-badge hu-pick-badge" title="${zfAttr('원문: ' + pick.texts.join(' / '))}">이번에 뽑는 예비자 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
+  return `<span class="chip hu-wait-badge hu-pick-badge" title="${zfAttr('원문: ' + pick.tips.join(' / '))}">이번에 뽑는 예비자 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
 }
 // 🔵 B62 ⑥ — 대기 예비자 수(extracted_facts.대기예비자수, 원문 값). 0도 그대로 적는다.
 //    🔴 예측·권유 문구를 붙이지 않는다. 값이 둘 이상이면 원문 문구(text)를 그대로 나란히 둔다.
@@ -13368,7 +13417,7 @@ function zfWaitReserveHtml(units){
   if(!items.length) return '';
   const vals = [...new Set(items.map(i => String(i.value)))];
   if(vals.length === 1 && items[0].value != null){
-    return `<span class="chip hu-wait-badge" title="${zfAttr('원문: ' + items.map(i => i.text).filter(Boolean).join(' / '))}">지금 기다리는 예비자 ${escapeHtml(String(items[0].value))}명</span>`;   // 🔵 2026-11-09(예비자 두 말) — 원문 문구는 title
+    return `<span class="chip hu-wait-badge" title="${zfAttr('원문: ' + items.map(zfReserveTip).filter(Boolean).join(' / '))}">지금 기다리는 예비자 ${escapeHtml(String(items[0].value))}명</span>`;   // 🔵 2026-11-09(예비자 두 말) — 원문 문구는 title
   }
   return items.map(i => `<span class="chip hu-wait-badge" title="원문 문구 그대로예요">${escapeHtml(String(i.text || i.value))} (원문)</span>`).join('');
 }
@@ -13381,7 +13430,7 @@ function zfMaxConvHtml(u){
   if(!Array.isArray(a) || a.length !== 1 || !a[0] || typeof a[0] !== 'object') return '';
   const f = a[0];
   const side = (o, word) => (o && o['보증금'] != null && o['월임대료'] != null)
-    ? `${word} ${zfPriceRange(o['보증금'], o['보증금'], 10000, 0, '만', true)} · 월 ${zfPriceRange(o['월임대료'], o['월임대료'], 10000, 1, '만', true)}` : '';
+    ? `${word} ${manwonText(o['보증금'])} · 월 ${manwonText(o['월임대료'])}` : '';   // 🔵 판 Z 1 — 원 단위 그대로(종전 zfPriceRange 한 값 반올림 · 「월 6만」 ← 60,160원)
   const parts = [side(f['증액'], '올리면'), side(f['감액'], '내리면')].filter(Boolean);
   if(!parts.length) return '';
   return `<div class="hu-ug-sub zf-maxconv"${f.text ? ` title="${zfAttr(f.text)}"` : ''}>공고문 최대 전환 · 보증금 ${parts.join(' / ')}</div>`;
@@ -13389,7 +13438,7 @@ function zfMaxConvHtml(u){
 
 function renderHousingUnitRow(u){
   const addr = escapeHtml(u.address || '주소 정보 없음');
-  const area = u.area_sqm != null ? parseFloat(u.area_sqm).toFixed(1)+'㎡' : '-';
+  const area = u.area_sqm != null ? huAreaText(u.area_sqm) : '-';   // 🔵 2026-12-02(판 Z 2 · 원칙 37) — 저장값 소수 둘째 자리까지(묶음 줄 huAreaText 와 같은 꼴 · 종전 toFixed(1) 26.21 → 26.2)
   const deposit = huMoneyText(u.deposit, u.monthly_rent);
   const rent = huRentText(u.monthly_rent, u.deposit);
   // deposit_priority1/rent_priority1은 한 세대에 임대조건이 둘인 공고에서 채워진다
@@ -13458,7 +13507,7 @@ function toggleHousingGroup(id, idx){
   bodyEl.style.display = isOpen ? 'none' : 'block';
   if(!isOpen && !bodyEl.dataset.rendered){
     bodyEl.dataset.rendered = '1';
-    bodyEl.innerHTML = renderHousingUnitList(g.units);
+    bodyEl.innerHTML = renderHousingUnitList(g.units, zfHuAnnGrouped(id, groups));   // 🔵 판 Y 3
     zfFillUnitChips(id);   // 🔵 B28 — 건물 안 주택형 머리에 붙는 칩
   }
   setActiveHousingGroup(id, idx);
@@ -13975,8 +14024,8 @@ function renderMatchResults(rows){
     const detailRows = [];
     if(n.supply_org) detailRows.push(['공급기관', escapeHtml(n.supply_org)]);
     if(n.area_min){
-      const areaStr = parseFloat(n.area_min).toFixed(1)+'㎡' +
-        (n.area_max&&n.area_max!==n.area_min ? ' ~ '+parseFloat(n.area_max).toFixed(1)+'㎡' : '');
+      const areaStr = huAreaText(n.area_min) +   // 🔵 판 Z 3 — 저장값 둘째 자리(종전 toFixed(1))
+        (n.area_max&&n.area_max!==n.area_min ? ' ~ '+huAreaText(n.area_max) : '');
       detailRows.push(['단지 전용면적', areaStr]);
     }
     if(n.total_units) detailRows.push([zfUnitsLabel(n.source), zfUnitsCell(n.source, n.total_units, cardId)]);
@@ -16401,8 +16450,10 @@ function zf3IcsFold(line){ const out = []; let cur = ''; for(const ch of line){ 
 // 🔴 2026-10-22(우편함 「표시층 C 묶음 5」 1) — 오독 셋을 고쳤다: ① 「오후 4시」를 04:00 으로 읽었다(오후 N시 → N+12 · 오후 12시 = 12시 · 오전 12시 = 0시)
 //    ② 「24시간 가능」의 「24시」를 24:00 으로 읽었다(「시간」은 시각이 아니다) ③ 「점심」 글자 없는 「*12:00~13:00 제외」의 13:00 을 끝 시각으로 읽었다
 //    (경기북부 청년 매입 일정 행 — 「… (10:00~15:00) *12:00~13:00 제외」). 「24:00」은 그날 끝(Date 가 다음 날 0시로 받는다 — 시각 모름과 같다).
+// 🔵 2026-12-01(판 X 3) — 「10.00~16.00」 점 꼴 시각 범위도 읽는다(천안 …21057 일정 행 — 못 읽어 16:00 뒤에도 접수 중).
+//    날짜 범위(「'26.10.28~10.30」)와 가르려고 ① 앞뒤가 숫자·점이 아니고 ② 양쪽 분이 00·30일 때만 시각으로 본다(전 DB 이 꼴 1행 · 2026-12-01 실측).
 function zf3EndHm(t){
-  const s = String(t || '').replace(/\([^)]*점심[^)]*\)/g, '').replace(/점심[^0-9]*\d{1,2}\s*[:시]\s*\d{0,2}\s*[~∼-]\s*\d{1,2}\s*[:시]\s*\d{0,2}[^)]*/g, '')
+  const s = String(t || '').replace(/(^|[^\d.])(\d{1,2})\.(00|30)(\s*[~∼-]\s*)(\d{1,2})\.(00|30)(?![\d.])/g, '$1$2:$3$4$5:$6').replace(/\([^)]*점심[^)]*\)/g, '').replace(/점심[^0-9]*\d{1,2}\s*[:시]\s*\d{0,2}\s*[~∼-]\s*\d{1,2}\s*[:시]\s*\d{0,2}[^)]*/g, '')
     .replace(/\d{1,2}\s*(?:[:시]\s*\d{0,2})?\s*[~∼-]\s*\d{1,2}\s*[:시]\s*\d{0,2}\s*분?\s*(?:까지\s*)?제외/g, '');
   const all = [...s.matchAll(/(오전|오후)?\s*(\d{1,2})\s*(?::\s*(\d{2})|시(?!간)(?:\s*(\d{1,2})\s*분)?)/g)];
   if(!all.length) return null;
@@ -17906,15 +17957,22 @@ function zf12Price(){
     if(!s || !box || box.dataset.zf12 === '1' || !/보증금|월 |월세/.test(box.textContent)) return;
     const card = el.closest('.hcard'), l2 = card && card.querySelector('.zf12-l2');
     const parts = [];
-    if(s.deposit_min != null) parts.push('보증금 ' + zfPriceRange(s.deposit_min, s.deposit_max, 10000, 0, '만', true));
-    if(s.rent_min != null) parts.push((Number(s.rent_min) === 0 && Number(s.rent_max) === 0) ? '월세 없음' : '월 ' + zfPriceRange(s.rent_min, s.rent_max, 10000, 1, '만', true));
+    // 🔵 2026-12-02(우편함 「표시층 — 판 Y」 1 · 원칙 37 · 다운님 승인 2026-12-02 09:19) — 매칭 카드(#match-result)는 금액을 원 단위 그대로(단위만 만으로 바꿈 · 내림·올림 0):
+    //    「9만 3,980원~54만 9,400원」 · 만 원 아래가 0이면 「55만원」(manwonText — 자격 값과 같은 꼴). 판 Z(같은 날)에 공고 탭 카드도 같은 꼴로 넓혔다.
+    //    금액 하나(「9만 3,980원」)마다 줄바꿈 없는 칸(.zf12-wp)으로 두고 그 사이에서만 줄을 바꾼다(한 줄 말줄임으로 월세가 잘려 안 보이지 않게).
+    const won = true;   // 🔵 2026-12-02(판 Z 1 · 다운님 승인 11:01) — 공고 탭 카드도 원 단위(종전 매칭 카드만 · #match-result 갈래 걷음)
+    const wonR = (a, b) => (b == null || Number(a) === Number(b)) ? manwonText(a) : manwonText(a) + '~' + manwonText(b);
+    if(s.deposit_min != null) parts.push('보증금 ' + (won ? wonR(s.deposit_min, s.deposit_max) : zfPriceRange(s.deposit_min, s.deposit_max, 10000, 0, '만', true)));
+    if(s.rent_min != null) parts.push((Number(s.rent_min) === 0 && Number(s.rent_max) === 0) ? '월세 없음' : '월 ' + (won ? wonR(s.rent_min, s.rent_max) : zfPriceRange(s.rent_min, s.rent_max, 10000, 1, '만', true)));
     const dual = box.querySelector('.zf-dual-tag'), round = box.querySelector('.zf-round-tag,.zf-sum-round');
     box.dataset.zf12 = '1';
     // 🔵 5단계 시안(백로그 「디자인 2차」 11-19 ③) — 「조건별 다름」 대신 무엇이 갈리는지 짧은 말로(이름표 글자에서만 · 새 판정 0).
     const dt = dual ? dual.textContent : '', dshort = /가군/.test(dt) ? '가·나군별' : /구간/.test(dt) ? '소득 구간별' : '두 조건';
     // 🔵 2026-11-22(작은 판 1) — 짧은 말이 있으면 금액을 한 덩이(.zf12-amt)로 감싸 줄바꿈 자리를 금액과 짧은 말 사이 하나로(글자 그대로)
-    box.innerHTML = dual ? `<span class="zf12-amt">${escapeHtml(parts.join(' · '))}</span> <span class="zf12-cond">· ${dshort}</span>` : escapeHtml(parts.join(' · '));
-    box.classList.toggle('zf12-hascond', !!dual);
+    box.innerHTML = won ? parts.map(p => escapeHtml(p).replace(/[0-9][0-9,]*만(?: [0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`)).join(' · ') + (dual ? ` <span class="zf12-cond">· ${dshort}</span>` : '')
+      : dual ? `<span class="zf12-amt">${escapeHtml(parts.join(' · '))}</span> <span class="zf12-cond">· ${dshort}</span>` : escapeHtml(parts.join(' · '));
+    box.classList.toggle('zf12-hascond', !!dual && !won);
+    box.classList.toggle('zf12-won', won);
     if(round) box.appendChild(round);
     if(l2){
       let sq = l2.querySelector('.zf12-sqm');

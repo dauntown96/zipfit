@@ -19,7 +19,7 @@
 //   닫힘: 목록 상태 「마감」 또는 마감일 < 오늘이면 접수마감 · 목록에서 사라진 들인 공고는 upsert 뒤 apply_end < 오늘이면 접수마감(closeGone).
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0'
-import { parseList, parseTotalPages, parseDetail, applyWindow, winnerDate, sigunguOf, type GhBoard, type GhListRow, type GhFile, type GhImage } from './parse.ts'
+import { parseList, parseTotalPages, parseDetail, applyWindow, winnerDate, sigunguOf, parseNoticeList, type GhBoard, type GhListRow, type GhFile, type GhImage } from './parse.ts'
 
 // 코딩원칙 16번: `Deno.env.get()!`는 타입 단언일 뿐 런타임 검사가 아니다. 없으면 명시적으로 throw 한다.
 const requireEnv = (key: string): string => {
@@ -49,6 +49,7 @@ const RUN_FETCH_BUDGET_MS = 105000   // 150초 벽시계 − upsert·런 로그 
 const MIN_FETCH_MS = 3000
 
 const listUrl = (b: GhBoard) => `${BASE}/sb/sr/${b}/selectPbancRentHouseList.do`
+const noticeListUrl = `${BASE}/sr/sr7190/selectNoticeList.do`   // 공지사항 1쪽(2026-12-02 마흔다섯째 2)
 const detailUrl = (r: GhListRow) => `${BASE}/sb/sr/${r.board}/selectPbancDetailView.do?` +
   new URLSearchParams({ previewYn: r.previewYn, pbancNo: r.pbancNo, pbancKndCd: r.pbancKndCd, bizTyNm: r.bizTyNm }).toString()
 
@@ -225,6 +226,27 @@ async function collect() {
       if (error) img.failed = error.message
       else img.upserted = data?.length ?? 0
     }
+    // 🔵 2026-12-02(우편함 「코드·운영 — 마흔다섯째」 2 · 마흔넷째 ⑦ 2) — 공지사항 목록 1쪽(GET 한 번 · 간격 2초 뒤)을 gh_notice_rows 에 남긴다(목록만 —
+    //   선순위·접수 마감 공지 맞춤은 다음 판). 실패는 런 로그 detail.notice.failed 에만(수집은 그대로) · 남은 예산이 없으면 건너뜀(notice.skipped).
+    const notice = { rows: 0, upserted: 0, failed: null as string | null, skipped: false }
+    if (Date.now() - startedAt + PAGE_DELAY_MS + FETCH_TIMEOUT_MS > RUN_FETCH_BUDGET_MS) notice.skipped = true
+    else {
+      try {
+        await sleep(PAGE_DELAY_MS)
+        const { status, text } = await fetchText(noticeListUrl)
+        if (status !== 200) throw new Error(`HTTP ${status}`)
+        const ns = parseNoticeList(text)
+        notice.rows = ns.length
+        if (ns.length) {
+          const now = new Date().toISOString()
+          const { data, error } = await supabase.from('gh_notice_rows').upsert(ns.map(n => ({
+            sn: n.sn, title: n.title, posted_on: n.postedOn, pinned: n.pinned, has_files: n.hasFiles,
+            link_url: `${BASE}/sr/sr7190/selectNoticeDetailView.do?bbsSn=${n.sn}`, last_seen_at: now })), { onConflict: 'sn', ignoreDuplicates: false }).select('sn')
+          if (error) notice.failed = error.message
+          else notice.upserted = data?.length ?? 0
+        }
+      } catch (e) { notice.failed = String(e instanceof Error ? e.message : e).slice(0, 200) }
+    }
     // 목록에서 사라진 들인 공고(조기 마감 · 내림) — 접수 끝(apply_end)이 오늘보다 앞이면 접수마감(SH sh-close-missing 과 같은 뜻 · 목록 오류 런은 건너뜀).
     const closeGone = { closed: 0, failed: null as string | null }
     if (!errors.length) {
@@ -243,9 +265,9 @@ async function collect() {
       duration_ms: Date.now() - startedAt, errors,
     }
     const { gallery: _g, ...detailLog } = detail   // 런 로그에는 수만(탭 목록은 표에)
-    await logRun({ mode: 'collect', ...result, detail: { ...detailLog, gu, closeGone, img } })
-    console.log(`[GH] ${JSON.stringify({ ...result, detail: detailLog, gu, closeGone, img })}`)
-    return { ...result, detail: detailLog, gu, closeGone, img }
+    await logRun({ mode: 'collect', ...result, detail: { ...detailLog, gu, closeGone, img, notice } })
+    console.log(`[GH] ${JSON.stringify({ ...result, detail: detailLog, gu, closeGone, img, notice })}`)
+    return { ...result, detail: detailLog, gu, closeGone, img, notice }
   } catch (e) {
     await logRun({ mode: 'collect', pages: null, parsed: null, picked: null, upserted: null, hidden: null, visible: null,
       duration_ms: Date.now() - startedAt, errors: [...errors, String(e)], detail: null })
