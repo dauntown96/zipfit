@@ -558,6 +558,26 @@ try {
     add('org_supply', '기관공급 「기업이 신청하는 공고」 표지 ↔ 제목 원문 낱말', bad.length === 0 ? 'pass' : 'fail',
       `대상 ${orgCards.filter(c => c[1]).length}장 / 본 카드 ${orgCards.length}장${bad.length ? ` · 어긋남 ${bad.length}: ${bad.slice(0, 3).join(' / ')}` : ''}`,
       '제목에 「기관공급」·「대상기업 모집」 ⇔ 카드 표지(.zf-org-sup) — 2026-10-22') }
+  // 🔵 2026-12-02(우편함 「표시층 — 분양주택 칩 오분류 고침」 2 · 원칙 33) — 유형 칩 분류(classifyNoticeType) ↔ 카드 유형 표시(zfTypeLabel) 한 벌인가.
+  //    열린 공고마다 칩 갈래의 낱말이 카드 표시 글자에 있어야 한다(분양주택 → 「분양」 · 행복주택 → 「행복」 …) · 기타·토지·상가·표시 빈 행은 보지 않는다.
+  //    계기: 「공공분양(신혼희망) - 행복주택(신혼희망)」 카드가 분양주택 칩에 걸림(…21137 · 표시는 「행복주택(신혼희망)」).
+  try {
+    const tc = await page.evaluate(() => {
+      if (typeof classifyNoticeType !== 'function' || typeof zfTypeLabel !== 'function') return { err: '화면 함수 없음' }
+      const KW = { '분양주택': /분양/, '행복주택': /행복/, '영구임대': /영구/, '국민임대': /국민/, '공공임대': /공공임대|공공지원|장기전세|50년|10년|5년/, '매입·전세임대': /매입|전세/ }
+      const all = (typeof zfNoticeAll !== 'undefined' && zfNoticeAll && zfNoticeAll.length) ? zfNoticeAll : noticeData
+      const rows = all.filter(n => !isHiddenAsClosed(n)), bad = []
+      rows.forEach(n => {
+        const chip = classifyNoticeType(n['공급유형'], n['공고명']), lab = zfTypeLabel(n['source'], n['공급유형'], n['공고명'])
+        if (KW[chip] && lab && !KW[chip].test(lab)) bad.push(`${n['announcement_id']}: 칩 ${chip} ↔ 표시 ${lab}`)
+      })
+      return { n: rows.length, bad }
+    })
+    if (tc.err) add('type_chip', '유형 칩 ↔ 카드 유형 표시', 'fail', tc.err, '화면 함수가 있어야 잰다')
+    else add('type_chip', '유형 칩 ↔ 카드 유형 표시', tc.bad.length === 0 ? 'pass' : 'fail',
+      `열린 ${tc.n}장${tc.bad.length ? ` · 어긋남 ${tc.bad.length}: ${tc.bad.slice(0, 3).join(' / ')}` : ' · 어긋남 0'}`,
+      '열린 공고마다 칩 갈래 낱말 ⊂ 카드 유형 표시(기타·표시 없음 제외) — 2026-12-02')
+  } catch (e) { add('type_chip', '유형 칩 ↔ 카드 유형 표시', 'fail', '못 잼: ' + String(e).slice(0, 120), '열린 공고마다 칩 갈래 낱말 ⊂ 카드 유형 표시') }
   add('chips', '깨진 칩(높이 > 30px 또는 줄바꿈 조각 2개 이상)', brokenChips.length === 0 ? 'pass' : 'fail', brokenChips.length ? `${brokenChips.length}: ${brokenChips.slice(0, 3).join(' / ')}` : 0, '0(표시층 B 뒤 0)')
   add('route_date', '접힌 경로 줄 첫 날짜가 보이는가', hiddenDates.length === 0 ? 'pass' : 'fail', hiddenDates.length ? `${hiddenDates.length}: ${hiddenDates.slice(0, 3).join(' / ')}` : 0, '가려진 첫 날짜 0')
   add('overflow', '가로 넘침(390px)', overflow.length === 0 ? 'pass' : 'fail', overflow.length ? overflow.join(' / ') : 0, 'scrollWidth ≤ 390')
