@@ -129,7 +129,27 @@ AS $function$
     select cand.*, dense_rank() over (partition by cand.aid, cand.bkey order by cand.rcr_pan_dt desc, cand.pan_id desc, cand.sbd_lgo_no desc) as rk
     from cand
   ),
-  pick as (select * from m where m.rk = 1),
+  -- 🔵 2026-12-02(우편함 「코드·운영 — 마흔넷째」 8 · 백로그 커트라인 RPC 사본 · 다운님 승인 2026-12-02 10:49 권장 ①) — 같은 LH 행(lh_cutoff_scores 기본 키
+  --   pan_id · sbd_lgo_no · ltst_nm · rqs_tp_nm)이 한 카드에서 세대 행 단지명 둘(「구미구평」 ↔ 「구미구평(4개동)」 · 「옹진백령 공공실버주택」 ↔ 「…(101동)」)로
+  --   두 번 나오던 꼴(12-02 열린 카드 12쌍 · 4카드)을 하나만 남긴다. 남길 쪽 = 길 name → chain → code · 짧은 단지 키(동 수 꼬리 없는 이름 = 단지 칩 site_label) · 키 글자 순.
+  --   남는 행 unit_types = 남는 쪽 주택형 + 지운 사본들의 주택형 중 없는 것(사본 순서 · 그 안 세대 순서) — 화면 ● 가 RPC 동률 순서(어느 사본이 첫 행인가)에 기대지 않게.
+  pick1 as (
+    select m.*, row_number() over (partition by m.aid, m.pan_id, m.sbd_lgo_no, m.ltst_nm, m.rqs_tp_nm
+                                   order by case m.via when 'name' then 0 when 'chain' then 1 else 2 end, length(m.bkey), m.bkey) as cp
+    from m where m.rk = 1
+  ),
+  pick as (
+    select k.*,
+           k.unit_types || coalesce(array(
+             select u.t from (
+               select x.t, min(o.cp) as ocp, min(x.i) as oi
+               from pick1 o cross join lateral unnest(o.unit_types) with ordinality x(t, i)
+               where o.aid = k.aid and o.pan_id = k.pan_id and o.sbd_lgo_no = k.sbd_lgo_no and o.ltst_nm = k.ltst_nm and o.rqs_tp_nm = k.rqs_tp_nm
+                 and o.cp > 1 and x.t is not null and not (x.t = any (k.unit_types))
+               group by x.t) u
+             order by u.ocp, u.oi), '{}'::text[]) as ut
+    from pick1 k where k.cp = 1
+  ),
   hist as (
     select p.aid, p.bkey, p.ltst_nm, p.rqs_tp_nm,
            jsonb_agg(jsonb_build_object('d', h.rcr_pan_dt, 'n', h.rqpr_cnt, 's', h.spl_rmno) order by h.rcr_pan_dt) as history
@@ -147,10 +167,10 @@ AS $function$
   --   단지 모양 카드의 블록 site_label(get_announcement_sites)은 바로 이 값이라 화면은 이름 맞추기 없이 같음으로 잇는다
   --   (…21034 complex_name 「김해진영 휴먼시아 6단지」(LH 이름) ↔ 블록 「김해진영6」 = building_name). 블록 모양 카드는 블록 site_label 이 비어 견주지 않는다.
   --   요청은 site_label 이었으나 get_announcement_sites 를 여기서 부르면 anon 0.67 → 1.18초(1.76배 · PR check 빨강 — 2026-12-01)라 같은 값을 내는 세대 단지명으로 했다.
-  select p.aid, p.sbd_lgo_nm, p.unit_types, p.rcr_pan_dt, p.ltst_nm, p.rqs_tp_nm, p.spl_tp_nm, p.spl_rmno, p.rqpr_cnt,
+  select p.aid, p.sbd_lgo_nm, p.ut, p.rcr_pan_dt, p.ltst_nm, p.rqs_tp_nm, p.spl_tp_nm, p.spl_rmno, p.rqpr_cnt,
          p.competition_ratio, p.cutoff_text, p.cutoff_state, p.via, hist.history,
          (select min(x.bname) from cx x where x.aid = p.aid and x.bkey = p.bkey) as building_name
   from pick p
   left join hist on hist.aid = p.aid and hist.bkey = p.bkey and hist.ltst_nm = p.ltst_nm and hist.rqs_tp_nm = p.rqs_tp_nm
-  order by p.aid, p.sbd_lgo_nm, p.ltst_nm, p.rqs_tp_nm
+  order by p.aid, p.sbd_lgo_nm, p.ltst_nm, p.rqs_tp_nm, p.pan_id, p.sbd_lgo_no
 $function$
