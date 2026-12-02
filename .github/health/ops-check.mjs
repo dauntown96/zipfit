@@ -2371,6 +2371,8 @@ if (process.env.SIMULATE === 'notify') add('simulate', '시험 — 알림 확인
 //    + 실행 요약 1행(통과 포함) public.ops_health_runs(1-C 3) — 발송(ops_dispatch_log)했는데 요약이 없으면 그 실행은 관리 API를 못 썼다.
 //    claude.ai 가 SQL 한 줄로 본다: select * from ops_health_findings order by run_at desc, id; · select * from ops_health_runs order by run_at desc;
 //    기록이 실패하면 ⚠️ 경고 하나를 더한다(판정은 결과 파일·이슈가 그대로 낸다 — DB 를 못 읽은 실행이면 기록도 못 한다).
+//    🔵 2026-12-02(우편함 「코드·운영 — 쉰한째」 1) — ℹ️(info) 항목도 result 'info' 행으로 남는다(보관 7일 · 함수 ops_health_record 가 가른다 — 이 스크립트는 그대로 전 항목을 넘긴다).
+//    ℹ️ 값 보기: select run_at, item, reason from ops_health_findings where result = 'info' order by run_at desc, item;
 {
   const run_url = process.env.GITHUB_SERVER_URL && process.env.GITHUB_RUN_ID
     ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : null

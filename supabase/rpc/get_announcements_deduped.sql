@@ -490,21 +490,34 @@ WHERE (
   )
   AND (
     p_type IS NULL
-    OR CASE
-         WHEN (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%토지%'     THEN '토지'
-         WHEN (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%상가%'
-           OR (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%점포%'     THEN '상가'
-         WHEN (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%분양%'
-          AND (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) NOT LIKE '%분양전환%' THEN '분양주택'
-         WHEN (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%매입임대%'
-           OR (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%전세임대%'
-           OR (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%전세주택%' THEN '매입·전세임대'
-         WHEN (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%행복주택%' THEN '행복주택'
-         WHEN (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%영구임대%' THEN '영구임대'
-         WHEN (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%국민임대%' THEN '국민임대'
-         WHEN (coalesce(w.housing_type,'') || ' ' || coalesce(w.title,'')) LIKE '%공공임대%' THEN '공공임대'
-         ELSE '기타'
-       END = p_type
+    -- 🔵 2026-12-02(우편함 「코드·운영 — 쉰한째」 2 · 표시층 #1417 회신 ②) — 화면 classifyNoticeType 과 같은 순서: 공급유형의 마지막 「 - 」 뒤 하위 유형 글자를
+    --   먼저 재고(「공공분양 - 행복주택(신혼희망)」 → 행복주택 · 종전엔 「분양」이 먼저 걸려 분양주택), 거기서 「기타」면 공급유형 + 제목 전체로 잰다.
+    --   부르는 쪽은 지금 운영 점검 탐침뿐(화면은 2026-12-02 #1417 뒤 p_type 을 안 보냄) — 인자는 옛 캐시 화면 호출이 404 나지 않게 그대로 둔다.
+    OR (SELECT CASE WHEN z.c_sub <> '기타' THEN z.c_sub ELSE z.c_all END
+          FROM (SELECT
+            CASE
+              WHEN s.t LIKE '%토지%' THEN '토지'
+              WHEN s.t LIKE '%상가%' OR s.t LIKE '%점포%' THEN '상가'
+              WHEN s.t LIKE '%분양%' AND s.t NOT LIKE '%분양전환%' THEN '분양주택'
+              WHEN s.t LIKE '%매입임대%' OR s.t LIKE '%전세임대%' OR s.t LIKE '%전세주택%' THEN '매입·전세임대'
+              WHEN s.t LIKE '%행복주택%' THEN '행복주택'
+              WHEN s.t LIKE '%영구임대%' THEN '영구임대'
+              WHEN s.t LIKE '%국민임대%' THEN '국민임대'
+              WHEN s.t LIKE '%공공임대%' THEN '공공임대'
+              ELSE '기타' END AS c_sub,
+            CASE
+              WHEN a.t LIKE '%토지%' THEN '토지'
+              WHEN a.t LIKE '%상가%' OR a.t LIKE '%점포%' THEN '상가'
+              WHEN a.t LIKE '%분양%' AND a.t NOT LIKE '%분양전환%' THEN '분양주택'
+              WHEN a.t LIKE '%매입임대%' OR a.t LIKE '%전세임대%' OR a.t LIKE '%전세주택%' THEN '매입·전세임대'
+              WHEN a.t LIKE '%행복주택%' THEN '행복주택'
+              WHEN a.t LIKE '%영구임대%' THEN '영구임대'
+              WHEN a.t LIKE '%국민임대%' THEN '국민임대'
+              WHEN a.t LIKE '%공공임대%' THEN '공공임대'
+              ELSE '기타' END AS c_all
+            FROM (SELECT CASE WHEN coalesce(w.housing_type, '') LIKE '% - %'
+                              THEN btrim(regexp_replace(w.housing_type, '^.* - ', '')) ELSE '' END AS t) s,
+                 (SELECT coalesce(w.housing_type, '') || ' ' || coalesce(w.title, '') AS t) a) z) = p_type
   )
   AND (
     p_status IS NULL

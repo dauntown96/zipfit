@@ -71,7 +71,7 @@ from (
                (select array_agg(f) from unnest(failed) f where f = any(blind) or (kind = 'ops' and f = 'runner')) blindf,
                'list_user_fail' = any(warned) luf_warn,
                'list_user_fail' = any(blind) or exists (select 1 from ops_health_findings x where x.kind = 'ops' and x.run_at = ops_health_runs.run_at
-                                                          and x.item = 'list_user_fail' and x.reason like '%Error:%') luf_blind
+                                                          and x.item = 'list_user_fail' and x.result in ('warn', 'fail') and x.reason like '%Error:%') luf_blind
           -- 🔵 2026-11-04(우편함 「코드·운영 — 점검 시험 실행(simulate) 표지 …」 1) — 시험 실행(simulate 칸 있음)은 통째로 뺀다(실행 수·실패·불능 모두).
           from ops_health_runs where ref = 'main' and run_at > now() - interval '7 days' and simulate is null),
   o as (select d.announcement_id aid, d.title from get_announcements_deduped() d, kst
@@ -109,9 +109,9 @@ from (
                                          and h.run_at >= l.at and h.run_at < l.at + interval '90 minutes')),   -- 2026-12-02 마흔여섯째 2 — 브랜치·PR 행 빼기
       'last_run', (select json_build_object('at_kst', to_char(run_at at time zone 'Asia/Seoul', 'MM-DD HH24:MI'), 'failed', failed, 'warned', warned)
                      from r where kind = 'screen' order by run_at desc limit 1),
-      -- 통과 항목은 ops_health_findings 에 남지 않는다(경고·실패만) → 마지막 화면 점검이 있고 그 행이 없으면 「통과」.
+      -- 통과 항목은 ops_health_findings 에 남지 않는다(경고·실패 · 2026-12-02 뒤 ℹ️도 남지만 여기서 뺀다) → 마지막 화면 점검이 있고 그 행이 없으면 「통과」.
       'empty_tabs_last', (select coalesce((select f.result || ' — ' || f.reason from ops_health_findings f
-                                            where f.kind = 'screen' and f.item = 'empty_tabs' and f.run_at = x.run_at), '통과')
+                                            where f.kind = 'screen' and f.item = 'empty_tabs' and f.run_at = x.run_at and f.result in ('warn', 'fail')), '통과')
                             from (select max(run_at) run_at from r where kind = 'screen') x where x.run_at is not null)
     ) as g1_screen,
     json_build_object(
@@ -132,6 +132,7 @@ from (
       'last_human_fail_kst', (select to_char(max(run_at) at time zone 'Asia/Seoul', 'MM-DD HH24:MI') from r where kind = 'ops' and luf_warn and not luf_blind),
       'last_human_event_kst', (select max(substring(f.reason from '마지막 ([0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}) KST'))
                                  from ops_health_findings f where f.kind = 'ops' and f.item = 'list_user_fail' and f.run_at > now() - interval '7 days'
+                                  and f.result in ('warn', 'fail')   -- 2026-12-02 쉰한째 — ℹ️ 행 빼기
                                   -- 2026-12-02(마흔일곱째 1) — main 운영 실행 기록만(브랜치·시험 실행 findings 제외)
                                   and exists (select 1 from ops_health_runs h where h.kind = f.kind and h.run_at = f.run_at and h.ref = 'main' and h.simulate is null)),
       'blind_7d', (select count(*) from r where kind = 'ops' and luf_blind),
