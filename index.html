@@ -83,6 +83,8 @@ body.fs-large{font-size:17px}
 .label{font-size:13px;color:#555;margin-bottom:6px;display:block;font-weight:500}
 .zf-agex>summary{cursor:pointer;margin:0}
 .diag-hint{font-size:12px;color:#6B6B63;margin:0.35rem 0 0;line-height:1.5;word-break:keep-all}
+.zf-car-none{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--t-s,14px);color:var(--ink,#333);cursor:pointer}   /* 판 Y 2 */
+.zf-car-none input{width:18px;height:18px;margin:0}
 .zf-cls{border:0;margin:0;padding:0;min-width:0}
 .zf3-sgg{margin-top:8px}
 .zf3-sgg-h{margin:0 0 6px;font-size:var(--t-xs);color:var(--ink-3);font-weight:600}
@@ -1373,6 +1375,8 @@ html.zf12 .zf12-card [data-sum-for] > div[data-zf12]{white-space:nowrap;overflow
    한 줄에 다 안 들어가면 짧은 말부터 다음 줄로 내린다(줄바꿈 자리는 덩이 사이 띄어쓰기뿐 — 다 들어가면 종전과 같은 한 줄) —
    금액 글자는 그대로(말줄임은 금액 덩이 혼자 상자보다 길 때만) · 짧은 말은 늘 다 보인다. */
 html.zf12 .zf12-card [data-sum-for] > div[data-zf12].zf12-hascond{white-space:normal;overflow:visible}
+html.zf12 .zf12-card [data-sum-for] > div[data-zf12].zf12-won{white-space:normal;overflow:visible}   /* 판 Y 1 — 매칭 카드 원 단위: 금액 하나 안에서는 줄을 안 바꿈 */
+html.zf12 .zf12-card [data-sum-for] > div.zf12-won > .zf12-wp,html.zf12 .zf12-card [data-sum-for] > div.zf12-won > .zf12-cond{white-space:nowrap}
 html.zf12 .zf12-card [data-sum-for] > div.zf12-hascond > *{white-space:nowrap}
 html.zf12 .zf12-card [data-sum-for] > div.zf12-hascond > .zf12-amt{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 html.zf12 .zf12-cond{font-weight:500;color:var(--ink-2)}
@@ -1816,6 +1820,9 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
       <div class="field">
         <label class="label" for="carValue">자동차 가액 (만원)</label>
         <input type="number" id="carValue" placeholder="모르면 비워두세요" min="0">
+        <!-- 🔵 2026-12-02(우편함 「표시층 — 판 Y」 2 · 다운님 승인 2026-12-02 09:34) — 「차 없음」 체크 = 가액 0원으로 판정(비움 = 종전 「모름」).
+             저장하지 않는 칸이다 — 자동차 가액도 프로필 저장(saveUserProfile)에 실리지 않아 짝을 맞춘다(처리방침 영향 0). -->
+        <label class="zf-car-none"><input type="checkbox" id="carNone" autocomplete="off" onchange="zfCarNoneSync()"> 차 없음</label>
       </div>
       <div class="field">
         <label class="label">&nbsp;</label>
@@ -8131,8 +8138,17 @@ function zfDiagMoneyInputs(){
   const income=(parseFloat(document.getElementById('income').value)||0)*10000;
   // 🔵 2026-11-09(우편함 「표시층 — 카드 ✓ 관문 자산 축」) — ✓ 관문 자산·자동차 축 입력(원 · 0 = 안 넣음 = 그 축은 안 봄). 진단은 따로 읽는다(값 같음).
   const assets=(parseFloat(document.getElementById('assets')?.value)||0)*10000;
-  const car=(parseFloat(document.getElementById('carValue')?.value)||0)*10000;
+  // 🔵 판 Y 2 — 「차 없음」 체크면 0원(✓ 관문은 0원을 어느 한도와도 견줘 통과 — 진단과 같은 규칙 · 넘을 수 없어 따로 재지 않는다).
+  const car=document.getElementById('carNone')?.checked ? 0 : (parseFloat(document.getElementById('carValue')?.value)||0)*10000;
   return { children, members, dualInput, dualApplied, birthInput, birthTierApplied, income, assets, car };
+}
+// 🔵 2026-12-02(판 Y 2) — 「차 없음」을 고르면 가액 칸을 비우고 잠근다(두 값이 함께 서지 않게) · 풀면 다시 쓸 수 있다(비운 채 = 「모름」).
+function zfCarNoneSync(){
+  const on = !!document.getElementById('carNone')?.checked, v = document.getElementById('carValue');
+  if(!v) return;
+  if(on) v.value = '';
+  v.disabled = on;
+  v.placeholder = on ? '차 없음 — 0원으로 판정해요' : '모르면 비워두세요';
 }
 async function diagnose(){
   const marital=document.getElementById('marital').value;
@@ -8144,7 +8160,11 @@ async function diagnose(){
   const birthYearRaw=parseInt(document.getElementById('birthYear')?.value)||0;
   // 🔴 자동차 가액은 「모름」이 기본값이다. 즉시 답하기 어려운 값이라(보험개발원 차량기준가액)
   // 필수로 만들면 첫 사용자가 이탈한다. 0 = 모름 = 판정에서 제외하고 안내만 한다.
-  const carValue=(parseFloat(document.getElementById('carValue')?.value)||0)*10000;
+  // 🔵 2026-12-02(판 Y 2) — 「차 없음」 체크 = 가액 0원으로 **판정한다**(carKnown). 0원은 어느 한도(0 포함)도 넘지 않아 통과는 「모름」과 같고,
+  //    달라지는 것은 「판정에서 뺐어요」 대신 「자동차 기준 충족」이라 말하는 것 · 축 이름에 자동차를 넣는 것이다. 한도 칸이 빈 행(NULL)은 종전처럼 그 축을 안 본다.
+  const carNone=!!document.getElementById('carNone')?.checked;
+  const carValue=carNone ? 0 : (parseFloat(document.getElementById('carValue')?.value)||0)*10000;
+  const carKnown=carNone || carValue>0;
   const nowYear=new Date().getFullYear();
   // 사람이 살아 있을 수 있는 범위 밖이면 미입력으로 본다(오타를 판정 근거로 쓰지 않는다).
   const birthYear=(birthYearRaw>=nowYear-120 && birthYearRaw<=nowYear) ? birthYearRaw : 0;
@@ -8203,7 +8223,7 @@ async function diagnose(){
     const L = limitsFor(c, tier, dual);
     const incOk   = income===0    || (L.incLim!=null && income <= L.incLim);
     const assetOk = assets===0    || (L.assetLim!=null && L.assetLim>0 && assets <= L.assetLim);
-    const carOk   = carValue===0  || L.carLim==null || carValue <= L.carLim;
+    const carOk   = !carKnown  || L.carLim==null || carValue <= L.carLim;
     return incOk && assetOk && carOk;
   }
 
@@ -8351,7 +8371,10 @@ async function diagnose(){
   // 안 보여주면 사용자가 통과로 착각한다 — 그래서 「모름」일 때도 문구는 반드시 낸다.
   const carLimits = [...new Set(judgeRows.map(c => Number(c.car_limit)).filter(v => v > 0))].sort((a,b)=>a-b);
   let carMsg='';
-  if(carValue>0){
+  if(carNone){
+    // 🔵 판 Y 2 — 자동차 한도가 있는 유형이 있을 때만 말한다(한도 칸이 빈 행만이면 자동차 축 자체가 없다 — 종전 「모름」도 그때는 아무 말 안 함).
+    if(judgeRows.some(c => limitsFor(c,birthTierApplied,dualApplied).carLim!=null)) carMsg = '자동차 없음 — 자동차 기준을 충족해요';
+  } else if(carValue>0){
     const carOk1 = judgeRows.some(c => { const L = limitsFor(c,birthTierApplied,dualApplied); return L.carLim!=null && L.carLim>0 && carValue <= L.carLim; });
     const carMax = carLimits.length ? carLimits[carLimits.length-1] : 0;
     carMsg = carOk1
@@ -8375,7 +8398,7 @@ async function diagnose(){
     const L = limitsFor(c, birthTierApplied, dualApplied);
     const incOk   = income===0   || L.incLim==null   || income   <= L.incLim || inTargetedDualBand(c);
     const assetOk = assets===0   || L.assetLim==null || L.assetLim<=0 || assets <= L.assetLim;
-    const carOk   = carValue===0 || L.carLim==null   || carValue <= L.carLim;
+    const carOk   = !carKnown || L.carLim==null   || carValue <= L.carLim;
     return incOk && assetOk && carOk;
   }
 
@@ -8569,7 +8592,7 @@ async function diagnose(){
     // 제한 없는 행들에 지배되므로, 나이만으로 목록이 비지 않는다). 다만 그 전제가 깨졌을 때
     // 원인을 단정하지 않도록 세 갈래로 갈라 적는다 — 나이 보류 / 요건 보류 / 정말로 없음.
     // 축 이름에는 사용자가 실제로 입력한 것만 넣는다(자동차는 「모름」이면 판정에 쓰이지 않았다).
-    const axisLabel = carValue>0 ? '소득·자산·자동차' : '소득·자산';
+    const axisLabel = carKnown ? '소득·자산·자동차' : '소득·자산';
     html = ageCheckEntries.length
       ? `<div class="rbox warn"><p class="rtitle">🎂 나이 확인이 필요해요</p><p class="rdesc">꼭집이 판정하는 요건은 통과했지만, 남은 유형이 모두 나이 요건에 걸려 있어요.<br>출생연도를 입력하거나 공고문의 기준일로 확인해주세요.</p></div>`
       : (ageExceptionEntries.length
@@ -8592,7 +8615,7 @@ async function diagnose(){
     }).join(' ');
     // 자동차를 축에 적는 조건: 실제로 입력했고, 목록의 모든 행에 한도가 있어 정말로 판정된 경우.
     // 한도가 없는 행이 섞이면 「자동차 요건을 충족했다」가 그 행에 대해 거짓이 된다.
-    const carJudged = carValue>0 && eligibleEntries.every(c => limitsFor(c,birthTierApplied,dualApplied).carLim!=null);
+    const carJudged = carKnown && eligibleEntries.every(c => limitsFor(c,birthTierApplied,dualApplied).carLim!=null);
     const okAxes = carJudged ? '소득·자산·자동차·나이' : '소득·자산·나이';
     html=`<div class="rbox ok"><p class="rtitle">✅ 신청 가능한 주택 유형</p><p class="rdesc">${entryLabels}<br><span style="font-size:var(--t-xs);color:var(--ink-3)">${okAxes} 기준을 충족한 유형이에요. 공급형태(전세형 등)별로 기준이 다를 수 있어요.</span></p></div>`;
     html+=commonMsgs;
@@ -10320,12 +10343,14 @@ function zfBlkFallbackWord(sums, b){
   const k = zfBlockKey(b.announcement_id, b.site_label);
   return sums.__w[k] === '당첨' && sums.__wn && sums.__wn[k] === Number(b.total_units) ? '당첨 ' : null;
 }
+const zfAnnHasUg = new Set();   // 🔵 판 Y 3 — unit_group 행이 있는 원문 공고 id(블록 카드의 블록 목록 조회가 채운다 · zfHuAnnGrouped)
 function fetchBlockRecruitSums(ids, siteIds){
   if(!Array.isArray(ids) || ids.length === 0) return Promise.resolve(null);
   return fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,building_name,unit_group,group_recruit_count,recruit_count,extracted_facts,extra_note&${idFilterFor(ids)}`, {   // 🔵 판 V 2 — extra_note(zfMainWordOf 재료)
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   }).then(r => r.ok ? r.json() : null).then(rows => {
     if(!Array.isArray(rows) || rows.length === 0) return null;
+    rows.forEach(r => { if(r && r.announcement_id && r.unit_group) zfAnnHasUg.add(String(r.announcement_id)); });   // 🔵 판 Y 3 — 블록을 펴기 전에 카드 전체의 묶음 유무
     const keyOf = r => (siteIds && siteIds.has(r.announcement_id)) ? zfBlockKey(r.announcement_id, String(r.building_name || '').trim()) : r.announcement_id;
     // 🔴 먼저 「계층 행을 가진 블록」만 추린다. 이 관문이 없으면 `recruit_count` 만 있는 블록까지
     //    합이 생겨, 계층 행마다 같은 수를 되풀이해 둔 옛 회차 데이터가 그대로 부풀려진다.
@@ -12760,7 +12785,7 @@ function renderHousingGroupRows(id, visibleCount, mapOnly){
     const g = groups[0];
     const rentHead = zfRentLowHeadHtml(id, g);
     listEl.innerHTML = (rentHead ? `<div class="zf-rentlow-head">${rentHead}</div>` : '')
-      + `<div class="hu-x-single">${zfUnitChipSlot(g.label)}</div>` + renderHousingUnitList(g.units);
+      + `<div class="hu-x-single">${zfUnitChipSlot(g.label)}</div>` + renderHousingUnitList(g.units, zfHuAnnGrouped(id, groups));   // 🔵 판 Y 3 — 블록 하나에 건물 하나
     zfFillUnitChips(id);
     if(zfWeakHeadPending[id]) zfPlaceWeakHead(id);
     const addr = g.address || g.building_name;
@@ -13000,7 +13025,11 @@ function renderExtraNoteHtml(note, ctx){
 //    ② 묶음이 있는 목록에서 unit_group 이 NULL 인 행(원문에서 따로 선 주택형)은 그 행의 unit_type 을 이름으로 한 묶음이 된다
 //       — 한 목록에 아코디언과 펼친 카드가 섞여 같은 층위의 주택형이 다른 꼴로 보이지 않게. 묶음이 하나도 없는 목록은 종전 그대로다.
 //    묶음 순서와 묶음 안 줄 순서는 넘겨받은 목록 순서다(종전 묶음과 같은 규칙 — 펼친 카드가 맨 뒤로 몰리던 것만 사라진다).
-function buildHousingUnitList(units){
+// 🔵 2026-12-02(우편함 「표시층 — 판 Y」 3 · 다운님 승인 2026-12-02 09:34) — ②를 목록 하나에서 **같은 카드의 세대 목록 전체**로 넓힌다(annGrouped):
+//    카드의 다른 건물(단지)에 묶음이 있으면 이 목록에 묶음이 없어도 unit_group 빈 행을 unit_type 머리 묶음으로 그린다
+//    (…21098 서울삼전 — 같은 공고 강동천호는 「36B · 전용 … · 예비 10명 모집」 머리 + 공급대상 줄인데 서울삼전만 주소 머리 + 칸 나열이라 공급대상이 안 보였다).
+//    값은 그대로(묶음 꼴이 같은 행 값을 다른 자리에 그릴 뿐 · 면적은 huAreaText 저장값 그대로) · unit_type 도 빈 행은 종전 꼴 · 지난 회차 목록은 종전 그대로(넘기지 않음).
+function buildHousingUnitList(units, annGrouped){
   const byKey = new Map();
   let groups = [];
   let plain = [];
@@ -13028,7 +13057,7 @@ function buildHousingUnitList(units){
     if(g.units.indexOf(u) === -1) g.units.push(u);
     if(u.recruit_count != null){ g.extra += Number(u.recruit_count); g.extraN++; }
   });
-  if(groups.length){
+  if(groups.length || (annGrouped && plain.some(u => u.unit_type))){
     const rest = [];
     plain.forEach(u => {
       if(!u.unit_type){ rest.push(u); return; }
@@ -13045,14 +13074,22 @@ function buildHousingUnitList(units){
   });
   return { groups, plain };
 }
+// 🔵 판 Y 3 — 같은 카드에 unit_group 있는 행이 하나라도 있는가.
+//    ⓐ 이 목록의 건물 묶음 전부(huGroupsCache[id]) ⓑ 블록 카드(id 「…-blkN」)면 같은 카드의 모든 블록 공고(blockInfo — 블록 목록을 그리기 전에
+//    fetchBlockRecruitSums 가 zfAnnHasUg 를 채운다 · 어느 블록을 먼저 펴도 같은 꼴).
+function zfHuAnnGrouped(id, groups){
+  if((groups || []).some(g => (g && g.units || []).some(u => u && u.unit_group))) return true;
+  const base = String(id || '').replace(/-blk\d+$/, '');
+  return base !== String(id || '') && (blockInfo[base] || []).some(b => b && zfAnnHasUg.has(String(b.announcement_id)));
+}
 // unit_group 이 NULL 인 행은 묶이지 않으므로 종전대로 **행 수**가 곧 줄 수다.
 function countHousingUnitLines(units){
   const b = buildHousingUnitList(units);
   return b.groups.reduce((n, g) => n + g.lines.length, 0) + b.plain.length;
 }
-function renderHousingUnitList(units){
+function renderHousingUnitList(units, annGrouped){
   if(!Array.isArray(units) || units.length === 0) return '';
-  const b = buildHousingUnitList(units);
+  const b = buildHousingUnitList(units, annGrouped);
   if(b.groups.length === 0) return b.plain.map(renderHousingUnitRow).join('');
   // 🔵 5단계 시안(백로그 「디자인 2차」 11-19 ⑤ · 다음 행동) — 묶음이 하나면 펼친 채 · 둘 이상이면 모두 접음(행 하나뿐인 묶음도 접는다 — 꼴 하나로).
   //    접힌 머리에 원문 값 범위(보증금 · 월)와 계층 수를 둬 접힌 채로도 견준다.
@@ -13382,7 +13419,7 @@ function toggleHousingGroup(id, idx){
   bodyEl.style.display = isOpen ? 'none' : 'block';
   if(!isOpen && !bodyEl.dataset.rendered){
     bodyEl.dataset.rendered = '1';
-    bodyEl.innerHTML = renderHousingUnitList(g.units);
+    bodyEl.innerHTML = renderHousingUnitList(g.units, zfHuAnnGrouped(id, groups));   // 🔵 판 Y 3
     zfFillUnitChips(id);   // 🔵 B28 — 건물 안 주택형 머리에 붙는 칩
   }
   setActiveHousingGroup(id, idx);
@@ -17826,15 +17863,22 @@ function zf12Price(){
     if(!s || !box || box.dataset.zf12 === '1' || !/보증금|월 |월세/.test(box.textContent)) return;
     const card = el.closest('.hcard'), l2 = card && card.querySelector('.zf12-l2');
     const parts = [];
-    if(s.deposit_min != null) parts.push('보증금 ' + zfPriceRange(s.deposit_min, s.deposit_max, 10000, 0, '만', true));
-    if(s.rent_min != null) parts.push((Number(s.rent_min) === 0 && Number(s.rent_max) === 0) ? '월세 없음' : '월 ' + zfPriceRange(s.rent_min, s.rent_max, 10000, 1, '만', true));
+    // 🔵 2026-12-02(우편함 「표시층 — 판 Y」 1 · 원칙 37 · 다운님 승인 2026-12-02 09:19) — 매칭 카드(#match-result)는 금액을 원 단위 그대로(단위만 만으로 바꿈 · 내림·올림 0):
+    //    「9만 3,980원~54만 9,400원」 · 만 원 아래가 0이면 「55만원」(manwonText — 자격 값과 같은 꼴). 공고 탭 카드는 종전 줄임 그대로(요청서 범위 — 매칭 카드만).
+    //    금액 하나(「9만 3,980원」)마다 줄바꿈 없는 칸(.zf12-wp)으로 두고 그 사이에서만 줄을 바꾼다(한 줄 말줄임으로 월세가 잘려 안 보이지 않게).
+    const won = !!el.closest('#match-result');
+    const wonR = (a, b) => (b == null || Number(a) === Number(b)) ? manwonText(a) : manwonText(a) + '~' + manwonText(b);
+    if(s.deposit_min != null) parts.push('보증금 ' + (won ? wonR(s.deposit_min, s.deposit_max) : zfPriceRange(s.deposit_min, s.deposit_max, 10000, 0, '만', true)));
+    if(s.rent_min != null) parts.push((Number(s.rent_min) === 0 && Number(s.rent_max) === 0) ? '월세 없음' : '월 ' + (won ? wonR(s.rent_min, s.rent_max) : zfPriceRange(s.rent_min, s.rent_max, 10000, 1, '만', true)));
     const dual = box.querySelector('.zf-dual-tag'), round = box.querySelector('.zf-round-tag,.zf-sum-round');
     box.dataset.zf12 = '1';
     // 🔵 5단계 시안(백로그 「디자인 2차」 11-19 ③) — 「조건별 다름」 대신 무엇이 갈리는지 짧은 말로(이름표 글자에서만 · 새 판정 0).
     const dt = dual ? dual.textContent : '', dshort = /가군/.test(dt) ? '가·나군별' : /구간/.test(dt) ? '소득 구간별' : '두 조건';
     // 🔵 2026-11-22(작은 판 1) — 짧은 말이 있으면 금액을 한 덩이(.zf12-amt)로 감싸 줄바꿈 자리를 금액과 짧은 말 사이 하나로(글자 그대로)
-    box.innerHTML = dual ? `<span class="zf12-amt">${escapeHtml(parts.join(' · '))}</span> <span class="zf12-cond">· ${dshort}</span>` : escapeHtml(parts.join(' · '));
-    box.classList.toggle('zf12-hascond', !!dual);
+    box.innerHTML = won ? parts.map(p => escapeHtml(p).replace(/[0-9][0-9,]*만(?: [0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`)).join(' · ') + (dual ? ` <span class="zf12-cond">· ${dshort}</span>` : '')
+      : dual ? `<span class="zf12-amt">${escapeHtml(parts.join(' · '))}</span> <span class="zf12-cond">· ${dshort}</span>` : escapeHtml(parts.join(' · '));
+    box.classList.toggle('zf12-hascond', !!dual && !won);
+    box.classList.toggle('zf12-won', won);
     if(round) box.appendChild(round);
     if(l2){
       let sq = l2.querySelector('.zf12-sqm');
