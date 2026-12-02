@@ -1881,11 +1881,18 @@ try {
     'ids', (select coalesce(json_agg(distinct announcement_id), '[]'::json) from public.lh_cutoff_notice_matches),
     'last', (select json_build_object('at', to_char(r.run_at at time zone 'Asia/Seoul', 'MM-DD HH24:MI'), 't', r.cutoff_targets, 'm', r.cutoff_matched,
                     'from', r.window_from, 'to', r.window_to) from public.lh_notice_run_log r order by r.run_at desc limit 1),
-    'q', (select count(*) from public.analysis_dispatch_queue q where q.group_key ~ '#선순위')) j`)
+    'q', (select count(*) from public.analysis_dispatch_queue q where q.group_key ~ ' #마감$'),
+    'stale', (select coalesce(json_agg(distinct m.announcement_id), '[]'::json) from public.lh_cutoff_notice_matches m
+               join public.wave_cutoff_targets() t on t.announcement_id = m.announcement_id
+              where m.matched_at < now() - interval '24 hours')) j`)
   const c = x.j, l = c.last || {}
-  add('lh_cutoff_notice', '선순위 마감 공지 감지 — 맞은 공지 · 대기열 진입(셈)', 'info',
-    `맞은 공지 ${c.n}(30일 ${c.d30})${c.ids.length ? ': ' + c.ids.slice(0, 5).join(', ') : ''} · 대기열 진입 ${c.q} · 마지막 런 ${l.at ?? '—'} 대상 ${l.t ?? '—'} · 맞음 ${l.m ?? '—'}(창 ${l.from ?? '—'}~${l.to ?? '—'})`,
-    'ℹ️ 숫자만(판정 0 · 안 멈춤) — 대기열 진입은 0이 정상(루틴·스킬 개정 전) · 대상 = 둘째 이후 창 카드 중 앞 창 끝남 ∧ ⚠️ 선순위 마감 행 없음')
+  // 🔵 2026-12-02(우편함 「코드·운영 — 마흔다섯째」 3 · 마흔넷째 ⑦ 3 다리) — 맞음 ∧ 그 카드가 아직 대상(⚠️ 선순위 마감 정책 행 없음 · wave_cutoff_targets) ∧
+  //    맞은 지 24시간 넘음 → ⚠️(경고만 · gate.mjs HARD 밖) — 발송기 #마감 갈래가 꺼진 동안 사람(데이터 쓰기 회차)이 옮길 자리. SIMULATE=cutoff_notice_stale 면 가짜 한 줄.
+  const stale = [...(c.stale || [])]
+  if (process.env.SIMULATE === 'cutoff_notice_stale') stale.push('SIMULATE_CUTOFF')
+  add('lh_cutoff_notice', '선순위 마감 공지 감지 — 맞은 공지 · ⚠️ 행 없이 24시간 · 대기열 진입', stale.length ? 'warn' : 'info',
+    `${stale.length ? `⚠️ 행 없이 24시간 넘은 맞음 ${stale.length}: ${stale.slice(0, 5).join(', ')} · ` : ''}맞은 공지 ${c.n}(30일 ${c.d30})${c.ids.length ? ': ' + c.ids.slice(0, 5).join(', ') : ''} · 대기열 진입(#마감) ${c.q} · 마지막 런 ${l.at ?? '—'} 대상 ${l.t ?? '—'} · 맞음 ${l.m ?? '—'}(창 ${l.from ?? '—'}~${l.to ?? '—'})`,
+    '⚠️ = 맞은 공지가 있는 카드가 24시간 넘게 아직 대상(⚠️ 선순위 마감 정책 행 없음 — 경고만 · 안 멈춤) · 나머지 숫자는 ℹ️ · 대기열 #마감 진입은 켜기 칸 cutoff_notice_enabled 가 참일 때만 · 대상 = 둘째 이후 창 카드 중 앞 창 끝남 ∧ ⚠️ 선순위 마감 행 없음')
 } catch (e) {
   add('lh_cutoff_notice', '선순위 마감 공지 감지(셈)', 'info', String(e).slice(0, 200), 'lh_cutoff_notice_matches · lh_notice_run_log 를 읽는다(적용 전이면 표 없음 · 실패면 ℹ️)')
 }
