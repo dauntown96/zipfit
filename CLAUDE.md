@@ -11,7 +11,7 @@
 | 코딩 원칙·환경 제약 | 완료 작업 이력 → 🔴 **`docs/history.d/`에 PR마다 새 파일**(원칙 21) |
 | 프로젝트 좌표(스택·ID·전역변수·함수 목록) | 할 일·미결 → Notion 백로그 DB |
 | DB 함수·트리거 정의 → 🔴 **`supabase/rpc/`에 덤프** | 배포·마이그레이션 실행(거기 고쳐도 DB는 안 바뀐다) |
-| 수집 API 카테고리 실측표 | 구현 사실(판정 조건·게이트) → Notion ⑩ |
+| 그 일을 할 때만 여는 참고표의 포인터 한 줄(LH·MYHOME 카테고리 실측표 → `docs/lh-myhome-categories.md` · 작업별 컨테이너 메모 → `docs/container-notes.md` — 2026-12-02 다이어트) | 구현 사실(판정 조건·게이트) → Notion ⑩ |
 | 정본 라우팅(아래) | 수치·현황 → **조회로 확인한다** |
 
 🔴 **완료한 작업은 여기가 아니라 `docs/history.d/`에 PR마다 새 파일 하나로 쓴다**(원칙 21) — 이 파일에는 이력을 두지 않는다(2026-11-20 「코드·운영 — 13장」).
@@ -29,7 +29,7 @@
 | 3자 분장·git·지시서·병합 규약 | [⑦ 협업 규약](https://www.notion.so/3b48aaa7e155816ea873d4c3f006510a) |
 | 어디를 봐야 할지 모를 때 | [⑨ 라우팅 규약](https://www.notion.so/3b98aaa7e155812686b6ff3d11ea43fa) — 5장 검색 키워드 사전 |
 | 디자인 판단·결정 기록 | [🎨 표시층 — 디자인 상시 판](https://www.notion.so/3f78aaa7e155810c9192fc4765741102) — 🔴 닫지 않는다 · 다운님께 여쭐 디자인 자리와 결정 기록(한 줄씩)은 그 페이지 · 구현·회신은 그 회차의 코드(표시층) 페이지(D-3 0장 · 2026-10-12) · 🔴 **무엇을·언제 = 우편함 표시층 요청서가 지정한 것만 · 어떻게(디자인·배치·버튼·전환·모션·색·이미지) = 표시층 세션 전권** — Notion을 읽고 스스로 고르는 것은 S1(런칭 직후)부터(다운님 2026-10-12 저녁 · 우편함 「표시층 — 런칭 전 남은 화면 일」) |
-| 요청서·회신 — 한 회차 = 한 페이지 | [📬 ZipFit 우편함](https://www.notion.so/eeb36bcacbff40bb816716b1b393f4be) — 착수 때 「작업중」 · 끝나면 「## 회신」 절(원칙 22)·「회신 완료」·PR 칸. 🔴 규약 정본은 ⑦ 「운영 구조 — 우편함」 |
+| 요청서·회신 — 한 회차 = 한 페이지 | [📬 ZipFit 우편함](https://www.notion.so/eeb36bcacbff40bb816716b1b393f4be) — 집는 세션 = 페이지 「세션」 칸 · 착수 때 「작업중」 + 「착수 시각」 · 끝나면 「## 회신」 절(원칙 22)·「회신 완료」·PR 칸 · 당번 줄이 있는 날은 원칙 14 「우편함 당번」. 🔴 규약 정본은 ⑦ 2-1 「우편함」 |
 
 ⚠️ **헤더에 출처(⑦·⑨ 등)를 밝힌 코딩 원칙은 전부 그 문서의 요약 사본이다. 어긋나면 정본이 이긴다.** 🔴 **각 조항 헤더의 반영 시점이 그 조항의 유효기간이다** — 그보다 뒤에 정본이 바뀌었으면 그 조항은 낡은 것이다. 번호를 여기 나열하지 않는다(조항이 늘 때마다 이 줄이 또 낡는다).
 
@@ -73,7 +73,7 @@
 
 - 🔴 **파이썬 패키지(pdfplumber · pgdumplib · python-hwpx)는 「있다/없다」를 여기 적지 않는다 — 세션 첫 작업 전에 `bash /home/user/zipfit/.claude/hooks/session-setup.sh`를 한 번 돌린다**(버전 고정 · 있으면 몇 초 · 결과는 `/tmp/zipfit-session-setup.log`). 컨테이너마다 달랐다(2026-09-22 pdfplumber 없음 · 2026-10-12 pdfplumber 있음·pgdumplib·python-hwpx 없음). 🔴 저장소 `.claude/settings.json`의 SessionStart 훅은 **두 저장소가 함께 붙은 세션(루틴 포함)에서는 돌지 않는다**(Claude Code 문서 · 2026-10-12 실측 — 우편함 「코드 — Claude Code 장비 정비」) — 그래서 손으로 돌린다. PDF는 `/usr/bin/python3`(3.13 · 2026-10-13 실측)에서 `pdfplumber`로 읽는다 · ⚠️ `cryptography`는 debian 패키지라 `--upgrade`가 `RECORD file not found`로 실패하지만 **그대로 동작한다** — 재시도하지 않는다.
 - 🔴 **`CLAUDE.md`는 Edit 도구로 고친다 — Bash(python·sed 치환)로 고치지 않는다**(2026-10-13 실측 · 우편함 「표시층 — 공고 탭 다듬기」 0장 2): 자동 모드 분류기가 Bash 안의 `CLAUDE.md` 원칙 치환을 [Instruction Poisoning]으로, `.claude/hooks/rule-check.py` 직접 실행을 [Self-Modification]으로 거부했다(지난 회차). 같은 원칙 14 수정을 Edit 도구로 하면 막히지 않았다(작업 디렉터리 안 파일 편집 · `CLAUDE.md`는 보호 경로 아님). `.claude/settings.json` 수정은 Edit 도구여도 보호 경로라 [Self-Modification]으로 거부된다 — 허용 규칙을 넣으려면 다운님 손(GitHub 웹 편집). 문서 검사(`BASE_SHA=$(git merge-base origin/main HEAD) bash scripts/doc-check.sh` — 읽기만 · 그 안에서 `rule-check.py`를 부른다)는 막히면 PR check(`db-migrations.yml` 「문서 검사」)로 본다 — 분류기 판정은 회차마다 다를 수 있다.
-- 🔵 **hwp → hwpx는 `python-hwpx`의 `hwpx.hwp5.package.convert(바이트)` → `to_hwpx_bytes(결과.files)`**(run 182 ② 제안 · claude.ai 채택). ⚠️ 모듈 경로는 `hwp5.package`가 아니라 `hwpx.hwp5.package`다(2026-10-12 실측 · 2026-10-13 같은 `/usr/bin/python3`에서 `convert` 있음 재확인).
+- 🔵 **그 일을 할 때만 쓰는 메모**(hwp → hwpx 변환 · Drive 14KB 이하 작은 파일 · Notion 파일 올리기 · 국토부 전월세 실거래 API)는 [`docs/container-notes.md`](docs/container-notes.md)로 옮겼다(2026-12-02 · 마흔여섯째 5) — 그 작업을 시작할 때 연다.
 - 🔴 **DB 쓰기의 기본 경로는 관리 API 파일 실행이다**(B51 실측 · B54 판정). ⚠️ **데이터 쓰기(INSERT·UPDATE·DELETE)만이다 — 스키마·함수 변경(DDL)은 원칙 32**(2026-09-30). `POST https://api.supabase.com/v1/projects/neuaeexdxfkkcvyzsicb/database/query`에 `{"query": "<SQL>"}`를 싣는다 — SQL을 파일로 쓰고 `python3 -c 'import json,sys; print(json.dumps({"query": open(sys.argv[1], encoding="utf-8").read()}))' f.sql | curl -sS -X POST <엔드포인트> -H 'Content-Type: application/json' --data-binary @-`. 🔴 **`jq -Rs`로 싣지 않는다**(B57 실측 — 168KB 파일에서 한글 5글자가 깨졌다. 입력을 조각으로 읽다 UTF-8 멀티바이트를 가른다. 가드가 잡아 롤백됐다). 🔴 **인증은 프록시가 주입한다** — 토큰 환경변수는 없고 헤더를 붙이지 않는다. 키·토큰 값을 회신·로그·커밋에 찍지 않는다.
   - 요청 하나 = 트랜잭션 하나(명시 `BEGIN`/`COMMIT`도 된다) · `DO` 가드가 예외를 던지면 **HTTP 400으로 요청 전체가 롤백**된다 · 성공은 201 · **마지막 문장의 결과만** 돌아온다 · 1,025,039B 페이로드 통과 · `statement_timeout` 2분.
   - 🔴 **응답은 약 30초에 프록시 502(`upstream request failed`)로 끊길 수 있다**(2026-10-07 실측 3회 · 30.4~30.6초 — `statement_timeout` 2분보다 먼저). 끊겨도 서버의 트랜잭션은 커밋됐을 수 있다 — **커밋 여부는 기록 표·행 수로 따로 확인**한다. 긴 쓰기는 트랜잭션 안 검증을 줄여 30초 안에 두고, 전수 대조는 커밋 뒤 읽기로 한다. 롤백 전용 시험 파일을 잘라 쓸 때는 끝 예외(`raise exception 'RESULT …'`)를 함께 남긴다(같은 날 시험 파일의 「시험 전용 스위치 끄기」 한 줄이 커밋된 사고).
@@ -83,36 +83,17 @@
   - 🔴 **바깥 도메인이 열렸는지는 여기 적지 않는다 — [`docs/network-allowlist.md`](docs/network-allowlist.md) 표와 세션 준비 로그(`/tmp/zipfit-session-setup.log` 「허용 목록 실측」)를 본다**(2026-10-14 · 같은 도메인이 하루에 000·403·열림으로 세 번 다르게 적혔다). 판별: `CONNECT tunnel failed, response 403`(`%{http_connect}` 403) = **허용 목록 축**(다운님이 설정에 한 줄 더하면 열린다) · 서버가 돌려준 응답(200·301·400·401·403·404) = **열림** · CONNECT 200 뒤 000(시간 초과·`reset by peer`) = 서버·기관 축 — 다시 부른다(`apis.data.go.kr`은 절반쯤 이렇다 — 2026-10-13 「000」 기록의 정체). 허용 목록은 클라우드 환경 「Default」 **하나**이고 다운님이 여는 세션과 감지 루틴이 **같이 쓴다** · 설정을 바꾸면 **새 세션부터** 먹는다. 2026-10-14 더한 5줄(`t1.kakaocdn.net` · `mts.kakaocdn.net` · `drive.google.com` · `lh3.googleusercontent.com` · `housing.seoul.go.kr`)로 배포본 지도·카드 썸네일을 컨테이너 Playwright로 그릴 수 있다(막힌 호스트 0 실측). 무엇이 아직 막혀 있는지도 그 표가 정본이다 — 열 회차에 표의 「예정」 줄을 다운님께 회신 ⑤로.
 - 🔴 **인증·비밀 설정은 필요한 키만 골라 조회·출력한다**(2026-10-08 — 운영 기반 묶음 ② 사고: 관리 API `config/auth` 조회의 출력 필터가 넓어 카카오 OAuth 비밀값이 도구 출력에 한 번 찍혔다 · 같은 날 다운님 재발급) — 전체 설정 덤프 금지. 비밀값이 도구 출력에 찍히면 회신 ②에 사고 보고 + 다운님께 재발급 권고.
 - 🔴 **Supabase 프로젝트 설정(Auth · PostgREST(`max_rows` 등) · 풀러 등)은 다운님 손 — Claude Code는 관리 API로 조회만 한다**(2026-11-10 · #943 회신 ② · claude.ai 받아들임). 데이터 쓰기(관리 API 파일 실행)도 DDL(원칙 32)도 아닌 자리라 경계가 비어 있었다 — 그날 `PATCH …/postgrest`를 자동 모드 분류기가 공용 자원 변경으로 막았다. 바꿀 값이 있으면 회신 ②에 「어디서 무엇을 몇으로」를 적는다.
-- ⚠️ **Drive `download_file_content`는 약 14KB 이하 작은 파일을 파일로 떨어뜨리지 않고 대화로 들인다**(B51 원주문막1 평면도) — base64를 되살릴 수 없어 판독 불가다. 서브에이전트에 맡기거나 다른 경로(`fetch-attachment` 등)로 받는다.
-- 🔵 **Notion 파일 업로드가 된다**(2026-10-08 실측 18/18 — 환경 네트워크 허용에 `api.notion.com` 추가 뒤 · 그 전 세션은 프록시 403이었다): `notion-create-file-upload`로 받은 업로드 URL에 multipart POST · 🔴 mp4는 `video/mp4`를 명시한다 · 업로드 URL은 약 23분 산다.
 - 🔴 **Node `fetch`는 프록시 환경변수를 저절로 쓰지 않는다**(2026-10-08 · 점검기 로컬 시험에서 `TypeError: fetch failed`) — `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`를 붙이고, 로컬 서버를 함께 쓰면 `NO_PROXY=127.0.0.1,localhost`. curl·Playwright(Chromium)는 그대로 된다.
 - 🔴 **저장소는 얕은 클론(깊이 50)이다 — 오래된 가지를 머지하기 전에 `git fetch --deepen=N origin main <가지>`부터**(2026-11-04 · #873 — #732 가지 머지가 「refusing to merge unrelated histories」로 거부됐는데 환경 탓이었다 · `--deepen=400`으로 기준점이 보인 뒤 정상 머지). `git rev-parse --is-shallow-repository`가 `true`면 기준점(`git merge-base`)이 비는지 먼저 본다.
 - 🔴 **백업 덤프(`zipfit-backup/dumps/*.dump` — pg_dump 17 형식)를 조사에 쓸 때 컨테이너 `pg_restore` 16은 못 읽는다**(`unsupported version (1.16) in file header` — 2026-09-30 실측). **`pgdumplib`로 읽는다**(위 세션 준비 스크립트가 깐다) — `pgdumplib.load(경로)`.
-- **국토부 아파트 전월세 실거래 API** — 컨테이너 환경변수 `MOLIT_RENT_API_KEY`(이름만 적는다) · `https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent`(`LAWD_CD` 5자리 · `DEAL_YMD` YYYYMM) · 🔴 **전북은 새 코드 `52xxx`**(군산 `52130` — 2026-08 totalCount 293, B51 실측) · 금액은 만원 단위 쉼표 문자열(`deposit`·`monthlyRent`).
 - 🔴 **juso 좌표(좌표제공 API 결과 — `entX`·`entY`·위경도)는 파일·로그·회신·PR·Notion에 적지 않는다 — 셈만**(2026-11-19 · 행안부 답: 공간정보라 국내 서버에만 저장 · 우편함 「코드·운영 — 11장」). `complex-geo-fill` 좌표 단계는 서울 이전 뒤 2026-11-22에 켰다(`JUSO_COORD_ENABLED` · 저장은 서울 DB에만 · EF 응답은 좌표 대신 `has_xy`) · 도로명·건물관리번호(검색 API)는 그대로 쓴다 · 경위는 `docs/supabase-seoul-move.md` 3장 7′.
 
 ---
 
-## 🔌 LH·MYHOME 수집 API 카테고리 참고 (2026-07-12 전수조사)
+## 🔌 LH·MYHOME 수집 API 카테고리 참고
 
-> 카테고리 '39' 누락 사건(공공분양·신혼희망타운 전체가 LH 수집에서 빠져있었음) 이후, LH API가 실제로 제공하는 `UPP_AIS_TP_CD` 전 구간(01~99 샘플링)을 직접 조회해 확정한 목록. **다음에 LH 쪽 수집 파라미터를 만지거나 "카테고리 다 커버되나?" 재점검할 때 이 표를 먼저 대조할 것.**
+> 🔵 2026-12-02 실측표·조회 방법·SH·재발방지 체크리스트를 [`docs/lh-myhome-categories.md`](docs/lh-myhome-categories.md)로 옮겼다(우편함 「코드·운영 — 마흔여섯째」 5 · 다이어트). 🔴 **LH 쪽 수집 파라미터(`UPP_AIS_TP_CD` · 창 · `?mode=probe` 페이지 인자 `page`/`mh_page`)를 만지거나 새 소스·카테고리를 더하기 전에 그 파일을 먼저 연다.**
 
-| UPP_AIS_TP_CD | 내용 | 수집 여부 |
-|---|---|---|
-| `01` | 토지(부지 매각/임대) | ❌ 제외(주택 아님, 서비스 범위 밖) |
-| `05` | 분양주택(일반 매각·잔여세대 등, **2026-08-11 실측 30건** — 현행 수집 윈도우(오늘-90일)와 동일 조건 기준) | ❌ **보류 확정(분양 분석 확장 시점까지)** — 상세 근거는 Notion L1 참고 |
-| `06` | 임대주택(행복주택/국민임대/영구임대 등 일반임대) | ✅ 수집 중 |
-| `13` | 매입임대 | ✅ 수집 중 |
-| `22` | 분양·(구)임대상가(입찰) | ❌ 제외(상가, 주택 아님) |
-| `39` | 공공분양(신혼희망타운) | ⚠️ **부분 수집** — `AIS_TP_CD_NM`에 '분양' 포함 시 `fetchNoticeList()`에서 필터 배제. 행복주택 계열만 유입(2026-07-12 추가) |
-| 나머지(02,03,04,07~12,14~21,25,30,35,40,45,50,99 등) | 전부 빈 목록 확인 | — |
-
-- 🔴 **`collect-announcements`의 `?mode=probe`는 DB에 한 줄도 쓰지 않고 원본 응답을 보여준다**(`collection_run_log`에도 안 남는다). ⚠️ **페이지 파라미터가 소스마다 다르다 — LH 목록은 `page`, MYHOME은 `mh_page`다**(2026-09-18 실측: `page`로 6회 불렀더니 전부 1쪽이 돌아왔다). `net.http_post`로 Vault `cron_secret_v2`의 `x-cron-secret`을 실어 부른다.
-- 조회 방법: `net.http_get()`로 `UPP_AIS_TP_CD`를 하나씩 바꿔가며 `PG_SZ=1`로 호출 → `dsList` 비어있는지/`ALL_CNT` 확인. `collect-announcements`의 `fetchNoticeList()` 카테고리 루프(`for (const tp of [...])`)와 항상 대조.
-- **MYHOME(`HWSPR02/rsdtRcritNtcList`) 특성**: 카테고리 파라미터 자체가 없어(`fetchMyHome()`가 항상 전량 수집, 페이지네이션 캡 2000건으로 충분) 우리 쪽 수집 파라미터 문제는 없음. 🔴 **`totalCount` 실측: 2026-07-12 270 → 2026-09-18 530**(옛 값을 지우지 않고 이력으로 둔다 — 늘어나는 추세 자체가 관측이다). 다만 MYHOME 자체 데이터셋이 LH보다 훨씬 작음(2026-07-12 기준 고유 공고 약 130건, 약 1년 롤링 윈도우) — LH가 지역본부별로 훨씬 많은 개별 공고를 올리는 반면 MYHOME은 그 중 일부만 큐레이션해서 보여주는 구조로 추정됨. **"LH만 있음" 그룹이 훨씬 많은 것(296 vs MYHOME만 36 — 2026-07-12 실측)은 우리 수집 로직 버그가 아니라 두 소스의 태생적 커버리지 차이**(LH 샘플 20건 전수를 MYHOME API에 직접 대조해 전부 없음을 확인 — 2026-07-12).
-- **LH 수집 창은 둘이다**(2026-10-11 · 3-B ①): `fetchNoticeList(tps, win)` — `main` = 게시 90일 안(종전) · `long` = 게시 91~365일 전 ∧ 마감이 오늘 이후(상시·수시모집 — 종전에는 LH 행이 안 생겨 MYHOME 단독으로만 보였고 첨부를 못 받았다). 장기 창 공고의 상세조회는 정기 창 활성 다음 순위다(캡 90은 그대로). 365일보다 오래 게시된 열린 공고는 여전히 창 밖이다. 확인은 `?mode=probe&win=long&tp=06`.
-- **SH(서울주택도시개발공사, 2026-08-19 신설)**: API가 아니라 `housing.seoul.go.kr/site/main/sh/publicLease/list` **HTML 목록 스크래핑**이다(robots 전면 허용 확인). 별도 EF `collect-sh-announcements`가 담당하며 `collect-announcements`와 합치지 말 것 — LH 상세조회 90칸 슬롯이 이미 포화라 잠식하면 안 된다. 컨테이너에서 `housing.seoul.go.kr`·`www.i-sh.co.kr`이 열렸는지는 `docs/network-allowlist.md`가 정본이다 — EF가 실제로 무엇을 긁는지는 종전대로 EF의 `?mode=probe`를 `net.http_post`로 호출해 확인할 것. **스케줄**: pg_cron jobid 8 `zipfit-collect-sh-announcements`, 등록값 `0 0,3,6,9 * * *`(UTC) = **09:00/12:00/15:00/18:00 KST 1일 4회**, `?mode=collect` 호출.
-- **재발방지 체크리스트(신규 소스/카테고리 추가 시)**: (1) 이 표에 없는 새 카테고리를 추가하기 전, 위 조회 방법으로 `01~99` 재스캔해 빠진 코드가 없는지 확인 → (2) 새 코드 추가 시 이 표도 함께 갱신 → (3) 추가 직후 `SELECT title, b.announcement_id AS old_id FROM announcements a JOIN announcements b ON b.title=a.title AND b.announcement_id<>a.announcement_id WHERE a.created_at > <추가시각> AND a.source='LH'` 패턴으로 고아화 재발 여부 즉시 전수 확인(2026-07-12 인천계양A3 고아화 사고 때 쓴 쿼리, 이번에 `eligibility_criteria`/`announcement_policies`/`housing_units`가 그룹조회로 전환돼 있어 앞으로는 자동 방지되지만 새로운 단일-ID 조회 로직을 추가할 경우 재확인 필요)
 
 ---
 
@@ -201,7 +182,9 @@ diagnose() / matchHouses() / renderMatchResults(rows)
 - 🔵 **상의 회차**(2026-10-08 — ⑦ 「상의 회차 — 다운님 ↔ Claude Code 직접 대화」): 다운님과 Claude Code가 직접 대화로 결정할 수 있다 · 결정은 반드시 우편함 페이지 「## 상의 기록」(결정 · 근거 · 기각안 · 남은 질문 · 다음 요청서)에 남긴다 · 상의 세션에서 구현까지 가지 않는다 · 검증은 claude.ai.
 - 🔵 **의견 교환·확장은 적극적으로 자유롭게**(다운님 운영 결정 2026-10-21 · 우편함 「표시층 — S1 묶음 3」 0장) — claude.ai ↔ Claude Code가 서로의 판단에 다른 의견·더 넓힌 안을 거리낌 없이 낸다 · 회신 ⑦ 「확장 제안」과 「관점 대조」를 줄이지 않는다(「없음」은 근거가 정말 없을 때만) · 의견을 내는 것은 권한을 넓히지 않는다 — 구현은 여전히 요청서가 지정한 것만(원칙 30).
 - ⚠️ **디자인 회차는 사용량 창을 본다** — Claude Code는 루틴·코드 회차와 같은 창을 쓴다. 디자인 회차는 대기열이 빈 시간·새 세션을 기본으로 한다.
-- 🔵 **다운님은 세션을 넷(표시층 · 코드·운영 · 조사 · 분석 묶음)으로 나눠 병렬로 쓴다**(2026-10-16 셋 · 2026-10-26 넷째 분석 묶음 — 정본 L0 도구 제약 · ⑦ 1-2) — 우편함 요청서 종류가 곧 세션이다(성격이 「분석 묶음」인 우편은 분석 묶음 세션 · 루틴은 따로) · 착수 때 `git fetch origin main` 뒤 최신 main에서 시작한다 · `index.html`·`sw.js`를 여는 회차는 한 번에 하나다.
+- 🔵 **다운님은 세션을 넷(표시층 · 코드·운영 · 조사 · 분석 묶음)으로 나눠 병렬로 쓴다**(2026-10-16 셋 · 2026-10-26 넷째 분석 묶음 — 정본 L0 도구 제약 · ⑦ 1-2) — 🔴 **집는 세션은 우편함 페이지 「세션」 칸이 정한다**(코드·운영 / 조사 / 표시층 / 분석 묶음 / 루틴 — 요청서를 쓰는 claude.ai가 채운다 · 「루틴」 칸은 루틴이 집는다 · 세션 수는 넷 그대로 · 2026-12-02 다운님 승인 · ⑦ 1-2) · 착수 때 `git fetch origin main` 뒤 최신 main에서 시작한다 · `index.html`·`sw.js`를 여는 회차는 한 번에 하나다.
+- 🔴 **우편함 당번**(2026-12-02 다운님 승인 · ⑦ 2-1): 그날 다운님 메시지에 「우편함 당번: 세션=…」 줄이 있으면 세션을 시작할 때와 회차를 마칠 때마다 우편함을 「세션 칸 = 나 ∧ 상태 진행 요청」으로 **한 번** 조회해 가장 오래된 페이지를 「작업중」 + 「착수 시각」으로 잠그고 집는다 · 없으면 끝(폴링하지 않는다) · 「사용자에게 보이는 변경 — 다운님 승인」 줄 규칙(원칙 13)은 그대로 · 당번 줄이 없는 날은 다운님 📤 전달 한 줄로 집는다.
+- 🔵 **위험별 검증**(2026-12-02 다운님 승인 · ⑦ 2-1): claude.ai가 다시 재는 것 = 사용자에게 보이는 변화 · 데이터 쓰기 · DB 함수/DDL / 내부 점검·도구 변경 = check·screen 초록 + `ops_health_runs` 그 실행 행 한 줄로 갈음(브랜치·PR 화면 점검도 `ref` = 브랜치·`pr-번호` · `simulate` = `branch…`로 남는다 — 2026-12-02 마흔여섯째 2). 「쓴 사람 ≠ 검증」은 그대로 — 그래서 회신 ④에 그 실행의 run id를 적는다.
 - **아직 열리지 않은 분야**(결제 · 광고 · CS · 마케팅)는 ⑦에 원칙 행만 있다 — 그 단계를 여는 회차의 요청서에서 확정한다. 묶음 절차의 정본은 분석·재확인 스킬, 상태 정본은 `announcement_analysis`다.
 15. **RLS 원칙 — 켜기 전에 읽는 쪽을 먼저 본다** (2026-08-12 신설 — 2026-09-03 이력 분리 시 제목줄 유실, 2026-09-05 복원)
 - **개인정보가 들어가는 테이블은 SELECT 정책도 만들지 않고** Edge Function 경유로만 접근한다.
@@ -251,7 +234,8 @@ const requireEnv = (key: string): string => {
 - 검사: `scripts/doc-check.sh`(PR check 「문서 검사」·pre-push 훅) — 이름·첫 줄 꼴 · `CLAUDE.md`에 이력 꼴 표 행 0 · `docs/history.md`에 새 줄 0.
 22. **회신에는 일곱 항목을 항상 넣는다** (2026-09-05 신설 · 2026-09-28 7항 — ⑦ 「회신 — 원칙 22 고정 7항」 반영 · 2026-10-26 ② 보안 점검 한 줄 · 2026-11-24 ⑥ 꼬리 「이 회차로 전제가 풀린 💡」)
 - **적용 범위**: Claude Code가 claude.ai에 보내는 **모든 회신**(지시서·요청서·협의서 어느 쪽에 대한 답이든).
-- 🔴 **자리** (2026-09-29 — ⑦ 「운영 구조 — 우편함」): 회신은 📬 우편함 회차 페이지 「## 회신」 절에 쓴다 · 착수 때 상태 「작업중」 · 끝나면 「회신 완료」 + PR 칸.
+- 🔴 **자리** (2026-09-29 — ⑦ 「운영 구조 — 우편함」): 회신은 📬 우편함 회차 페이지 「## 회신」 절에 쓴다 · 착수 때 상태 「작업중」 + 「착수 시각」(2026-12-02 칸) · 끝나면 「회신 완료」 + PR 칸.
+- 🔴 **회신 축소** (2026-12-02 다운님 승인 · ⑦ 4장): 아래 7항 머리는 남기고 빈 항은 한 줄 · 본문은 「판정 기준 표 + 요청서와 다른 것 + 멈춘 것」 중심 · 실행 세부(주입 run 목록 · 명령 · 전후 수치 전문)는 이력 파일(`docs/history.d/`)로 · 스킬 개정 후보를 적을 땐 백로그 행 id를 함께.
 - 🔴 **직전 판정 반영 표** (2026-10-08 — ⑦ 「회신 — 원칙 22 고정 7항」 맨 앞 줄 · 다운님 승인): 직전 페이지 「## 검증·판정」의 판정마다 `판정 # · 반영(어디·커밋) / 미반영(이유)`를 회신 맨 앞에 둔다.
 - 🔴 **관점 대조 표** (2026-10-12 — ⑦ 「표준 포맷」 두 단 꼴 · 다운님 승인): 요청서가 「① claude.ai 관점(확신 · 재량 표지 셋: 그대로 / 판단해 바꿔도 됨 / 넓혀도 됨) · ② Claude Code 해석」 두 단이면 착수 전에 ①을 실물로 읽고, 회신의 직전 판정 반영 표 다음에 「관점 대조」(①의 줄마다 동의 · 다름(근거) · 한 것)를 둔다. 작업은 재량 표지대로 — 「그대로」는 바꾸지 않고, 「판단해 바꿔도 됨」은 바꾼 근거를 그 표에 적는다.
 - ① **미확인** — 내 축(내가 못 한 것) / 상대 축(구조적으로 불가)
@@ -306,6 +290,7 @@ const requireEnv = (key: string): string => {
 - 🔴 **이름이 목록에 있다는 것은 본문을 안다는 뜻이 아니다.** 압축은 불러온 스킬 본문을 잘라 낸다 — 2026-09-23 B13 도중 압축 뒤 되살아난 사본 끝에 「skill content truncated for compaction」 표식이 붙어 있었다.
 - **제정 사유**: B9에 한 번 불러온 뒤 압축이 두 번 지나갔고, B11은 그 사이 스킬에 있던 조항 넷을 모른 채 반영했다(B12 조사).
 - ⚠️ 스킬 본문을 여기 옮기지 않는다 — 정본은 스킬이다. 불러온 사실은 회신 ④에 적는다.
+- 🔴 **스킬 보관 자리는 `zipfit-backup/docs/skills` 한 곳**(+ `SHA256SUMS` · 2026-12-02 다운님 승인 · ⑦ 1-3): 스킬·루틴 지시 교체는 다운님 직접 · 교체 뒤 첫 코드·운영 회차가 설치본을 같은 PR로 보관 커밋한다 · `session-setup.sh`가 설치본 ≠ 보관본이면 로그(`/tmp/zipfit-session-setup.log`)에 한 줄 남긴다.
 
 28. **문서는 살아 있다 — 규칙·스킬·포맷·매뉴얼은 판단의 권위가 아니라 지금까지의 판단 기록이다** (2026-09-23 신설 — 다운님 지시, ⑦ 「문서는 살아 있다」 반영)
 - 스킬·규칙·회신 포맷·Notion 매뉴얼, 그리고 이 `CLAUDE.md` 자신도 **그때까지 내린 판단을 적어 둔 것**이다. 실물(코드·DB·원문)과 어긋나 보이면 **따르기 전에 먼저 의심한다.**
