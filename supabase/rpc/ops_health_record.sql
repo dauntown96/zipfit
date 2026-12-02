@@ -15,7 +15,10 @@ AS $function$
 -- 🔵 2026-11-04(우편함 「코드·운영 — 점검 시험 실행(simulate) 표지 …」 1) — p_result.simulate(health-ops·health-screen 수동 입력 simulate 값 · 'none'·빈 값은 NULL)를
 --   ops_health_runs.simulate 에 남긴다 — 시험 실행 표지. failed·warned·ok 는 종전 그대로(시험이 실패를 낸 것을 그대로 본다) ·
 --   게이트 셈(docs/launch-gates.sql)과 상태판(ops_status_board — 마지막 운영 점검)이 simulate 있는 행을 뺀다.
--- 넣기 전에 30일 넘은 행을 두 표에서 지운다(보관 30일 — 별도 cron 없음). 넣은 경고·실패 행 수를 돌려준다.
+-- 🔵 2026-12-02(우편함 「코드·운영 — 쉰한째」 1) — ℹ️(status 'info') 항목도 ops_health_findings 에 result 'info' 로 남긴다(claude.ai 가 SQL 로 ℹ️ 값을 다시 잰다).
+--   reason = 「이름 — 값」(공백 한 칸으로 · 경고·실패 300자 · ℹ️ 1000자) · ℹ️ 행 보관 7일(실행 1회 약 35행 · 하루 약 50실행 — 경고·실패 30일과 따로).
+--   findings 를 읽는 자리(상태판 · 런칭 게이트 · screen_stall)는 result in ('warn', 'fail') 만 센다.
+-- 넣기 전에 30일 넘은 행을 두 표에서 지운다(보관 30일 — 별도 cron 없음 · ℹ️ 행은 7일). 넣은 경고·실패 행 수를 돌려준다(ℹ️ 행은 세지 않는다).
 declare
   n int;
   v_at timestamptz := coalesce((p_result->>'at')::timestamptz, now());
@@ -26,6 +29,7 @@ begin
     raise exception 'ops_health_record: 모르는 kind %', v_kind;
   end if;
   delete from public.ops_health_findings where run_at < now() - interval '30 days';
+  delete from public.ops_health_findings where result = 'info' and run_at < now() - interval '7 days';
   delete from public.ops_health_runs where run_at < now() - interval '30 days';
   insert into public.ops_health_findings (run_at, item, result, reason, run_url, kind)
   select v_at, c->>'id', c->>'status',
@@ -34,6 +38,12 @@ begin
     from jsonb_array_elements(v_checks) c
    where c->>'status' in ('warn', 'fail');
   get diagnostics n = row_count;
+  insert into public.ops_health_findings (run_at, item, result, reason, run_url, kind)
+  select v_at, c->>'id', 'info',
+         left(regexp_replace(coalesce(c->>'name', '') || ' — ' || coalesce(c->>'value', ''), '\s+', ' ', 'g'), 1000),
+         p_result->>'run_url', v_kind
+    from jsonb_array_elements(v_checks) c
+   where c->>'status' = 'info';
   insert into public.ops_health_runs (run_at, ref, ok, n_pass, n_warn, n_fail, n_skip, failed, warned, run_url, kind, blind, simulate)
   select v_at, p_result->>'ref',
          count(*) filter (where c->>'status' = 'fail') = 0,
