@@ -1897,6 +1897,22 @@ try {
   add('lh_cutoff_notice', '선순위 마감 공지 감지(셈)', 'info', String(e).slice(0, 200), 'lh_cutoff_notice_matches · lh_notice_run_log 를 읽는다(적용 전이면 표 없음 · 실패면 ℹ️)')
 }
 
+// ㊻ GH 마감 공지 ↔ 카드 맞춤(2026-12-02 · 우편함 「코드·운영 — 마흔일곱째」 2) — gh_notice_card_matches() 한 정의(제목 몸통 같음 · 게시일 ≥ 카드 공고일).
+//    ℹ️ 셈만(판정 0 · 안 멈춤 · HARD 밖 · 데이터 쓰기 · 발송기 갈래 없음): 열린 카드 맞음 수 · 맞은 카드 · 공지 번호 · 부분 마감 표지(「(N순위마감)」).
+//    🔴 열린 카드 맞음 > 0 이면 「마감 공지가 났는데 카드가 열림」 — 지금은 ℹ️ 문구로만 보인다(갈래는 다음 판).
+try {
+  const [x] = await sqlRead(`select coalesce(json_agg(json_build_object('id', m.announcement_id, 'open', m.card_open, 'sn', m.notice_sn,
+                                     'on', m.posted_on, 'p', m.partial_tag) order by m.card_open desc, m.announcement_id, m.notice_sn), '[]'::json) j
+                               from public.gh_notice_card_matches() m`)
+  const rows = x.j || [], open = rows.filter(r => r.open)
+  const fmt = r => `${r.id}↔${r.sn}${r.p ? `(${r.p})` : ''}`
+  add('gh_notice_match', 'GH 마감 공지 ↔ 카드 맞춤(셈)', 'info',
+    `열린 카드 맞음 ${open.length}${open.length ? ': ' + open.slice(0, 5).map(fmt).join(', ') : ''} · 전체 맞음 ${rows.length}${rows.length ? ': ' + rows.slice(0, 8).map(fmt).join(', ') : ''}`,
+    'ℹ️ 셈만 — 맞음 = 공지 제목 몸통(앞 꼬리표 · (NN형) · 끝 「모집 · 공고 · 접수마감 안내」 뺌) = 카드 제목 몸통 ∧ 게시일 ≥ 카드 공고일 · (N순위마감) = 부분 마감 표지 · 열린 카드 = 마감일 ≥ 오늘(KST)')
+} catch (e) {
+  add('gh_notice_match', 'GH 마감 공지 ↔ 카드 맞춤(셈)', 'info', String(e).slice(0, 200), 'gh_notice_card_matches() 를 읽는다(적용 전이면 함수 없음 · 실패면 ℹ️)')
+}
+
 // ⑱ 비밀값 만료(2026-10-17 · 우편함 「코드·운영 — 인스턴스 지표 정기 기록 · Vault 밖 만료 표 · 비밀값 30일 전 ⚠️ …」 3) — zipfit_ops.secret_expiry_list() 한 정의
 //    (Vault 설명칸 「expires=…」 + Vault 밖 표 zipfit_ops.secret_expiry_external · 관리자 상태판 secrets 와 같다)를 읽는다.
 //    날짜 있는 것 중 남은 날 ≤ 30 = ⚠️(이름·날짜) · 지난 것 = ❌(안 멈춤 — gate.mjs HARD 밖) · 설명칸 꼴이 없는 Vault 비밀(missing) = ⚠️.

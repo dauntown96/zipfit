@@ -345,6 +345,37 @@ begin
     where cfg.cutoff_notice_enabled is true and r.apply_end is not null
       and exists (select 1 from public.lh_cutoff_notice_matches m where m.announcement_id = t.announcement_id)
   ),
+  -- 🔵 2026-12-02(우편함 「코드·운영 — 마흔일곱째」 3 · 백로그 41c8 「발송기 넷째 후보(#보조)」) — #보조 갈래: 열린 카드(reps) 묶음 구성원
+  --   (대표 · 같은 회차 · 링크 — cand 와 같은 축)에 「완료(보조 누락)」 분석이 있고, 그 구성원의 이미지 목록 표
+  --   (announcement_complex_images · announcement_promo_files — fileid · gh_complex_images — atchFileSn ∧ atchFileDtlSn)에
+  --   같은 공고 announcement_extras.source_url 과 안 겹치는 행이 있으면 키 「<대표 ID> #보조」로 올린다(note = 구성원 · 안 이어진 목록 수).
+  --   루틴 몫은 「이미지 연결만」(analysis 스킬 「#보조」 절 — 다음 analysis 개정 묶음). 정정 몫(rcand)이 있는 카드는 그쪽이 먼저(여기서 뺀다).
+  --   🔴 켜기 칸 analysis_dispatch_config.supplement_enabled 가 참일 때만(기본 거짓 — 스킬 절이 생긴 날 claude.ai 가 켠다).
+  --   ⚠️ 목록이 모두 이어지거나 상태가 바뀌면 대상에서 빠져 waiting 몫은 아래 drp 가 dropped 로 옮긴다.
+  xcand as (
+    select r.announcement_id, r.title, r.source, r.housing_type, r.apply_start, r.apply_end,
+           r.announcement_id || ' #보조' as k,
+           string_agg(g.announcement_id || ' 목록 안 이어짐 ' || u.n, ' / ' order by g.announcement_id) as wnote
+    from reps r
+    join keyed g on g.k = r.k and (g.apply_end = r.apply_end or g.linked or g.announcement_id = r.announcement_id)
+    join public.announcement_analysis aa on aa.announcement_id = g.announcement_id and aa.status = '완료(보조 누락)'
+    cross join lateral (
+      select (select count(*) from public.announcement_complex_images i where i.announcement_id = g.announcement_id
+                 and not exists (select 1 from public.announcement_extras x where x.announcement_id = g.announcement_id
+                                    and x.source_url ~ ('[?&]fileid=' || i.file_sn || '($|&)')))
+           + (select count(*) from public.announcement_promo_files i where i.announcement_id = g.announcement_id
+                 and not exists (select 1 from public.announcement_extras x where x.announcement_id = g.announcement_id
+                                    and x.source_url ~ ('[?&]fileid=' || i.file_sn || '($|&)')))
+           + (select count(*) from public.gh_complex_images i where i.announcement_id = g.announcement_id
+                 and not exists (select 1 from public.announcement_extras x where x.announcement_id = g.announcement_id
+                                    and (x.source_url = i.download_url
+                                         or (x.source_url ~ ('[?&]atchFileSn=' || i.atch_file_sn || '($|&)')
+                                             and x.source_url ~ ('[?&]atchFileDtlSn=' || i.atch_file_dtl_sn || '($|&)'))))) as n
+    ) u
+    where cfg.supplement_enabled is true and r.apply_end is not null and u.n > 0
+      and not exists (select 1 from rcand c where c.announcement_id = r.announcement_id)
+    group by r.announcement_id, r.title, r.source, r.housing_type, r.apply_start, r.apply_end
+  ),
   acand as (
     select r.announcement_id, r.title, r.source, r.housing_type, r.apply_start, r.apply_end, x.group_key as k, x.seen_at
     from public.attachment_change_candidates() x
@@ -358,19 +389,21 @@ begin
     select c.announcement_id, c.title, c.source, c.housing_type, c.apply_start,
            coalesce(c.apply_end, date '9999-12-31') as apply_end,
            case when c.apply_end is null then c.k || ' #접수기간 없음 ' || coalesce(c.announcement_date::text, '공고일 없음') else c.k end as k,
-           false as rev, (c.apply_end is null) as noend, false as wave, null::text as wnote, false as att, false as cut
+           false as rev, (c.apply_end is null) as noend, false as wave, null::text as wnote, false as att, false as cut, false as sup
     from cand c
     where not exists (select 1 from rcand x where x.announcement_id = c.announcement_id)
     union all
-    select x.announcement_id, x.title, x.source, x.housing_type, x.apply_start, x.apply_end, x.k, true, false, false, null::text, false, false from rcand x
+    select x.announcement_id, x.title, x.source, x.housing_type, x.apply_start, x.apply_end, x.k, true, false, false, null::text, false, false, false from rcand x
      where not exists (select 1 from rsame s where s.announcement_id = x.announcement_id)
     union all
-    select w.announcement_id, w.title, w.source, w.housing_type, w.apply_start, w.apply_end, w.k, false, false, true, w.wnote, false, false from wcand w
+    select w.announcement_id, w.title, w.source, w.housing_type, w.apply_start, w.apply_end, w.k, false, false, true, w.wnote, false, false, false from wcand w
     union all
-    select m.announcement_id, m.title, m.source, m.housing_type, m.apply_start, m.apply_end, m.k, false, false, false, m.wnote, false, true from mcand m
+    select m.announcement_id, m.title, m.source, m.housing_type, m.apply_start, m.apply_end, m.k, false, false, false, m.wnote, false, true, false from mcand m
+    union all
+    select s.announcement_id, s.title, s.source, s.housing_type, s.apply_start, s.apply_end, s.k, false, false, false, s.wnote, false, false, true from xcand s
     union all
     select t.announcement_id, t.title, t.source, t.housing_type, t.apply_start, t.apply_end, t.k, false, false, false,
-           '첨부 변경 ' || to_char(t.seen_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') || ' KST', true, false from acand t
+           '첨부 변경 ' || to_char(t.seen_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') || ' KST', true, false, false from acand t
   ),
   ins as (
     insert into public.analysis_dispatch_queue (group_key, apply_end, announcement_id, title, apply_start, phase, needs_promo, note)
@@ -379,6 +412,7 @@ begin
            (c.source = 'LH' and c.housing_type = '주거복지 - 매입임대'),
            case when c.wave then '차수 대상주택 — reverify 스킬 「차수 공지」 갈래 · ' || coalesce(c.wnote, '')
                 when c.cut then '선순위 마감 공지 — reverify 스킬 「선순위 마감 공지 몫」 갈래 · ' || coalesce(c.wnote, '')
+                when c.sup then '보조 자료 — analysis 스킬 「#보조」 절(이미지 연결만) · ' || coalesce(c.wnote, '')
                 when c.att then '분석 뒤 첨부 변경 — reverify 스킬 「첨부 변경」 갈래(sha 대조) · ' || coalesce(c.wnote, '')
                 when c.rev then '정정본 — reverify 스킬 「정정공고」 갈래'
                 when c.noend then '접수기간 없음(SH 목록 모집중) — apply_end 9999-12-31 은 대기열 키 전용 · 접수기간은 원문으로 확정' end
