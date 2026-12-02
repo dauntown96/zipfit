@@ -101,10 +101,13 @@ export function parseNoticeList(html: string): GhNotice[] {
     const title = text(a[2])
     if (!title) continue
     const cells = tr.split(/<td\b[^>]*>/i).slice(1)
-    out.push({
-      sn: parseInt(a[1]), title, postedOn: ymd(text(cells[3] ?? '')),
-      pinned: /\bnoti\b/.test(trM[1]), hasFiles: /<img\b/i.test(cells[2] ?? ''),
-    })
+    const row = { sn: parseInt(a[1]), title, postedOn: ymd(text(cells[3] ?? '')),
+      pinned: /\bnoti\b/.test(trM[1]), hasFiles: /<img\b/i.test(cells[2] ?? '') }
+    // 🔵 2026-12-02(마흔여섯째 회차 중 · 마흔다섯째 첫 수집 12:38 upsert 실패 「ON CONFLICT … a second time」) — 고정 공지가 일반 목록에도 다시 나온다(459 · 449) →
+    //    번호마다 한 행(첫 행 제목 · 고정·첨부는 둘 중 하나라도 참).
+    const seen = out.find(x => x.sn === row.sn)
+    if (seen) { seen.pinned ||= row.pinned; seen.hasFiles ||= row.hasFiles }
+    else out.push(row)
   }
   return out
 }
