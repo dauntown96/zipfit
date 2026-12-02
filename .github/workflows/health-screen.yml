@@ -35,6 +35,9 @@ on:
       # 2026-11-17(우편함 「코드·운영 — 3장 …」 0장 4) — 접근성 점검기·기준선만 고친 PR에도(작은 판 3 ②).
       - '.github/health/a11y*.mjs'
       - '.github/health/a11y*.json'
+      # 2026-12-02(우편함 「코드·운영 — 마흔여섯째」 2) — 마무리(DB 실행 요약 · 브랜치·PR 행)와 이 워크플로를 고친 PR에도.
+      - '.github/health/screen-finish.mjs'
+      - '.github/workflows/health-screen.yml'
   workflow_dispatch:
     inputs:
       simulate:
@@ -256,6 +259,9 @@ jobs:
           PW_RAN: ${{ steps.persona.outputs.ran }}
           FZ_RAN: ${{ steps.fuzz.outputs.ran }}
           SCREEN_RECORD: ${{ env.SCREEN_RECORD_ON }}
+          # 🔵 2026-12-02(우편함 「코드·운영 — 마흔여섯째」 2 · ⑦ 2-1 위험별 검증) — 브랜치·PR 실행도 실행 요약 한 행(ref = 잰 브랜치/PR · simulate = 'branch'
+          #    또는 'branch+<입력>') — 게이트 셈·상태판(simulate is null · ref = 'main')은 그대로 뺀다 · 이슈·로그인 한 바퀴는 종전대로 0.
+          SCREEN_BRANCH_REF: ${{ env.SCREEN_RECORD_ON != '1' && (github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || inputs.ref || inputs.site || '') || '' }}
         run: node .github/health/screen-finish.mjs
       - name: 결과 올리기
         if: always()

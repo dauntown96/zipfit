@@ -94,13 +94,17 @@ const rest = checks.filter(c => !['login_walk', 'simulate_login_walk', 'persona_
 const all = [...rest, login, persona, fuzz]
 
 // ② 실행 요약 DB 한 줄(점검 단계의 시각 그대로 — 발송 뒤 90분 안 기록 셈과 맞춘다)
-if (process.env.SCREEN_RECORD !== '0') {
+// 🔵 2026-12-02(우편함 「코드·운영 — 마흔여섯째」 2) — 브랜치·PR 실행(SCREEN_RECORD=0 ∧ SCREEN_BRANCH_REF 있음)도 한 행 — ref = 잰 브랜치·PR(pr-번호) ·
+//    simulate = 'branch'(입력 simulate 가 있으면 'branch+<입력>') — 게이트 셈(docs/launch-gates.sql simulate is null)·상태판(ref='main' ∧ simulate is null)은 그대로 뺀다.
+const BRANCH_REF = process.env.SCREEN_RECORD === '0' ? (process.env.SCREEN_BRANCH_REF || '') : ''
+if (process.env.SCREEN_RECORD !== '0' || BRANCH_REF) {
   const run_url = process.env.GITHUB_SERVER_URL && process.env.GITHUB_RUN_ID
     ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : null
   try {
     // 🔵 2026-11-04 — 시험 실행(수동 입력 simulate)이면 실행 요약 표지로(ops_health_runs.simulate · 게이트 셈·상태판이 뺀다)
-    const n = await recordFindings({ kind: 'screen', at: r?.at || new Date().toISOString(), run_url, ref: process.env.GITHUB_REF_NAME || null,
-      simulate: process.env.LW_SIMULATE || null,
+    const n = await recordFindings({ kind: 'screen', at: r?.at || new Date().toISOString(), run_url,
+      ref: BRANCH_REF || process.env.GITHUB_REF_NAME || null,
+      simulate: BRANCH_REF ? 'branch' + (process.env.LW_SIMULATE ? '+' + process.env.LW_SIMULATE : '') : (process.env.LW_SIMULATE || null),
       checks: all.map(c => ({ id: c.id, name: c.name, status: c.status, value: String(c.value ?? '') })) })
     console.log(`경고·실패 기록 ${n}행(kind=screen · 로그인 ${login.status})`)
   } catch (e) {

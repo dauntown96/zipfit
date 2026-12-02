@@ -47,5 +47,25 @@ PY=/usr/bin/python3
       else v="판정 보류(000 · CONNECT $k)"; fi
       echo "{} $v"' | sort
   fi
+  # 🔵 2026-12-02(우편함 「코드·운영 — 마흔여섯째」 4 · ⑦ 1-3) — 스킬 설치본 ↔ 보관본(zipfit-backup/docs/skills · 판 번호 정렬 마지막 폴더의 SHA256SUMS) 대조.
+  #    읽기만 · 보관 저장소가 없거나 설치본 폴더를 못 찾으면 그 사실 한 줄 · 실패해도 세션 준비를 막지 않는다.
+  BK="$(dirname "$0")/../../../zipfit-backup/docs/skills"
+  SKR=$(ls -d /root/.claude/skills/synced/*/ 2>/dev/null | head -1)
+  echo "-- 스킬 설치본 ↔ 보관본(zipfit-backup/docs/skills)"
+  if [ ! -d "$BK" ]; then echo "보관본 폴더 없음($BK) — 대조 건너뜀"
+  elif [ -z "$SKR" ]; then echo "설치본 폴더 없음(/root/.claude/skills/synced) — 대조 건너뜀"
+  else
+    for s in zipfit-notice-analysis zipfit-notice-reverify zipfit-record zipfit-audit; do
+      [ -d "$SKR$s" ] || { echo "$s 설치본 없음"; continue; }
+      iv=$(grep -m1 -o '(v[0-9][0-9.]*' "$SKR$s/SKILL.md" 2>/dev/null | tr -d '(')
+      lv=$(ls -d "$BK/$s"/v*/ 2>/dev/null | xargs -n1 basename 2>/dev/null | sort -V | tail -1)
+      if [ -z "$lv" ]; then echo "설치본 ≠ 보관본 — $s ${iv:-판 모름}(보관본 없음)"; continue; fi
+      if (cd "$SKR$s" && find . -type f | sed 's|^\./||' | sort | xargs sha256sum) | diff -q - "$BK/$s/$lv/SHA256SUMS" >/dev/null 2>&1; then
+        echo "같음 — $s ${iv:-$lv}"
+      else
+        echo "설치본 ≠ 보관본 — $s ${iv:-판 모름} (보관 최신 $lv)"
+      fi
+    done
+  fi
 } >>"$LOG" 2>&1
 exit 0

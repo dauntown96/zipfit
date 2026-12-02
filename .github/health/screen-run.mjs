@@ -7,6 +7,7 @@
 //    🔴 ⚠️ 경고만 · gate.mjs HARD 밖(안 멈춤 — 화면 점검은 분석 데이터를 쓰지 않는다) · SQL 이 실패하면 ⚠️ 점검 불능.
 //    ops_dispatch_log 는 ops_health_dispatch() 가 7일 넘은 행을 지운다 — 이 점검·launch-gates missing_7d 는 그 7일 안에서만 본다.
 //    과거 재현 시험이 이 SQL 을 그대로 쓴다 — at = 기준 시각 식(바꾸면 시험도 다시 돈다).
+// 🔵 2026-12-02(마흔여섯째 2) — 브랜치·PR 실행도 kind='screen' 행을 남기므로(ref = 브랜치·pr-번호 · simulate 'branch…') 배포본 행만 센다(ref = 'main' ∧ simulate 없음).
 export const SCREEN_RUN_WAIT_MIN = 90
 export const screenRunSql = ({ at = 'now()' } = {}) => `
 with d as (select l.at from public.ops_dispatch_log l
@@ -16,7 +17,7 @@ select json_build_object(
   'at_kst', (select to_char(d.at at time zone 'Asia/Seoul', 'MM-DD HH24:MI') from d),
   'age_min', (select round(extract(epoch from ${at} - d.at) / 60) from d),
   'runs', (select count(*) from d, public.ops_health_runs h
-            where h.kind = 'screen' and h.run_at >= d.at and h.run_at < d.at + interval '${SCREEN_RUN_WAIT_MIN} minutes' and h.run_at <= ${at})) j`
+            where h.kind = 'screen' and h.ref = 'main' and h.simulate is null and h.run_at >= d.at and h.run_at < d.at + interval '${SCREEN_RUN_WAIT_MIN} minutes' and h.run_at <= ${at})) j`
 
 export function judgeScreenRun(j) {
   const rule = `마지막 화면 점검 발송(204) 뒤 ${SCREEN_RUN_WAIT_MIN}분 안에 ops_health_runs kind='screen' 행 ≥ 1 · 없으면 ⚠️ 경고만(화면을 잰 적 없는 날 — launch-gates g1_screen missing_7d 와 같은 축)`
