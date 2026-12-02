@@ -934,10 +934,33 @@ try {
       isl as (select aid, gid, min(x) x, max(y) y from g where aid in (select aid from gd where gd is null or gd >= (select d from today)) and aid not in (select aid from bys) group by aid, gid),
       ${ROUTE_LHC_SQL}
       agg as (select aid, count(*) n, bool_or(x <= t.d and t.d <= y) inwin, bool_or(x <= t.d and t.d <= y and x = fx) infirst, bool_or(lhc) lhc,
-                     min(x) filter (where x > t.d) nxt from isl2, today t group by aid)
-      select coalesce(json_agg(json_build_object('aid', aid, 'next', nxt) order by aid), '[]'::json) j from agg
-       where n >= 2 and (not inwin or (${process.env.SIMULATE === 'route_cur_lh' ? 'false' : 'true'} and infirst and lhc and nxt is not null))`)
-    const want = gq.j || []
+                     min(x) filter (where x > t.d) nxt,
+                     bool_or(y = t.d and gid < (select max(i2.gid) from isl2 i2 where i2.aid = isl2.aid)) edge from isl2, today t group by aid)
+      select coalesce(json_agg(json_build_object('aid', aid, 'next', nxt, 'edge', inwin and edge and not (infirst and lhc)) order by aid), '[]'::json) j from agg
+       where n >= 2 and (not inwin or (${process.env.SIMULATE === 'route_cur_lh' ? 'false' : 'true'} and infirst and lhc and nxt is not null)
+                         or (inwin and edge and nxt is not null))`)
+    const all = gq.j || []
+    // 🔵 2026-12-02(우편함 「코드·운영 — 마흔셋째」 3 · 💡 route_gap 끝 시각) — 오늘이 마지막 아닌 창의 마지막 날인 카드(edge)는 원문 끝 시각이 지났으면
+    //    차수 사이다(화면 zfWinEnded — 판 L · 판 Q). 끝 시각 글자는 DB 로 따로 셀 수 없어(⑦-1a0′ 와 같은 한계) 화면 zfEndHmOf 로 읽고,
+    //    지난 것만 표본에 넣는다(안 지났거나 시각 없음 = 그날 건너뜀 · 값에 센다). SIMULATE=route_gap_hm 이면 edge 를 모두 「끝 시각 지남」으로 넣는다
+    //    (끝 시각 앞에 돌면 화면은 아직 「이번 차수 오늘 마감」이라 실패해야 맞다 · edge 카드가 없는 날은 잴 것 없음).
+    const edgeSeen = await page.evaluate(async ([edge, sim]) => {
+      if (!edge.length) return []
+      if (typeof zfWinEnded !== 'function' || typeof zfEndHmOf !== 'function') return edge.map(a => [a, 'err'])
+      if (typeof zfLoadRoutes === 'function') await zfLoadRoutes()
+      const t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
+      return edge.map(a => {
+        const r = noticeData.find(n => String(n.announcement_id) === a)
+        if (!r) return [a, 'row']
+        const e = zfEndHmOf(zfDedupKey(r['공고명'] ?? r.title), t)
+        if (sim) return [a, 'passed', e ? e.hm : null]
+        if (!e) return [a, 'nohm']
+        return [a, Date.now() >= Date.parse(t + 'T' + e.hm + ':00+09:00') ? 'passed' : 'before', e.hm]
+      })
+    }, [all.filter(x => x.edge).map(x => x.aid), process.env.SIMULATE === 'route_gap_hm'])
+    const edgeOf = new Map(edgeSeen.map(([a, st, hm]) => [a, { st, hm }]))
+    const want = all.filter(x => !x.edge || (edgeOf.get(x.aid) || {}).st === 'passed')
+    const edgeSkip = edgeSeen.filter(([, st]) => st !== 'passed')
     const got = await page.evaluate(([want, sim]) => {
       if (typeof zfRouteGap !== 'function') return { err: 'zfRouteGap 없음' }
       if (sim) zfSide.routesReady = false
@@ -958,11 +981,46 @@ try {
         return nx ? !(open && st !== 'open' && pill.startsWith('다음 접수 ' + md(nx))) : open
       }).map(([aid, open, st, pill]) => `${aid}: ${open === null ? '목록 행 없음' : `${open ? '열림' : '닫힘'} · ${st} · 「${pill}」`}`)
       ok = bad.length === 0
-      value = `차수 사이 카드 ${want.length}${want.length ? ` (${want.map(x => x.aid.slice(-5) + (x.next ? '→' + md(x.next) : '·끝')).join(' ')})` : ''} · 어긋남 ${bad.length}${bad.length ? ': ' + bad.slice(0, 3).join(' / ') : ''}`
-      extra.route_gap = { want, out: got.out, bad }
+      const nEdge = want.filter(x => x.edge).length
+      value = `차수 사이 카드 ${want.length}${want.length ? ` (${want.map(x => x.aid.slice(-5) + (x.next ? '→' + md(x.next) : '·끝') + (x.edge ? '(끝 시각 ' + (edgeOf.get(x.aid).hm || '?') + ' 지남)' : '')).join(' ')})` : ''}`
+        + ` · 끝 시각 표본 ${nEdge}${edgeSkip.length ? `(창 끝 날 건너뜀 ${edgeSkip.length}: ${edgeSkip.map(([a, st, hm]) => a.slice(-5) + ' ' + (st === 'before' ? hm + ' 전' : st === 'nohm' ? '시각 없음' : st)).join(' · ')})` : ''}`
+        + ` · 어긋남 ${bad.length}${bad.length ? ': ' + bad.slice(0, 3).join(' / ') : ''}`
+      extra.route_gap = { want, out: got.out, bad, edge: edgeSeen }
     } else value = `못 잼(${got.err})`
     add('route_gap', '차수 사이 카드 — 접수 중이 아니고 열린 목록에 있고 다음 창 시작일을 말한다', ok ? 'pass' : 'fail', value,
-      'DB 로 따로 계산한 창 사이 카드(경로 표 창 둘 이상 · 오늘이 창 밖 · 카드 기간 안) — 다음 창이 있으면 열린 목록 · 상태 ≠ 접수 중 · 알약 「다음 접수 MM-DD」 / 없으면 닫힘')
+      'DB 로 따로 계산한 창 사이 카드(경로 표 창 둘 이상 · 오늘이 창 밖 · 카드 기간 안 · 오늘이 마지막 아닌 창 끝 날이면 화면이 읽은 원문 끝 시각이 지난 것만) — 다음 창이 있으면 열린 목록 · 상태 ≠ 접수 중 · 알약 「다음 접수 MM-DD」 / 없으면 닫힘')
+  }
+  // ⑦-1′ 화면이 못 읽은 시각 글자(2026-12-02 · 우편함 「코드·운영 — 마흔셋째」 4 · 💡 못 읽은 시각 ℹ️) — 열린 카드(목록 RPC 대표 · 같은 제목 키 묶음)의
+  //    아직 안 끝난 접수 행(경로 표 · 일정 표 stage 「접수」 · end_date ≥ 오늘) period_text 에 시각 꼴(HH:MM · N시 · 점 꼴 HH.MM~HH.MM · 전각 「：」)이 있는데
+  //    화면 zf3EndHm 이 null 을 내는 행 수 = ℹ️ 셈만(판정하지 않는다 · 0 이 정상). 새 시각 꼴이 들어온 날 바로 보인다(…21057 「10.00~16.00」 꼴이 하루 내내 상태를 틀리게 했다 — 판 X).
+  //    시각 꼴은 점심·「… 제외」 조각을 뺀 글에서 본다(그 시각은 끝 시각이 아니다 — zf3EndHm 과 같은 뜻) · 날짜 범위(「’26.12.01.~02」)는 시각 꼴이 아니다.
+  //    SIMULATE=hm_unread 면 못 읽는 꼴 한 행(「10.15~16.45」)을 더해 잰다(1 이어야 맞다).
+  {
+    let value, status = 'info'
+    try {
+      const [hq] = await sqlRead(`with t as (select (now() at time zone 'Asia/Seoul')::date d),
+        op as (select x.announcement_id rep, announcement_dedup_key(a.title) k from get_announcements_deduped() x join announcements a on a.announcement_id = x.announcement_id, t where x.apply_end >= t.d),
+        g as (select distinct op.rep, a.announcement_id aid from op join announcements a on announcement_dedup_key(a.title) = op.k),
+        r as (select g.rep, ro.period_text p from g join announcement_apply_routes ro on ro.announcement_id = g.aid, t where ro.end_date >= t.d
+              union all select g.rep, s.period_text from g join announcement_schedule s on s.announcement_id = g.aid and s.stage = '접수', t where s.end_date >= t.d)
+        select coalesce(json_agg(json_build_array(rep, p)), '[]'::json) j from r where p is not null`)
+      const rows = (hq.j || []).concat(process.env.SIMULATE === 'hm_unread' ? [['(시험)', '10.15~16.45']] : [])
+      const got = await page.evaluate(rows => {
+        if (typeof zf3EndHm !== 'function') return { err: 'zf3EndHm 없음' }
+        const HM = /(^|[^\d.])\d{1,2}\s*(?:[:：]\s*\d{2}|시(?!간)|\.\d{2}(?=\s*[~∼～-]\s*\d{1,2}\.\d{2}(?![\d.])))/
+        const strip = t => String(t).replace(/\([^)]*(?:점심|제외)[^)]*\)/g, '').replace(/점심[^0-9]*\d{1,2}\s*[:시]\s*\d{0,2}\s*[~∼-]\s*\d{1,2}\s*[:시]\s*\d{0,2}/g, '')
+          .replace(/\d{1,2}\s*(?:[:시]\s*\d{0,2})?\s*[~∼-]\s*\d{1,2}\s*[:시]\s*\d{0,2}\s*분?\s*(?:까지\s*)?제외/g, '')
+        const cand = rows.filter(([, p]) => HM.test(strip(p)))
+        return { n: rows.length, cand: cand.length, bad: cand.filter(([, p]) => zf3EndHm(p) == null) }
+      }, rows)
+      if (got.err) { status = 'warn'; value = `못 잼(${got.err})` }
+      else {
+        value = `${got.bad.length}행${got.bad.length ? ' — ' + got.bad.slice(0, 3).map(([a, p]) => '…' + String(a).slice(-5) + ' 「' + String(p).slice(0, 30) + '」').join(' · ') : ''} · 열린 접수 행 ${got.n} 중 시각 꼴 ${got.cand}`
+        extra.hm_unread = got.bad
+      }
+    } catch (e) { value = `못 잼(${String(e).slice(0, 120)})` }
+    add('hm_unread', '화면이 못 읽은 시각 글자 — 열린 접수 행 시각 꼴 중 zf3EndHm 이 null(정보)', status, value,
+      '정보 — 판정하지 않는다 · 0 이 정상(판 X 점 꼴 뒤) · 경로 표 · 일정 표 「접수」 행(end_date ≥ 오늘 · 열린 카드 묶음) · 시각 꼴 = HH:MM · N시 · HH.MM~HH.MM · 전각 「：」(점심·제외 조각 뺌)')
   }
   // ⑦-1a 차수 카드 마감 표시(2026-10-16 · 우편함 「표시층 — 차수 카드 마감 표시 …」 1·2·4 · 원칙 33) — 기대값은 DB 에서 **따로**(route_gap 과 같은 창 계산).
   //    ⓐ 차수 사이 카드: 매칭 결과 경로(renderMatchResults 가 넘기는 꼴 — 목록 RPC 행 그대로)로 잰 마감임박이 거짓이어야 한다
