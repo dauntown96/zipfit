@@ -534,7 +534,7 @@ end
 $function$;
 
 -- 시험(파일 안 하위 트랜잭션 — 끝에 일부러 예외를 던져 그 안 쓰기를 모두 되돌린다 · check · apply 둘 다 운영 값 변화 0).
---   대상 카드(wave_cutoff_targets) 하나에 맞음 한 줄을 넣고: (가) 켜기 거짓 → #마감 몫 0 (나) 켜기 참 → waiting(또는 sent) 몫 1 (다) ⚠️ 선순위 마감 정책 행을 쓰면 → dropped.
+--   대상 카드(wave_cutoff_targets) 하나에 맞음 한 줄을 넣고: (가) 켜기 거짓 → #마감 몫 0 (나) 켜기 참 → waiting 몫 1(시험 안 발송 스위치 끔) (다) ⚠️ 선순위 마감 정책 행을 쓰면 → dropped.
 --   그날 대상이 없으면(12-02 낮 — 데이터 쓰기 회차가 …21118 · …20997 둘째 창을 걷음) 같은 하위 트랜잭션 안에서 열린 LH 매입 카드 하나에
 --   「끝난 첫 창 + 다가올 둘째 창」 경로 둘을 만들어 대상을 세운다(카드 접수 기간 · 경로 · ⚠️ 행도 그 안에서만 바꾼다 — 모두 되돌림).
 --   pg_net 요청 · 발송 기록도 같은 하위 트랜잭션이라 함께 되돌려진다. 세울 카드조차 없으면 알림만(시험 건너뜀).
@@ -562,12 +562,13 @@ declare v_aid text; v_key text; a int; b int; c text; d date := (now() at time z
     v_key := v_aid || ' #마감';
     insert into public.lh_cutoff_notice_matches (announcement_id, bbs_sn, bbs_tl, dep_nm, posted_on, link_url)
     values (v_aid, 'TEST-CUT', '[시험] 입주자 모집 마감 안내', null, d, null) on conflict do nothing;
-    update public.analysis_dispatch_config set cutoff_notice_enabled = false where id = 1;
+    -- 발송 스위치(enabled)는 시험 안에서 끈다 — 보내기(sent)로 넘어가면 ⚠️ 뒤 dropped 를 볼 수 없다(첫 판 check 에서 sent 로 넘어감 · 대기열 판정만 본다).
+    update public.analysis_dispatch_config set cutoff_notice_enabled = false, enabled = false where id = 1;
     perform public.analysis_dispatch_tick(false);
     select count(*) into a from public.analysis_dispatch_queue where group_key = v_key and state = 'waiting';
     update public.analysis_dispatch_config set cutoff_notice_enabled = true where id = 1;
     perform public.analysis_dispatch_tick(false);
-    select count(*) into b from public.analysis_dispatch_queue where group_key = v_key and state in ('waiting', 'sent');
+    select count(*) into b from public.analysis_dispatch_queue where group_key = v_key and state = 'waiting';
     insert into public.announcement_policies (announcement_id, announcement_label, category, content_raw, source_file, seq)
     values (v_aid, '시험', '⚠️ 선순위 마감 — 시험', '시험 행', '시험', 9999);
     perform public.analysis_dispatch_tick(false);
