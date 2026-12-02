@@ -4,6 +4,7 @@
 --   ③ ops_status_board — findings 를 읽는 세 자리(list_user_fail · attach0 · screen_stall)를 result in ('warn','fail') 로(ℹ️ 행을 세지 않는다).
 --   ④ get_announcements_deduped — p_type CASE 를 화면 classifyNoticeType 순서로(마지막 「 - 」 뒤 하위 유형 먼저) — 열린 목록 1,089 중 28행
 --      (「공공분양(신혼희망) - 행복주택(신혼희망)」)이 분양주택 → 행복주택 · 나머지 같음(12-02 15:4x 옛 식 · 새 식 대조) · 인자 그대로(옛 캐시 화면 404 방지).
+--      잴 글자는 끝 CROSS JOIN LATERAL x.t 한 식(첫 판 부속 질의는 anon 「행복주택」 1.56배로 check 빨강).
 --   되돌리기: 네 함수를 supabase/rpc 이전 커밋 판으로 새 파일 · 제약을 ('warn','fail') 로(그 전에 result='info' 행 지움).
 -- zipfit:function ops_health_record(jsonb) acl={postgres=X/postgres,service_role=X/postgres} secdef=false
 -- zipfit:function ops_status_board() acl={postgres=X/postgres,authenticated=X/postgres} secdef=true
@@ -767,6 +768,14 @@ LEFT JOIN block_count bc ON bc.dedup_key = w.dedup_key
 LEFT JOIN complex_name cn ON cn.dedup_key = w.dedup_key
 LEFT JOIN public.supply_org_period_trust pt ON pt.supply_org = w.supply_org
 LEFT JOIN recheck_pending rp ON rp.dedup_key = w.dedup_key
+-- 🔵 2026-12-02(쉰한째 2) — p_type 거름이 잴 글자: 공급유형 마지막 「 - 」 뒤 하위 유형이 유형 낱말을 품으면 그 글자만(화면 classifyNoticeType — 하위 유형 먼저) ·
+--   아니면 공급유형 + 제목 전체(종전). 출력 칸 아님(거름에만 쓴다).
+CROSS JOIN LATERAL (SELECT CASE
+    WHEN coalesce(w.housing_type, '') LIKE '% - %'
+     AND (regexp_replace(w.housing_type, '^.* - ', '') ~ '(토지|상가|점포|매입임대|전세임대|전세주택|행복주택|영구임대|국민임대|공공임대)'
+          OR (regexp_replace(w.housing_type, '^.* - ', '') LIKE '%분양%' AND regexp_replace(w.housing_type, '^.* - ', '') NOT LIKE '%분양전환%'))
+    THEN regexp_replace(w.housing_type, '^.* - ', '')
+    ELSE coalesce(w.housing_type, '') || ' ' || coalesce(w.title, '') END AS t) x
 WHERE (
     p_region IS NULL
     OR bl.best_sido = p_region
@@ -792,31 +801,18 @@ WHERE (
     -- 🔵 2026-12-02(우편함 「코드·운영 — 쉰한째」 2 · 표시층 #1417 회신 ②) — 화면 classifyNoticeType 과 같은 순서: 공급유형의 마지막 「 - 」 뒤 하위 유형 글자를
     --   먼저 재고(「공공분양 - 행복주택(신혼희망)」 → 행복주택 · 종전엔 「분양」이 먼저 걸려 분양주택), 거기서 「기타」면 공급유형 + 제목 전체로 잰다.
     --   부르는 쪽은 지금 운영 점검 탐침뿐(화면은 2026-12-02 #1417 뒤 p_type 을 안 보냄) — 인자는 옛 캐시 화면 호출이 404 나지 않게 그대로 둔다.
-    OR (SELECT CASE WHEN z.c_sub <> '기타' THEN z.c_sub ELSE z.c_all END
-          FROM (SELECT
-            CASE
-              WHEN s.t LIKE '%토지%' THEN '토지'
-              WHEN s.t LIKE '%상가%' OR s.t LIKE '%점포%' THEN '상가'
-              WHEN s.t LIKE '%분양%' AND s.t NOT LIKE '%분양전환%' THEN '분양주택'
-              WHEN s.t LIKE '%매입임대%' OR s.t LIKE '%전세임대%' OR s.t LIKE '%전세주택%' THEN '매입·전세임대'
-              WHEN s.t LIKE '%행복주택%' THEN '행복주택'
-              WHEN s.t LIKE '%영구임대%' THEN '영구임대'
-              WHEN s.t LIKE '%국민임대%' THEN '국민임대'
-              WHEN s.t LIKE '%공공임대%' THEN '공공임대'
-              ELSE '기타' END AS c_sub,
-            CASE
-              WHEN a.t LIKE '%토지%' THEN '토지'
-              WHEN a.t LIKE '%상가%' OR a.t LIKE '%점포%' THEN '상가'
-              WHEN a.t LIKE '%분양%' AND a.t NOT LIKE '%분양전환%' THEN '분양주택'
-              WHEN a.t LIKE '%매입임대%' OR a.t LIKE '%전세임대%' OR a.t LIKE '%전세주택%' THEN '매입·전세임대'
-              WHEN a.t LIKE '%행복주택%' THEN '행복주택'
-              WHEN a.t LIKE '%영구임대%' THEN '영구임대'
-              WHEN a.t LIKE '%국민임대%' THEN '국민임대'
-              WHEN a.t LIKE '%공공임대%' THEN '공공임대'
-              ELSE '기타' END AS c_all
-            FROM (SELECT CASE WHEN coalesce(w.housing_type, '') LIKE '% - %'
-                              THEN btrim(regexp_replace(w.housing_type, '^.* - ', '')) ELSE '' END AS t) s,
-                 (SELECT coalesce(w.housing_type, '') || ' ' || coalesce(w.title, '') AS t) a) z) = p_type
+    --   (부속 질의 없이 한 식으로 — 첫 판은 행마다 부속 질의라 anon 「행복주택」 497 → 777ms로 check 가 막았다.)
+    OR CASE
+         WHEN x.t LIKE '%토지%' THEN '토지'
+         WHEN x.t LIKE '%상가%' OR x.t LIKE '%점포%' THEN '상가'
+         WHEN x.t LIKE '%분양%' AND x.t NOT LIKE '%분양전환%' THEN '분양주택'
+         WHEN x.t LIKE '%매입임대%' OR x.t LIKE '%전세임대%' OR x.t LIKE '%전세주택%' THEN '매입·전세임대'
+         WHEN x.t LIKE '%행복주택%' THEN '행복주택'
+         WHEN x.t LIKE '%영구임대%' THEN '영구임대'
+         WHEN x.t LIKE '%국민임대%' THEN '국민임대'
+         WHEN x.t LIKE '%공공임대%' THEN '공공임대'
+         ELSE '기타'
+       END = p_type
   )
   AND (
     p_status IS NULL
