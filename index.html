@@ -2348,8 +2348,26 @@ function zfFillRecruitBundle(annId, id){
   }).catch(() => done(orig));
 }
 
+// 🔵 2026-12-02(우편함 「표시층 — 분양주택 칩 오분류 고침」 · 백로그 42a8aaa7e155816c9825) — LH 공급유형은 「윗단 - 하위 유형」 꼴이다
+//    (「공공분양(신혼희망) - 행복주택(신혼희망)」). 하위 유형만으로 한 갈래가 나오면 그것을 먼저 쓴다 — 윗단 「분양」 낱말이
+//    행복주택 공고를 분양주택으로 잡던 자리(카드 유형 표시는 「행복주택(신혼희망)」). 하위 유형이 없거나 「기타」면 종전 그대로.
+function zfSubType(typeText){
+  const p = String(typeText || '').split(' - ');
+  return p.length > 1 ? p[p.length - 1].trim() : '';
+}
 function classifyNoticeType(typeText, nameText){
-  const t = (typeText||'') + ' ' + (nameText||'');
+  const sub = zfSubType(typeText);
+  if(sub){ const c = zfClassifyText(sub); if(c !== '기타') return c; }
+  return zfClassifyText((typeText||'') + ' ' + (nameText||''));
+}
+// 저장 조건·맞춤 거름 — 고른 유형(t — HOUSING_TYPES 이름)이 그 공고에 맞는가. 종전 「공급유형.includes(t)」는 윗단 「공공분양」에도 걸렸다 —
+//    하위 유형이 있으면 하위 유형 글자로만 잰다(분류와 같은 축).
+function zfTypeMatch(n, t){
+  if(classifyNoticeType(n['공급유형'], n['공고명']) === t) return true;
+  const ht = String(n['공급유형'] || '');
+  return (zfSubType(ht) || ht).includes(t);
+}
+function zfClassifyText(t){
   if(t.includes('토지')) return '토지';
   if(t.includes('상가') || t.includes('점포')) return '상가';
   if(t.includes('분양') && !t.includes('분양전환')) return '분양주택';
@@ -2360,6 +2378,8 @@ function classifyNoticeType(typeText, nameText){
   if(t.includes('공공임대')) return '공공임대';
   return '기타';
 }
+
+function zfTypeChipFilter(rows, type){ return type ? rows.filter(n => classifyNoticeType(n['공급유형'], n['공고명']) === type) : rows; }
 
 function classifyDemographics(typeText, nameText){
   const t = (typeText||'') + ' ' + (nameText||'');
@@ -5230,7 +5250,8 @@ async function loadNoticeData(keepPage){
   //    DB 안에서 4.7초가 걸리고 anon 한도(3초)에 걸려 500 이 난다(인자를 빼면 0.23초 · 함수 기본값이 NULL 이라 뜻은 같다).
   const body = JSON.stringify(zfRpcArgs({
     p_region: activeNoticeRegion || null,
-    p_type:   activeNoticeType   || null,
+    // 🔵 2026-12-02(분양 칩 오분류) — 유형 칩은 서버(p_type — 목록 함수 안 CASE 사본은 하위 유형을 안 봐 신혼희망 행복주택을 분양으로 셈)로 보내지 않고
+    //    받은 행을 화면 classifyNoticeType 한 벌로 거른다(칩 목록을 만든 것과 같은 함수 · zfTypeChipFilter).
     p_status: p_status
   }));
 
@@ -5246,7 +5267,8 @@ async function loadNoticeData(keepPage){
     if(seq !== zfNoticeSeq) return;   // 늦게 온 앞 요청 — 버린다(뒤 요청이 그린다)
     // 마감 숨기기는 status 칩 미선택 시 클라이언트에서 최종 처리
     noticeData = zfMapNoticeRows(rows);
-    if(body === '{}') zfNoticeAll = noticeData;   // 칩을 다 걷은 전량일 때만(칩 결과는 담지 않는다)
+    if(body === '{}' && !activeNoticeType) zfNoticeAll = noticeData;   // 칩을 다 걷은 전량일 때만(칩 결과는 담지 않는다)
+    noticeData = zfTypeChipFilter(noticeData, activeNoticeType);
 
     noticeError = false;
     applyNoticeFiltersAndRender(keepPage);
@@ -7382,7 +7404,7 @@ function renderPersonalizedRecommendations(){
     // 🔴 칩이 region_top이 됐으므로 여기도 같은 값을 본다 — noticeData가 이미 담고 있다(1181행).
     // 다시 파싱하면 저장된 「서울특별시」가 region='서울'인 73행을 조용히 걸러낸다.
     if(!zfInRegions(n, savedRegions)) return false;   // 🔵 2026-09-30 — 걸친 시도까지(zfInRegions 한 벌)
-    if(savedTypes.length && !savedTypes.some(t=>classifyNoticeType(n['공급유형'],n['공고명'])===t||n['공급유형']?.includes(t))) return false;
+    if(savedTypes.length && !savedTypes.some(t=>zfTypeMatch(n, t))) return false;   // 🔵 2026-12-02 분양 칩 오분류 — 하위 유형 축
     return true;
   });
 
@@ -9278,10 +9300,10 @@ async function matchHouses(){
     await loadEligibilityCriteria();   // 캐시 — 진단을 거쳤으면 이미 있다
     const diagTypes = zfDiagTypes();
     const typeKeep = types => r => {
-      const ht = r.housing_type || '';
+      const ht0 = r.housing_type || '', ht = zfSubType(ht0) || ht0;   // 🔵 2026-12-02 분양 칩 오분류 — LH 「윗단 - 하위 유형」은 하위 유형으로(📄 표시 글자는 원값 그대로)
       if(types.some(t => ht.includes(t))) return true;
       if(diagTypes.some(t => ht.includes(t))) return false;
-      r._zfTypeCheck = ht || '유형 미상';
+      r._zfTypeCheck = ht0 || '유형 미상';
       return true;
     };
     if(activeTypes.length > 0) {
@@ -15369,7 +15391,7 @@ function zf3Prefs(){
 // 추천 탭(renderPersonalizedRecommendations)과 같은 규칙 — 지역(zfInRegions) · 유형 · 최대 보증금(가격을 모르면 통과)
 function zf3Mine(n, p){
   if(!zfInRegions(n, p.regions)) return false;
-  if(p.types.length && !p.types.some(t => classifyNoticeType(n['공급유형'], n['공고명']) === t || (n['공급유형'] || '').includes(t))) return false;
+  if(p.types.length && !p.types.some(t => zfTypeMatch(n, t))) return false;   // 🔵 2026-12-02 분양 칩 오분류 — 하위 유형 축
   if(p.dep > 0){
     const sm = zfPriceCache.get(String(n['announcement_id']));
     const lo = (sm && sm.deposit_min != null) ? Number(sm.deposit_min) : null;
@@ -16136,9 +16158,9 @@ function zf3EmptyChips(){
       el.setAttribute('aria-label', `${el.dataset.label} 조건 빼기 — 빼면 ${cnt.toLocaleString()}건`);
     };
     if(k === 'region' || k === 'type'){
-      const args = zfRpcArgs({ p_region: k === 'region' ? null : (activeNoticeRegion || null), p_type: k === 'type' ? null : (activeNoticeType || null), p_status: null });
+      const args = zfRpcArgs({ p_region: k === 'region' ? null : (activeNoticeRegion || null), p_status: null });   // 🔵 2026-12-02 — 유형은 화면에서(zfTypeChipFilter)
       const job = JSON.stringify(args) === '{}' ? zfFetchAllNoticeRows() : fetch(`${SUPABASE_URL}/rest/v1/rpc/get_announcements_deduped`, { method: 'POST', headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) }).then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)));
-      job.then(rows => { if(!Array.isArray(rows)) return; const keep = noticeLoadedAt; const m = zfMapNoticeRows(rows); noticeLoadedAt = keep; put(clientCount(m)); }).catch(() => {});
+      job.then(rows => { if(!Array.isArray(rows)) return; const keep = noticeLoadedAt; const m = zfTypeChipFilter(zfMapNoticeRows(rows), k === 'type' ? null : activeNoticeType); noticeLoadedAt = keep; put(clientCount(m)); }).catch(() => {});
     }else setTimeout(() => put(clientCount(noticeData, k)), 0);
   });
   return `<div class="zf3-chips zf3-chips-wrap" role="group" aria-label="조건 하나씩 빼 보기">${conds.map(([k, t]) => `<button type="button" class="zf3-chip on" data-zf3-clear="${k}" data-key="${zfAttr(key)}" data-label="${zfAttr(t)}" aria-label="${zfAttr(t)} 조건 빼기">${escapeHtml(t)} <span aria-hidden="true">✕</span><small>빼면 …건</small></button>`).join('')}</div>`;
