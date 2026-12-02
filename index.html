@@ -1378,7 +1378,8 @@ html.zf12 .zf12-card [data-sum-for] > div[data-zf12]{white-space:nowrap;overflow
 html.zf12 .zf12-card [data-sum-for] > div[data-zf12].zf12-hascond{white-space:normal;overflow:visible}
 html.zf12 .zf12-card [data-sum-for] > div[data-zf12].zf12-won{white-space:normal;overflow:visible}   /* 판 Y 1 — 매칭 카드 원 단위: 금액 하나 안에서는 줄을 안 바꿈 */
 html.zf12 .zf12-card [data-sum-for] > div.zf12-won > .zf12-wp,html.zf12 .zf12-card [data-sum-for] > div.zf12-won > .zf12-cond{white-space:nowrap}
-.zf12-wp{white-space:nowrap}   /* 판 Z 1 — 금액 하나(「27만 9,900원」) 안에서는 줄을 안 바꿈(추천 패널 바탕 줄 포함) */
+.zf12-wp{white-space:nowrap}
+html.zf12 .zf12-card [data-sum-for] > div.zf12-won > .zf12-ln{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 판정 반영 4 ② — 보증금 · 월 두 줄 고정 */   /* 판 Z 1 — 금액 하나(「27만 9,900원」) 안에서는 줄을 안 바꿈(추천 패널 바탕 줄 포함) */
 html.zf12 .zf12-card [data-sum-for] > div.zf12-hascond > *{white-space:nowrap}
 html.zf12 .zf12-card [data-sum-for] > div.zf12-hascond > .zf12-amt{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 html.zf12 .zf12-cond{font-weight:500;color:var(--ink-2)}
@@ -6060,6 +6061,8 @@ function zfPriceNum(v, digits){
 // 실제와 다른 수가 되지만, 범위는 바깥으로 넓히는 쪽이 안전하다.
 // renderEligValue가 원 단위 끝자리를 반올림해 실제보다 좁게 보였던 문제를 되풀이하지 않기 위함.
 // 🔵 2026-12-02(판 Z 1 · 원칙 37) — 금액 범위를 원 단위 그대로(manwonText · 내림·올림 0) · 같으면 한 값. 금액 하나마다 줄바꿈 없는 칸(.zf12-wp).
+// 🔵 2026-12-02(판정 반영 4 ① · 원칙 37) — 전용면적 범위를 저장값 그대로(String(Number) — 끝 0은 DB 숫자 그대로 · 내림·올림 0) · 같으면 한 값.
+function zfAreaRange(a, b){ const f = v => String(Number(v)); return (b == null || Number(a) === Number(b)) ? f(a) + '㎡' : f(a) + '~' + f(b) + '㎡'; }
 function zfWonRange(a, b){ return (b == null || Number(a) === Number(b)) ? manwonText(a) : manwonText(a) + '~' + manwonText(b); }
 function zfWonWrap(html){ return String(html).replace(/[0-9][0-9,]*만(?: [0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`); }
 function zfPriceRange(min, max, div, digits, unit, unitEach){
@@ -6159,7 +6162,7 @@ function zfSummaryLine(s, dualTag){
   }
   if(dualTag && parts.length) parts[parts.length - 1] += dualTag;   // 2026-10-20 — 가격 범위 바로 뒤(면적 앞)
   if(s.area_min !== null && s.area_min !== undefined){
-    parts.push('전용 ' + zfPriceRange(s.area_min, s.area_max, 1, 0, '㎡', false));
+    parts.push('전용 ' + zfAreaRange(s.area_min, s.area_max));   // 🔵 판정 반영 4 ① — 소수 그대로(종전 정수 내림·올림)
   }
   return parts.join(' · ');
 }
@@ -11496,7 +11499,8 @@ function zfRowSite(siteLabel, r){
 //      행은 접지 않고 펼친 채(행 머리 = category · 소절 머리와 같은 말이면 생략) — 접기 수 = 0(요점 아래 「원문 보기」만 남음). section_path 없는 행은 앞 행의 장을 따른다.
 //    주소 ?read=b — 시안 B 「꼭집 고정 절 · 접기 줄임」: 지금 고정 절 10(ZF_POL_SECS)·붙는 탭 그대로 · 행만 펼친 채.
 //    없으면 지금 화면 그대로(배포본과 같음). 표 복원은 재료가 없어 넣지 않음(content_raw 는 「칸 : 값 / …」로 풀린 글 — 칸 구조 0 · 데이터 선행).
-const ZF_READ = (() => { try{ const v = new URLSearchParams(location.search).get('read'); return v === 'a' || v === 'b' ? v : null; }catch(e){ return null; } })();
+// 🔵 2026-12-02(우편함 「표시층 — 12월 재편 A·B 판정 반영」 1 · 다운님 승인 12:29) — ?read=a|b 분기를 걷고 A를 기본으로: section_path 가 있는 공고 = A(원문 장 차례) ·
+//    없는 공고 = B 꼴(고정 절 · 행 펼친 채 — zfPolBlkHtml). 행 접기·「모두 펼치기」는 이제 없다(요점 아래 「원문 보기」만).
 function zfPolBlkHtml(p, opts, skipHead){
   const o = opts || {};
   const site = p._zfSite ? `<span class="pol-site">${escapeHtml(p._zfSite)}</span>`
@@ -11507,6 +11511,14 @@ function zfPolBlkHtml(p, opts, skipHead){
     : `<div class="policy-content">${escapeHtml(p.content_raw || '')}</div>`;
   return `<div class="policy-item pol-item pol-blk" data-pid="${zfAttr(p.id)}" data-zf-site="${zfAttr(String(p._zfSite || ''))}">`
     + (skipHead && !site ? '' : `<div class="pol-blk-h">${site}${skipHead ? '' : escapeHtml(p.category || '')}</div>`) + body + `</div>`;
+}
+// 🔵 2026-12-02(판정 반영 2 · 회신 ⑦ 3) — 탭 이름 = 번호 + 원문 장 이름 앞 12자(자르기만 · 새 말 0). 번호는 원문 장 번호(「4.」·「Ⅱ.」·「3」)가 있으면 그것 ·
+//    없으면 화면 차례(i+1). 잘렸으면 끝에 「…」 · 전체 이름은 title 과 장 머리(h4)에 그대로.
+const ZF_POL_CHAP_NO = /^\s*((?:\d+|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+)(?:\s*[.)]|\s(?=\S))|[가나다라마바사아자차카타파하][.)])\s*/;
+function zfPolTabName(name, i){
+  const m = ZF_POL_CHAP_NO.exec(String(name || ''));
+  const no = m ? m[1].trim() : (i + 1) + '.', rest = Array.from(m ? String(name).slice(m[0].length) : String(name || ''));
+  return no + ' ' + rest.slice(0, 12).join('') + (rest.length > 12 ? '…' : '');
 }
 const zfPolPathParts = p => String(p.section_path || '').split(/\s*›\s*/).map(x => x.trim()).filter(Boolean);
 function zfPolReadAHtml(id, rows, open, rawOpen){
@@ -11522,7 +11534,7 @@ function zfPolReadAHtml(id, rows, open, rawOpen){
   });
   if(etc.rows.length) chaps.push(etc);
   let out = `<nav class="pol-nav pol-nav-a" aria-label="정책 안내 절"><span class="pol-nav-ai pol-nav-src">공고문에 적힌 차례 그대로예요</span>`
-    + chaps.map((c, i) => `<button type="button" data-target="${zfAttr(sid(i))}" title="${zfAttr(c.name)}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(c.name)} <b>${c.rows.length}</b></button>`).join('') + `</nav>`;
+    + chaps.map((c, i) => `<button type="button" data-target="${zfAttr(sid(i))}" title="${zfAttr(c.name)}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(zfPolTabName(c.name, i))} <b>${c.rows.length}</b></button>`).join('') + `</nav>`;
   chaps.forEach((c, i) => {
     out += `<h4 class="pol-sec-head pol-chap" id="${zfAttr(sid(i))}">${escapeHtml(c.name)}</h4>`;
     let sub = null;
@@ -11572,7 +11584,7 @@ function zfPolicyBodyHtml(rows, cls, id){
   if(rest.length){
     const seqOn = !!zfPolSeqMode[id];
     html += `<div class="pol-tools"><button type="button" class="pol-seq-sw" role="switch" aria-checked="${seqOn ? 'true' : 'false'}" data-pol-id="${zfAttr(id)}" onclick="event.stopPropagation();zfPolSeqToggle(this)"><i aria-hidden="true"></i>원문 차례로 보기</button>`
-      + (ZF_READ ? '' : `<button type="button" class="pol-toggle-all" data-pol-id="${zfAttr(id)}" onclick="event.stopPropagation();zfPolToggleAll(this)">모두 펼치기</button>`) + `</div>`;   // 🧪 시안은 행 접기가 없어 「모두 펼치기」 없음
+      + `</div>`;   // 🔵 판정 반영 1 — 행 접기가 없어 「모두 펼치기」 없음
   }
   html += `<div class="pol-list" data-pol-list="${zfAttr(id)}">${zfPolListHtml(id)}</div>`;
   return html;
@@ -11589,8 +11601,8 @@ function zfPolListHtml(id){
   if(!rows.length) return `<p class="pol-empty">${q ? ((st.pinned || []).concat(st.keyBox || []).some(hit) ? '위 고정 안내에서 찾았어요.' : '찾는 말이 들어간 안내가 없어요.') : ''}</p>`;
   // 🔵 2026-11-25(판 J 1) — 원문 차례 보기 = 절 없이 seq 한 줄 · 기본 = 고정 절(붙는 절 탭 + 절 머리 · 절 안은 seq).
   if(zfPolSeqMode[id]) return `<div class="pol-seq-note">공고문에 적힌 차례 그대로예요</div>` + rows.map(p => zfPolItemHtml(p, { open, rawOpen })).join('');
-  // 🧪 시안 A — 원문 장 차례(D3) · section_path 가 있는 행이 하나라도 있을 때(없으면 시안 B 꼴로)
-  if(ZF_READ === 'a' && rows.some(p => p.section_path)) return zfPolReadAHtml(id, rows, open, rawOpen);
+  // 🔵 판정 반영 1 — A(원문 장 차례 · D3) = section_path 가 있는 행이 하나라도 있을 때 · 없으면 아래 B 꼴(고정 절 · 행 펼친 채)
+  if(rows.some(p => p.section_path)) return zfPolReadAHtml(id, rows, open, rawOpen);
   if(st.rest.every(p => p._zfSec != null)){
     const secs = ZF_POL_SECS.map(([k, name], i) => ({ k, name, rows: rows.filter(p => p._zfSec === i) })).filter(g => g.rows.length);
     const sid = k => 'polsec-' + String(id).replace(/[^\w-]/g, '_') + '-' + k;
@@ -11598,7 +11610,7 @@ function zfPolListHtml(id){
       + secs.map(g => `<button type="button" data-target="${zfAttr(sid(g.k))}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(g.name)} <b>${g.rows.length}</b></button>`).join('') + `</nav>`;
     secs.forEach(g => {
       out += `<h4 class="pol-sec-head" id="${zfAttr(sid(g.k))}">${escapeHtml(g.name)} <span class="pol-sec-n">${g.rows.length}</span></h4>`
-        + g.rows.map(p => ZF_READ ? zfPolBlkHtml(p, { open, rawOpen }) : zfPolItemHtml(p, { open, rawOpen })).join('');   // 🧪 시안 B — 행 펼친 채
+        + g.rows.map(p => zfPolBlkHtml(p, { open, rawOpen })).join('');   // 🔵 판정 반영 1 — B 꼴: 행 펼친 채
     });
     return out;
   }
@@ -17969,7 +17981,8 @@ function zf12Price(){
     // 🔵 5단계 시안(백로그 「디자인 2차」 11-19 ③) — 「조건별 다름」 대신 무엇이 갈리는지 짧은 말로(이름표 글자에서만 · 새 판정 0).
     const dt = dual ? dual.textContent : '', dshort = /가군/.test(dt) ? '가·나군별' : /구간/.test(dt) ? '소득 구간별' : '두 조건';
     // 🔵 2026-11-22(작은 판 1) — 짧은 말이 있으면 금액을 한 덩이(.zf12-amt)로 감싸 줄바꿈 자리를 금액과 짧은 말 사이 하나로(글자 그대로)
-    box.innerHTML = won ? parts.map(p => escapeHtml(p).replace(/[0-9][0-9,]*만(?: [0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`)).join(' · ') + (dual ? ` <span class="zf12-cond">· ${dshort}</span>` : '')
+    // 🔵 2026-12-02(판정 반영 4 ② · 판 Z ⑦ 1) — 보증금 · 월 두 줄 고정(.zf12-ln 줄마다 한 덩이 · 390에서 줄 안 꺾임) · 짧은 말은 월 줄 끝.
+    box.innerHTML = won ? parts.map((p, i) => `<span class="zf12-ln">${zfWonWrap(escapeHtml(p))}${dual && i === parts.length - 1 ? ` <span class="zf12-cond">· ${dshort}</span>` : ''}</span>`).join(' ')   // 줄 사이 빈칸 — 읽기 프로그램·글자 복사에 「100만원 월 …」
       : dual ? `<span class="zf12-amt">${escapeHtml(parts.join(' · '))}</span> <span class="zf12-cond">· ${dshort}</span>` : escapeHtml(parts.join(' · '));
     box.classList.toggle('zf12-hascond', !!dual && !won);
     box.classList.toggle('zf12-won', won);
@@ -17977,7 +17990,7 @@ function zf12Price(){
     if(l2){
       let sq = l2.querySelector('.zf12-sqm');
       if(!sq){ sq = document.createElement('div'); sq.className = 'zf12-sqm'; l2.prepend(sq); }
-      const area = s.area_min != null ? '전용 ' + zfPriceRange(s.area_min, s.area_max, 1, 0, '㎡', false) : '';
+      const area = s.area_min != null ? '전용 ' + zfAreaRange(s.area_min, s.area_max) : '';   // 🔵 판정 반영 4 ①
       sq.innerHTML = (area || dual ? `<p class="zf12-area">${escapeHtml(area)}${dual ? ` · ${escapeHtml(dual.textContent.replace(/[()]/g, ''))} — ${escapeHtml(dual.title || '')}` : ''}</p>` : '');
       el.querySelectorAll('.zf-rent-line').forEach(x => sq.appendChild(x));
     }
