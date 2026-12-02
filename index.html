@@ -1377,6 +1377,7 @@ html.zf12 .zf12-card [data-sum-for] > div[data-zf12]{white-space:nowrap;overflow
 html.zf12 .zf12-card [data-sum-for] > div[data-zf12].zf12-hascond{white-space:normal;overflow:visible}
 html.zf12 .zf12-card [data-sum-for] > div[data-zf12].zf12-won{white-space:normal;overflow:visible}   /* 판 Y 1 — 매칭 카드 원 단위: 금액 하나 안에서는 줄을 안 바꿈 */
 html.zf12 .zf12-card [data-sum-for] > div.zf12-won > .zf12-wp,html.zf12 .zf12-card [data-sum-for] > div.zf12-won > .zf12-cond{white-space:nowrap}
+.zf12-wp{white-space:nowrap}   /* 판 Z 1 — 금액 하나(「27만 9,900원」) 안에서는 줄을 안 바꿈(추천 패널 바탕 줄 포함) */
 html.zf12 .zf12-card [data-sum-for] > div.zf12-hascond > *{white-space:nowrap}
 html.zf12 .zf12-card [data-sum-for] > div.zf12-hascond > .zf12-amt{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 html.zf12 .zf12-cond{font-weight:500;color:var(--ink-2)}
@@ -6026,6 +6027,9 @@ function zfPriceNum(v, digits){
 // 값이 하나뿐이면(min===max) 범위가 아니므로 그때만 반올림한다. 한 값을 내리거나 올리면
 // 실제와 다른 수가 되지만, 범위는 바깥으로 넓히는 쪽이 안전하다.
 // renderEligValue가 원 단위 끝자리를 반올림해 실제보다 좁게 보였던 문제를 되풀이하지 않기 위함.
+// 🔵 2026-12-02(판 Z 1 · 원칙 37) — 금액 범위를 원 단위 그대로(manwonText · 내림·올림 0) · 같으면 한 값. 금액 하나마다 줄바꿈 없는 칸(.zf12-wp).
+function zfWonRange(a, b){ return (b == null || Number(a) === Number(b)) ? manwonText(a) : manwonText(a) + '~' + manwonText(b); }
+function zfWonWrap(html){ return String(html).replace(/[0-9][0-9,]*만(?: [0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`); }
 function zfPriceRange(min, max, div, digits, unit, unitEach){
   if(min === null || min === undefined) return '';
   if(max === null || max === undefined) max = min;
@@ -6114,12 +6118,12 @@ function zfRoundTagExpand(el){
 function zfSummaryLine(s, dualTag){
   const parts = [];
   if(s.deposit_min !== null && s.deposit_min !== undefined){
-    parts.push('보증금 ' + zfPriceRange(s.deposit_min, s.deposit_max, 10000, 0, '만', true));
+    parts.push(zfWonWrap('보증금 ' + zfWonRange(s.deposit_min, s.deposit_max)));   // 🔵 판 Z 1 — 원 단위(추천 패널 카드 · 12월 재편 겉 줄의 바탕)
   }
   if(s.rent_min !== null && s.rent_min !== undefined){
     parts.push((Number(s.rent_min) === 0 && Number(s.rent_max) === 0)
       ? '월세 없음'
-      : '월 ' + zfPriceRange(s.rent_min, s.rent_max, 10000, 1, '만', true));
+      : zfWonWrap('월 ' + zfWonRange(s.rent_min, s.rent_max)));
   }
   if(dualTag && parts.length) parts[parts.length - 1] += dualTag;   // 2026-10-20 — 가격 범위 바로 뒤(면적 앞)
   if(s.area_min !== null && s.area_min !== undefined){
@@ -6935,8 +6939,8 @@ function zfNoticeCardHtml(n, idx){
     const detailRows = [];
     if(n['공급기관']) detailRows.push(['공급기관', escapeHtml(n['공급기관'])]);
     if(n['area_min']){
-      const areaStr = parseFloat(n['area_min']).toFixed(1) + '㎡' +
-        (n['area_max']&&n['area_max']!==n['area_min'] ? ' ~ '+parseFloat(n['area_max']).toFixed(1)+'㎡' : '');
+      const areaStr = huAreaText(n['area_min']) +   // 🔵 판 Z 3 — 저장값 둘째 자리(종전 toFixed(1))
+        (n['area_max']&&n['area_max']!==n['area_min'] ? ' ~ '+huAreaText(n['area_max']) : '');
       detailRows.push(['단지 전용면적', areaStr]);
     }
     if(n['total_units']) detailRows.push([zfUnitsLabel(n['source']), zfUnitsCell(n['source'], n['total_units'], cardId)]);
@@ -13251,7 +13255,7 @@ function renderHousingUnitGroup(g, mode){
     } else body += body0[i];
   }
   // 🔵 2026-11-17(우편함 「표시층 — 작은 판 2」 3) — 행이 하나뿐인 묶음은 접고 펴는 칸 없이 그 행을 바로 보인다(머리 줄은 그대로 · 칩 자리 키도 묶음 키 그대로).
-  const head = `<span class="hu-ug-name">${escapeHtml(zfUgHeadLabel(g.group, g.units[0] && g.units[0].building_name))}</span><span class="hu-ug-meta"${headPick ? ` title="${zfAttr('원문: ' + headPick.texts.join(' / '))}"` : ''}>${escapeHtml(headAreas + headCount)}</span>${headWait ? zfWaitReserveHtml(g.units) : ''}${zfUnitChipSlot(zfUnitTypeKey(g.units[0], g.group))}`;
+  const head = `<span class="hu-ug-name">${escapeHtml(zfUgHeadLabel(g.group, g.units[0] && g.units[0].building_name))}</span><span class="hu-ug-meta"${headPick ? ` title="${zfAttr('원문: ' + headPick.tips.join(' / '))}"` : ''}>${escapeHtml(headAreas + headCount)}</span>${headWait ? zfWaitReserveHtml(g.units) : ''}${zfUnitChipSlot(zfUnitTypeKey(g.units[0], g.group))}`;
   // 🔵 5단계 시안 — 묶음이 둘 이상인 목록(mode 'fold')에서는 행 하나뿐인 묶음도 접는다 · 묶음이 하나면(mode 'open') 펼친 채.
   if(lines.length === 1 && mode !== 'fold') return `<div class="hu-ug hu-ug-one">
     <div class="hu-ug-head">${head}</div>
@@ -13259,7 +13263,7 @@ function renderHousingUnitGroup(g, mode){
   </div>`;
   const rangeTxt = mode === 'fold' ? zfUgRangeText(g) : '';
   return `<details class="hu-ug"${mode === 'open' ? ' open' : ''}>
-    <summary><span class="hu-ug-name">${escapeHtml(zfUgHeadLabel(g.group, g.units[0] && g.units[0].building_name))}</span><span class="hu-ug-meta"${headPick ? ` title="${zfAttr('원문: ' + headPick.texts.join(' / '))}"` : ''}>${escapeHtml(headAreas + headCount)}</span>${headWait ? zfWaitReserveHtml(g.units) : ''}${zfUnitChipSlot(zfUnitTypeKey(g.units[0], g.group))}${rangeTxt ? `<span class="hu-ug-range">${escapeHtml(rangeTxt)}</span>` : ''}</summary>
+    <summary><span class="hu-ug-name">${escapeHtml(zfUgHeadLabel(g.group, g.units[0] && g.units[0].building_name))}</span><span class="hu-ug-meta"${headPick ? ` title="${zfAttr('원문: ' + headPick.tips.join(' / '))}"` : ''}>${escapeHtml(headAreas + headCount)}</span>${headWait ? zfWaitReserveHtml(g.units) : ''}${zfUnitChipSlot(zfUnitTypeKey(g.units[0], g.group))}${rangeTxt ? `<span class="hu-ug-range">${escapeHtml(rangeTxt)}</span>` : ''}</summary>
     <div class="hu-ug-list">${permStock}${body}</div>
   </details>`;
 }
@@ -13267,14 +13271,17 @@ function renderHousingUnitGroup(g, mode){
 // 🔵 2026-11-09(우편함 「표시층 — 예비자 두 말」) — 예비자 두 말: 모집예비자수 = 「이번에 뽑는 예비자」 · 대기예비자수 = 「지금 기다리는 예비자」.
 //    행들의 그 칸 값이 하나뿐이면 { value, texts } — 칸 없는 행이 하나라도 있거나 값이 둘 이상이면 null(그때는 종전처럼 행마다).
 function zfReserveCommon(units, key){
-  const vals = new Set(), texts = [];
+  const vals = new Set(), texts = [], tips = [];
   for(const u of (units || [])){
     const a = u && u.extracted_facts && u.extracted_facts[key];
     if(!Array.isArray(a) || !a.length) return null;
-    for(const it of a){ if(!it || it.value == null) return null; vals.add(String(it.value)); if(it.text && texts.indexOf(it.text) === -1) texts.push(it.text); }
+    for(const it of a){ if(!it || it.value == null) return null; vals.add(String(it.value)); if(it.text && texts.indexOf(it.text) === -1) texts.push(it.text); const tp = zfReserveTip(it); if(tp && tips.indexOf(tp) === -1) tips.push(tp); }
   }
-  return vals.size === 1 ? { value: Number([...vals][0]), texts } : null;
+  return vals.size === 1 ? { value: Number([...vals][0]), texts, tips } : null;
 }
+// 🔵 2026-12-02(판 Z 4 · 다운님 결정 12-01 18:00) — 칩 title 의 원문 조각: 원소에 원문 열 머리(title — 「모집예비자수(60)」처럼 합계 괄호까지)가 있으면
+//    「<title>: <value>」 · 없으면 종전 text. 판정(zfReserveOnly 의 입주자·당첨자 낱말)은 종전 texts 그대로 본다.
+function zfReserveTip(it){ return it && it.title ? `${it.title}: ${it.value}` : (it && it.text) || ''; }
 // 머리·행의 모집 수가 곧 예비자 수인가 — 값이 같고 원문 문구가 입주자·당첨자 수를 함께 말하지 않을 때만(「공급호수: 입주자 9호·예비자 9호」는 아님).
 function zfReserveOnly(pick, shown){
   return !!pick && shown != null && Number(shown) === Number(pick.value) && !pick.texts.some(t => /(?<!예비)(?:입주자|당첨자)/.test(t));   // 🔵 2026-11-10(… 남은 몫 2) — 「예비입주자 N」은 예비자 몫만 말한다
@@ -13293,7 +13300,7 @@ function zfMainWordOf(units, nOf){
   return w || '모집';
 }
 function zfCountPairHtml(word, n, pick){
-  return `<span class="chip hu-recruit-badge hu-pair-badge" title="${zfAttr('원문: ' + pick.texts.join(' / '))}">${escapeHtml(word)} ${escapeHtml(Number(n).toLocaleString())}세대 · 예비 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
+  return `<span class="chip hu-recruit-badge hu-pair-badge" title="${zfAttr('원문: ' + pick.tips.join(' / '))}">${escapeHtml(word)} ${escapeHtml(Number(n).toLocaleString())}세대 · 예비 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
 }
 // 🔵 2026-11-30(같은 판 · 시안 2 = 원문 낱말 + 본문 첫 줄 · 💡 3ec8) — 영구임대 예비 공고 묶음 본문 첫 줄(작은 글씨) 「건설 N호 · 현재 공가 K호」 · title 「공고문 기준」.
 //    건설 = extracted_facts 건설호수 한 값 · 공가 = 비고 원문 「현재 공가 호수: K」의 숫자(0 포함) — 「-」·숫자 아닌 글자·칸 없음이면 그 조각 없음 · 둘 다 없으면 줄 없음 · 머리 글자는 그대로.
@@ -13315,7 +13322,7 @@ function zfPermStockHtml(units){
   return parts.length ? `<p class="hu-perm-stock" title="${zfAttr((day ? day + ' ' : '') + '공고문 기준')}">${escapeHtml(parts.join(' · '))}</p>` : '';
 }
 function zfPickReserveHtml(pick){
-  return `<span class="chip hu-wait-badge hu-pick-badge" title="${zfAttr('원문: ' + pick.texts.join(' / '))}">이번에 뽑는 예비자 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
+  return `<span class="chip hu-wait-badge hu-pick-badge" title="${zfAttr('원문: ' + pick.tips.join(' / '))}">이번에 뽑는 예비자 ${escapeHtml(Number(pick.value).toLocaleString())}명</span>`;
 }
 // 🔵 B62 ⑥ — 대기 예비자 수(extracted_facts.대기예비자수, 원문 값). 0도 그대로 적는다.
 //    🔴 예측·권유 문구를 붙이지 않는다. 값이 둘 이상이면 원문 문구(text)를 그대로 나란히 둔다.
@@ -13329,7 +13336,7 @@ function zfWaitReserveHtml(units){
   if(!items.length) return '';
   const vals = [...new Set(items.map(i => String(i.value)))];
   if(vals.length === 1 && items[0].value != null){
-    return `<span class="chip hu-wait-badge" title="${zfAttr('원문: ' + items.map(i => i.text).filter(Boolean).join(' / '))}">지금 기다리는 예비자 ${escapeHtml(String(items[0].value))}명</span>`;   // 🔵 2026-11-09(예비자 두 말) — 원문 문구는 title
+    return `<span class="chip hu-wait-badge" title="${zfAttr('원문: ' + items.map(zfReserveTip).filter(Boolean).join(' / '))}">지금 기다리는 예비자 ${escapeHtml(String(items[0].value))}명</span>`;   // 🔵 2026-11-09(예비자 두 말) — 원문 문구는 title
   }
   return items.map(i => `<span class="chip hu-wait-badge" title="원문 문구 그대로예요">${escapeHtml(String(i.text || i.value))} (원문)</span>`).join('');
 }
@@ -13342,7 +13349,7 @@ function zfMaxConvHtml(u){
   if(!Array.isArray(a) || a.length !== 1 || !a[0] || typeof a[0] !== 'object') return '';
   const f = a[0];
   const side = (o, word) => (o && o['보증금'] != null && o['월임대료'] != null)
-    ? `${word} ${zfPriceRange(o['보증금'], o['보증금'], 10000, 0, '만', true)} · 월 ${zfPriceRange(o['월임대료'], o['월임대료'], 10000, 1, '만', true)}` : '';
+    ? `${word} ${manwonText(o['보증금'])} · 월 ${manwonText(o['월임대료'])}` : '';   // 🔵 판 Z 1 — 원 단위 그대로(종전 zfPriceRange 한 값 반올림 · 「월 6만」 ← 60,160원)
   const parts = [side(f['증액'], '올리면'), side(f['감액'], '내리면')].filter(Boolean);
   if(!parts.length) return '';
   return `<div class="hu-ug-sub zf-maxconv"${f.text ? ` title="${zfAttr(f.text)}"` : ''}>공고문 최대 전환 · 보증금 ${parts.join(' / ')}</div>`;
@@ -13350,7 +13357,7 @@ function zfMaxConvHtml(u){
 
 function renderHousingUnitRow(u){
   const addr = escapeHtml(u.address || '주소 정보 없음');
-  const area = u.area_sqm != null ? parseFloat(u.area_sqm).toFixed(1)+'㎡' : '-';
+  const area = u.area_sqm != null ? huAreaText(u.area_sqm) : '-';   // 🔵 2026-12-02(판 Z 2 · 원칙 37) — 저장값 소수 둘째 자리까지(묶음 줄 huAreaText 와 같은 꼴 · 종전 toFixed(1) 26.21 → 26.2)
   const deposit = huMoneyText(u.deposit, u.monthly_rent);
   const rent = huRentText(u.monthly_rent, u.deposit);
   // deposit_priority1/rent_priority1은 한 세대에 임대조건이 둘인 공고에서 채워진다
@@ -13936,8 +13943,8 @@ function renderMatchResults(rows){
     const detailRows = [];
     if(n.supply_org) detailRows.push(['공급기관', escapeHtml(n.supply_org)]);
     if(n.area_min){
-      const areaStr = parseFloat(n.area_min).toFixed(1)+'㎡' +
-        (n.area_max&&n.area_max!==n.area_min ? ' ~ '+parseFloat(n.area_max).toFixed(1)+'㎡' : '');
+      const areaStr = huAreaText(n.area_min) +   // 🔵 판 Z 3 — 저장값 둘째 자리(종전 toFixed(1))
+        (n.area_max&&n.area_max!==n.area_min ? ' ~ '+huAreaText(n.area_max) : '');
       detailRows.push(['단지 전용면적', areaStr]);
     }
     if(n.total_units) detailRows.push([zfUnitsLabel(n.source), zfUnitsCell(n.source, n.total_units, cardId)]);
@@ -17864,9 +17871,9 @@ function zf12Price(){
     const card = el.closest('.hcard'), l2 = card && card.querySelector('.zf12-l2');
     const parts = [];
     // 🔵 2026-12-02(우편함 「표시층 — 판 Y」 1 · 원칙 37 · 다운님 승인 2026-12-02 09:19) — 매칭 카드(#match-result)는 금액을 원 단위 그대로(단위만 만으로 바꿈 · 내림·올림 0):
-    //    「9만 3,980원~54만 9,400원」 · 만 원 아래가 0이면 「55만원」(manwonText — 자격 값과 같은 꼴). 공고 탭 카드는 종전 줄임 그대로(요청서 범위 — 매칭 카드만).
+    //    「9만 3,980원~54만 9,400원」 · 만 원 아래가 0이면 「55만원」(manwonText — 자격 값과 같은 꼴). 판 Z(같은 날)에 공고 탭 카드도 같은 꼴로 넓혔다.
     //    금액 하나(「9만 3,980원」)마다 줄바꿈 없는 칸(.zf12-wp)으로 두고 그 사이에서만 줄을 바꾼다(한 줄 말줄임으로 월세가 잘려 안 보이지 않게).
-    const won = !!el.closest('#match-result');
+    const won = true;   // 🔵 2026-12-02(판 Z 1 · 다운님 승인 11:01) — 공고 탭 카드도 원 단위(종전 매칭 카드만 · #match-result 갈래 걷음)
     const wonR = (a, b) => (b == null || Number(a) === Number(b)) ? manwonText(a) : manwonText(a) + '~' + manwonText(b);
     if(s.deposit_min != null) parts.push('보증금 ' + (won ? wonR(s.deposit_min, s.deposit_max) : zfPriceRange(s.deposit_min, s.deposit_max, 10000, 0, '만', true)));
     if(s.rent_min != null) parts.push((Number(s.rent_min) === 0 && Number(s.rent_max) === 0) ? '월세 없음' : '월 ' + (won ? wonR(s.rent_min, s.rent_max) : zfPriceRange(s.rent_min, s.rent_max, 10000, 1, '만', true)));
