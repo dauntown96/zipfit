@@ -10,3 +10,8 @@
   요청서 정규식(`\d{1,2}[.:시]\d{0,2}\s*[~∼-]`) 그대로면 날짜 범위 9행(「’26.12.01.~02」 등)이 걸려 좁혔다 · 12-02 값 0(열린 접수 행 237 · 시각 꼴 192). SIMULATE=hm_unread(「10.15~16.45」 한 행 → 1).
 - `.github/workflows/health-screen.yml` — simulate 선택지 route_gap_hm · hm_unread.
 - 할 일 2(커트라인 RPC 같은 LH 행 사본 · 12쌍 24행 · 4카드 …21008 · …21054 · …21055 · …21133) — 사본 걷기는 화면 글자를 바꿔(● 표지가 화면 rs[0].unit_types = RPC 동률 순서에 기대 · 단순 걷기는 …21008 구미옥계 46형 ● 하나 사라짐 · unit_types 합치기는 …21055 · …21133 에 ● 생김) 요청서 멈춤대로 고치지 않음 — 안만 회신.
+
+## zipfit-backup (같은 회차)
+
+- 할 일 5 `scripts/drill_origin.py` — 복원 리허설 원천 대조 `rls_md5` · `anon_grants_md5` 의 `string_agg(… order by 1)`(상수 — 정렬 없음)을 이름순(`collate "C"`)으로. 11-23 · 12-01 리허설 「다름(참고)」의 원인 = 셈식(원천 실측: 옛 셈 = 12-01 `.dump-origin.json` 값 · 이름순 셈과 다름 · 스텁 `anon` 이름 같음). 참고 축 그대로. zipfit-backup PR #50(squash b166752).
+- 할 일 6 백업 경보 ④(생존 신호 🟢가 지난 경보 이슈 닫기)는 11-30 zipfit-backup PR #49(`heartbeat_close.py`)로 이미 있음 · ③(장부에 지운 id)은 zipfit DDL · 키트 · 생존 신호 세 곳이라 안만 회신.
