@@ -139,15 +139,18 @@ AS $function$
     from m where m.rk = 1
   ),
   pick as (
+    -- 🔵 2026-12-02(마흔다섯째 4) — 합친 배열의 같은 값은 처음 나온 자리 하나만(순서 유지 distinct · …21055 「26(A)」×2 · …21133 「26」×2).
+    --   화면 ● 는 집합(zfUnitKey)이고 대표 고르기(zfCutoffPick)는 앞에서부터 첫 맞음이라 첫 자리를 지키면 글자 변화 0.
     select k.*,
-           k.unit_types || coalesce(array(
+           array(select z.t from unnest(k.unit_types || coalesce(array(
              select u.t from (
                select x.t, min(o.cp) as ocp, min(x.i) as oi
                from pick1 o cross join lateral unnest(o.unit_types) with ordinality x(t, i)
                where o.aid = k.aid and o.pan_id = k.pan_id and o.sbd_lgo_no = k.sbd_lgo_no and o.ltst_nm = k.ltst_nm and o.rqs_tp_nm = k.rqs_tp_nm
                  and o.cp > 1 and x.t is not null and not (x.t = any (k.unit_types))
                group by x.t) u
-             order by u.ocp, u.oi), '{}'::text[]) as ut
+             order by u.ocp, u.oi), '{}'::text[])) with ordinality z(t, i)
+                 where z.t is not null group by z.t order by min(z.i)) as ut
     from pick1 k where k.cp = 1
   ),
   hist as (
