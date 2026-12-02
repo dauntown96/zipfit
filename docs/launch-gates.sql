@@ -131,7 +131,9 @@ from (
       'human_fail_runs_7d', (select count(*) from r where kind = 'ops' and luf_warn and not luf_blind),
       'last_human_fail_kst', (select to_char(max(run_at) at time zone 'Asia/Seoul', 'MM-DD HH24:MI') from r where kind = 'ops' and luf_warn and not luf_blind),
       'last_human_event_kst', (select max(substring(f.reason from '마지막 ([0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}) KST'))
-                                 from ops_health_findings f where f.kind = 'ops' and f.item = 'list_user_fail' and f.run_at > now() - interval '7 days'),
+                                 from ops_health_findings f where f.kind = 'ops' and f.item = 'list_user_fail' and f.run_at > now() - interval '7 days'
+                                  -- 2026-12-02(마흔일곱째 1) — main 운영 실행 기록만(브랜치·시험 실행 findings 제외)
+                                  and exists (select 1 from ops_health_runs h where h.kind = f.kind and h.run_at = f.run_at and h.ref = 'main' and h.simulate is null)),
       'blind_7d', (select count(*) from r where kind = 'ops' and luf_blind),
       'last_blind_kst', (select to_char(max(run_at) at time zone 'Asia/Seoul', 'MM-DD HH24:MI') from r where kind = 'ops' and luf_blind)
     ) as g4,

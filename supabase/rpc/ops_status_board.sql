@@ -116,12 +116,17 @@ begin
     -- 🔵 2026-11-22(우편함 「코드·운영 — 다섯째 묶음」 4 · 순위 38) — health.screen_stall: 14일 안 마지막 「화면 점검 감시 시한 멈춤」
     --   (ops_health_findings item 'runner' · kind 'screen' · reason 에 「마지막 자리: …」 — screen-check.mjs 감시 시한이 적고 screen-finish 가 싣는다)
     --   {run_at, stage(「마지막 자리: 」 뒤 글자), run_url, ok_after(그 뒤 화면 점검 통과 실행 있음)} · 없으면 null. 화면이 이 칸을 쓰는 일은 표시층 다음 판.
+    -- 🔵 2026-12-02(우편함 「코드·운영 — 마흔일곱째」 1) — 운영 실행(ref 'main' ∧ simulate 없음)만 센다: 멈춤 기록은 같은 run_at 의 실행 행이 main 운영 실행인 것만 ·
+    --   ok_after 도 main 운영 실행만(마흔여섯째부터 브랜치·PR·시험 실행도 ops_health_runs/findings 에 남는다 — 가지 실패가 상태판에 「멈춤」으로 뜨지 않게).
     'screen_stall', (select jsonb_build_object('run_at', f.run_at,
                                                'stage', nullif(btrim(substring(f.reason from '마지막 자리:\s*(.*)$')), ''),
                                                'run_url', f.run_url,
-                                               'ok_after', exists (select 1 from public.ops_health_runs r where r.kind = 'screen' and r.ok and r.run_at > f.run_at))
+                                               'ok_after', exists (select 1 from public.ops_health_runs r where r.kind = 'screen' and r.ok and r.run_at > f.run_at
+                                                                     and r.ref = 'main' and r.simulate is null))
                        from public.ops_health_findings f
                       where f.kind = 'screen' and f.item = 'runner' and f.reason ~ '마지막 자리:' and f.run_at > now() - interval '14 days'
+                        and exists (select 1 from public.ops_health_runs h where h.kind = f.kind and h.run_at = f.run_at
+                                      and h.ref = 'main' and h.simulate is null)
                       order by f.run_at desc limit 1))
     into v_health;
 
