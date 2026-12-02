@@ -534,16 +534,34 @@ end
 $function$;
 
 -- 시험(파일 안 하위 트랜잭션 — 끝에 일부러 예외를 던져 그 안 쓰기를 모두 되돌린다 · check · apply 둘 다 운영 값 변화 0).
---   대상 카드(wave_cutoff_targets) 하나를 골라 맞음 한 줄을 넣고: (가) 켜기 거짓 → #마감 몫 0 (나) 켜기 참 → waiting 몫 1 (다) ⚠️ 선순위 마감 정책 행을 쓰면 → 그 몫 dropped.
---   대상이 하나도 없는 날은 건너뛴다(알림만). pg_net 요청 · 발송 기록도 같은 하위 트랜잭션이라 함께 되돌려진다.
+--   대상 카드(wave_cutoff_targets) 하나에 맞음 한 줄을 넣고: (가) 켜기 거짓 → #마감 몫 0 (나) 켜기 참 → waiting(또는 sent) 몫 1 (다) ⚠️ 선순위 마감 정책 행을 쓰면 → dropped.
+--   그날 대상이 없으면(12-02 낮 — 데이터 쓰기 회차가 …21118 · …20997 둘째 창을 걷음) 같은 하위 트랜잭션 안에서 열린 LH 매입 카드 하나에
+--   「끝난 첫 창 + 다가올 둘째 창」 경로 둘을 만들어 대상을 세운다(카드 접수 기간 · 경로 · ⚠️ 행도 그 안에서만 바꾼다 — 모두 되돌림).
+--   pg_net 요청 · 발송 기록도 같은 하위 트랜잭션이라 함께 되돌려진다. 세울 카드조차 없으면 알림만(시험 건너뜀).
 DO $$
-declare v_aid text; v_key text; a int; b int; c text; begin
-  select t.announcement_id into v_aid from public.wave_cutoff_targets() t order by t.announcement_id limit 1;
-  if v_aid is null then raise notice '마흔다섯째 #마감 시험 — 대상 카드 0 · 건너뜀'; return; end if;
-  v_key := v_aid || ' #마감';
+declare v_aid text; v_key text; a int; b int; c text; d date := (now() at time zone 'Asia/Seoul')::date; v_made boolean := false; begin
   begin
+    select t.announcement_id into v_aid from public.wave_cutoff_targets() t order by t.announcement_id limit 1;
+    if v_aid is null then
+      select x.announcement_id into v_aid from public.get_announcements_deduped() x
+       where x.housing_type like '%매입%' and x.apply_end >= d and x.apply_start is not null and x.apply_period_check is not true and x.source = 'LH'
+       order by x.announcement_id limit 1;
+      if v_aid is not null then
+        update public.announcements set apply_start = d - 5, apply_end = d + 10 where announcement_id = v_aid;
+        delete from public.announcement_apply_routes r using public.announcements a, public.announcements b
+         where b.announcement_id = v_aid and public.announcement_dedup_key(a.title) = public.announcement_dedup_key(b.title) and r.announcement_id = a.announcement_id;
+        insert into public.announcement_apply_routes (announcement_id, policy_id, route, start_date, end_date, phase_text, period_text, sort_order, extracted_by)
+        select v_aid, (select p.id from public.announcement_policies p where p.announcement_id = v_aid order by p.seq limit 1), x.r, x.s, x.e, x.ph, '시험', x.o, '시험'
+          from (values ('현장', d - 3, d - 2, '1순위 (시험)', 1::smallint), ('현장', d + 5, d + 6, '2순위 (시험)', 2::smallint)) x(r, s, e, ph, o);
+        delete from public.announcement_policies p where p.announcement_id = v_aid and p.category like '⚠️%선순위%마감%';
+        select t.announcement_id into v_aid from public.wave_cutoff_targets() t where t.announcement_id = v_aid;
+        v_made := true;
+      end if;
+    end if;
+    if v_aid is null then raise exception 'ZIPFIT_TEST_ROLLBACK'; end if;
+    v_key := v_aid || ' #마감';
     insert into public.lh_cutoff_notice_matches (announcement_id, bbs_sn, bbs_tl, dep_nm, posted_on, link_url)
-    values (v_aid, 'TEST-CUT', '[시험] 입주자 모집 마감 안내', null, (now() at time zone 'Asia/Seoul')::date, null) on conflict do nothing;
+    values (v_aid, 'TEST-CUT', '[시험] 입주자 모집 마감 안내', null, d, null) on conflict do nothing;
     update public.analysis_dispatch_config set cutoff_notice_enabled = false where id = 1;
     perform public.analysis_dispatch_tick(false);
     select count(*) into a from public.analysis_dispatch_queue where group_key = v_key and state = 'waiting';
@@ -558,8 +576,9 @@ declare v_aid text; v_key text; a int; b int; c text; begin
   exception when raise_exception then
     if sqlerrm <> 'ZIPFIT_TEST_ROLLBACK' then raise; end if;
   end;
+  if v_aid is null then raise notice '마흔다섯째 #마감 시험 — 세울 카드 0 · 건너뜀'; return; end if;
   if a <> 0 or b <> 1 or coalesce(c, '') <> 'dropped' then
-    raise exception 'GUARD #마감 시험 — 거짓 % (기대 0) · 참 % (기대 1) · ⚠️ 뒤 % (기대 dropped) · 카드 %', a, b, c, v_aid;
+    raise exception 'GUARD #마감 시험 — 거짓 % (기대 0) · 참 % (기대 1) · ⚠️ 뒤 % (기대 dropped) · 카드 % · 세움 %', a, b, c, v_aid, v_made;
   end if;
-  raise notice '마흔다섯째 #마감 시험 통과 — 카드 % · 거짓 0 · 참 1 · ⚠️ 뒤 dropped', v_aid;
+  raise notice '마흔다섯째 #마감 시험 통과 — 카드 % · 세움 % · 거짓 0 · 참 1 · ⚠️ 뒤 dropped', v_aid, v_made;
 end $$;
