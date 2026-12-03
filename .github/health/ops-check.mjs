@@ -1913,6 +1913,74 @@ try {
   add('gh_notice_match', 'GH 마감 공지 ↔ 카드 맞춤(셈)', 'info', String(e).slice(0, 200), 'gh_notice_card_matches() 를 읽는다(적용 전이면 함수 없음 · 실패면 ℹ️)')
 }
 
+// [rent_verdict_gap] 분석 국면 D 셈(2026-12-02 · 우편함 「코드·운영 — 쉰째」 1) — ㎡당 판정어 문턱(화면 index.html ZF_RENT_SMALL_N — 사본 0 · 여기서 읽는다)을
+//    못 받는 시·도 묶음(스냅숏 zipfit_ops.rent_sqm_quartiles · 시·도 행 · n_open > 0 ∧ n < 문턱) 수 · 그중 닫힌 1년 미분석 대표(같은 시·도 × 표준 유형 —
+//    스냅숏 셈 rent_sqm_quartiles_refresh 와 같은 규칙: housing_type_map std_type · 옛 시·도 이름 → 지금 이름 · 같은 제목 키 ∧ 같은 마감 구성원에 완료 계열 분석 없음 ·
+//    묶음 첨부 > 0 · 취소공고 뺌)로 문턱까지 채울 수 있는 묶음 수 · 그 묶음의 모자란 합. ℹ️ 셈만(판정 0 · HARD 밖) · 문턱을 index.html 에서 못 읽으면 ⚠️(점검 불능).
+//    SIMULATE=rent_verdict_gap 이면 가짜 묶음 하나(채울 수 있음)를 더한다.
+try {
+  const m = /const\s+ZF_RENT_SMALL_N\s*=\s*(\d+)\s*;/.exec(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'))
+  if (!m) throw new Error('index.html 에서 ZF_RENT_SMALL_N 을 못 읽음(이름·꼴이 바뀌면 이 점검도 고친다)')
+  const N = Number(m[1])
+  const rows = await sqlRead(`with d as (select (now() at time zone 'Asia/Seoul')::date as today),
+    g as (select housing_type_std t, sido_nm s, n from zipfit_ops.rent_sqm_quartiles where sido_nm is not null and n_open > 0 and n < ${N}),
+    l as materialized (select x.announcement_id, x.source, x.housing_type, x.apply_end, x.sido_nm
+                         from public.get_announcements_deduped() x, d where x.apply_end >= d.today - 365 and x.apply_end < d.today),
+    k as materialized (select a.announcement_id, public.announcement_dedup_key(a.title) dk, a.apply_end, a.attachment_urls
+                         from public.announcements a, d
+                        where a.title is not null and a.hidden_from_listing is not true and a.apply_end >= d.today - 365 and a.apply_end < d.today),
+    kg as (select k.dk, k.apply_end,
+                  sum(case when jsonb_typeof(k.attachment_urls) = 'array' then jsonb_array_length(k.attachment_urls) else 0 end) att,
+                  bool_or(aa.status is not null and public.analysis_status_done(aa.status)) done
+             from k left join public.announcement_analysis aa on aa.announcement_id = k.announcement_id group by 1, 2),
+    c as (select l.announcement_id, coalesce(m.std_type, nullif(l.housing_type, '')) t,
+                 nullif(array_to_string(case when t.a[1] in ('광주광역시', '전라남도') then array['전남광주통합특별시'] || t.a[2:]
+                                             when t.a[1] = '강원도' then array['강원특별자치도'] || t.a[2:]
+                                             when t.a[1] = '전라북도' then array['전북특별자치도'] || t.a[2:] else t.a end, ' '), '') s
+            from l join k me on me.announcement_id = l.announcement_id
+            join kg on kg.dk = me.dk and kg.apply_end = l.apply_end
+            left join public.housing_type_map m on m.source_table = 'announcements' and m.source = l.source and m.housing_type = l.housing_type
+            cross join lateral (select regexp_split_to_array(btrim(coalesce(l.sido_nm, '')), '\\s+') a) t
+           where me.dk not like '[취소공고]%' and not kg.done and kg.att > 0)
+    select g.t, g.s, g.n, count(c.announcement_id)::int cand from g left join c on c.t = g.t and c.s = g.s group by 1, 2, 3 order by 1, 2`)
+  if (process.env.SIMULATE === 'rent_verdict_gap') rows.push({ t: 'SIMULATE', s: 'SIMULATE', n: 1, cand: N })
+  const need = r => N - Number(r.n)
+  const fill = rows.filter(r => Number(r.cand) >= need(r))
+  add('rent_verdict_gap', '㎡당 판정어 문턱 못 받는 열린 시·도 묶음 · 채울 수 있는 묶음(셈)', 'info',
+    `문턱 ${N}(index.html) · 묶음 ${rows.length} · 채울 수 있음 ${fill.length}(모자란 합 ${fill.reduce((a, r) => a + need(r), 0)}) · 전체 모자란 합 ${rows.reduce((a, r) => a + need(r), 0)}` +
+      (fill.length ? ' · ' + fill.slice(0, 8).map(r => `${r.s} ${r.t} ${r.n}+${need(r)}/${r.cand}`).join(', ') : ''),
+    'ℹ️ 셈만 — 묶음 = 스냅숏 시·도 행 n_open > 0 ∧ n < 문턱 · 후보 = 마감 1년 안 닫힌 미분석 대표(같은 시·도 × 표준 유형 · 묶음 첨부 > 0) · 「n+모자람/후보」 · 문턱은 index.html ZF_RENT_SMALL_N 을 읽는다(못 읽으면 ⚠️)')
+} catch (e) {
+  addBlind('rent_verdict_gap', '㎡당 판정어 문턱 셈 — 점검 불능', 'warn', String(e).slice(0, 200), 'index.html ZF_RENT_SMALL_N · zipfit_ops.rent_sqm_quartiles 를 읽는다(못 읽으면 ⚠️)')
+}
+
+// [round_gap_open] 지난 회차 빈칸(2026-12-02 · 우편함 「코드·운영 — 쉰째」 2) — announcement_round_links 로 열린 카드(뒤 회차 마감 ≥ 오늘 KST ∧ 숨김 아님 —
+//    목록 함수를 부르지 않아 점검 시간을 아낀다 · 링크 행은 분석 묶음이 대표끼리 잇는다)에 이어진 앞 회차 중 미분석.
+//    덮임 = 앞 회차 자신 · 같은 마감 ∧ 같은 제목 키 구성원에 완료 계열 분석(소급 포함) · 또는 MYHOME 행이면 url panId 가 가리키는 LH 행에 완료 계열 분석
+//    (19371_1·_2 → …19101). ℹ️ 셈만(판정 0 · HARD 밖) · 값에 공고 id. SIMULATE=round_gap_open 이면 가짜 id 하나.
+try {
+  const [x] = await sqlRead(`with d as (select (now() at time zone 'Asia/Seoul')::date as today),
+    o as (select r.earlier_announcement_id e, r.later_announcement_id l from public.announcement_round_links r
+            join public.announcements la on la.announcement_id = r.later_announcement_id, d
+           where la.apply_end >= d.today and la.hidden_from_listing is not true),
+    v as (select o.e, o.l,
+                 exists (select 1 from public.announcement_analysis aa where aa.announcement_id = o.e and public.analysis_status_done(aa.status))
+              or exists (select 1 from public.announcements g join public.announcement_analysis aa on aa.announcement_id = g.announcement_id
+                          where g.apply_end = ea.apply_end and public.analysis_status_done(aa.status)
+                            and public.announcement_dedup_key(g.title) = public.announcement_dedup_key(ea.title))
+              or (ea.source = 'MYHOME' and exists (select 1 from public.announcement_analysis aa
+                          where aa.announcement_id = substring(ea.url from '[?&]panId=([0-9]+)') and public.analysis_status_done(aa.status))) as done
+            from o join public.announcements ea on ea.announcement_id = o.e)
+    select coalesce(json_agg(json_build_object('e', v.e, 'l', v.l) order by v.e) filter (where not v.done), '[]'::json) gap, count(*)::int n from v`)
+  const gap = [...(x.gap || [])]
+  if (process.env.SIMULATE === 'round_gap_open') gap.push({ e: 'SIMULATE_ROUND', l: 'SIMULATE' })
+  add('round_gap_open', '열린 카드의 앞 회차 미분석(셈)', 'info',
+    `앞 회차 미분석 ${gap.length}${gap.length ? ': ' + gap.slice(0, 8).map(g => `${g.e}→${g.l}`).join(', ') : ''} · 이어진 앞 회차 ${x.n}`,
+    'ℹ️ 셈만 — announcement_round_links 앞 → 뒤(마감 ≥ 오늘 ∧ 숨김 아님) · 덮임 = 자신·같은 제목 키 ∧ 같은 마감 구성원 완료 계열(소급 포함) · MYHOME 은 url panId 의 LH 행')
+} catch (e) {
+  add('round_gap_open', '열린 카드의 앞 회차 미분석(셈)', 'info', String(e).slice(0, 200), 'announcement_round_links 를 읽는다(실패면 ℹ️)')
+}
+
 // ⑱ 비밀값 만료(2026-10-17 · 우편함 「코드·운영 — 인스턴스 지표 정기 기록 · Vault 밖 만료 표 · 비밀값 30일 전 ⚠️ …」 3) — zipfit_ops.secret_expiry_list() 한 정의
 //    (Vault 설명칸 「expires=…」 + Vault 밖 표 zipfit_ops.secret_expiry_external · 관리자 상태판 secrets 와 같다)를 읽는다.
 //    날짜 있는 것 중 남은 날 ≤ 30 = ⚠️(이름·날짜) · 지난 것 = ❌(안 멈춤 — gate.mjs HARD 밖) · 설명칸 꼴이 없는 Vault 비밀(missing) = ⚠️.
@@ -2303,6 +2371,8 @@ if (process.env.SIMULATE === 'notify') add('simulate', '시험 — 알림 확인
 //    + 실행 요약 1행(통과 포함) public.ops_health_runs(1-C 3) — 발송(ops_dispatch_log)했는데 요약이 없으면 그 실행은 관리 API를 못 썼다.
 //    claude.ai 가 SQL 한 줄로 본다: select * from ops_health_findings order by run_at desc, id; · select * from ops_health_runs order by run_at desc;
 //    기록이 실패하면 ⚠️ 경고 하나를 더한다(판정은 결과 파일·이슈가 그대로 낸다 — DB 를 못 읽은 실행이면 기록도 못 한다).
+//    🔵 2026-12-02(우편함 「코드·운영 — 쉰한째」 1) — ℹ️(info) 항목도 result 'info' 행으로 남는다(보관 7일 · 함수 ops_health_record 가 가른다 — 이 스크립트는 그대로 전 항목을 넘긴다).
+//    ℹ️ 값 보기: select run_at, item, reason from ops_health_findings where result = 'info' order by run_at desc, item;
 {
   const run_url = process.env.GITHUB_SERVER_URL && process.env.GITHUB_RUN_ID
     ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : null
