@@ -3366,7 +3366,8 @@ function zfRoutesReadyMark(){
   zfFillWinSlots();   // 검은 상자 「접수기간」 기본 창(2026-10-19)
   zfLoadWaveNotes();   // 🔵 2026-10-22 — 둘째 이후 창 카드의 「차수 대상」 ⚠️ 행(후보 카드가 있을 때만 한 요청)
   // 🔵 2026-10-16 — 지금 창 끝(zfRouteCurEnd)이 생긴 카드도 다시 그린다(알약 「이번 차수 마감 D-n」 · 마감임박).
-  const changed = rows.some((n, i) => applyWindowState(n) !== before[i] || !!zfRouteCurEnd(n) || zfRouteSchedHit(n));
+  const changed = rows.some((n, i) => applyWindowState(n) !== before[i] || !!zfRouteCurEnd(n) || zfRouteSchedHit(n))
+    || (document.getElementById('noticeSearchScopeSel')?.value === 'all' && !!(document.getElementById('noticeSearchInput')?.value || '').trim());   // 경로 행 검색(zfRouteSearchText)이 곁 데이터 뒤에 맞는다
   if(changed && noticeLoaded) applyNoticeFiltersAndRender(noticePage);
   if(changed) zfRerenderRecIfVisible();
 }
@@ -4782,6 +4783,10 @@ function zfBuildingLabel(buildingName, blockCount){
   return escapeHtml(name) + (blocks >= 2 ? ` 외 ${blocks - 1}개 단지` : '');
 }
 
+function zfRouteSearchText(n){
+  if(!zfSide.routesReady) return [];
+  return zfRoutesForCard(zfDedupKey(n['공고명'] ?? n.title), n['apply_end']).flatMap(r => [r.site_text, r.phase_text, r.period_text, r.place_text]);
+}
 function searchFilterNotices(list, query, scope){
   const q = (query || '').trim().toLowerCase();
   if(!q) return list;
@@ -4801,8 +4806,10 @@ function searchFilterNotices(list, query, scope){
       .concat(zfRegionAliases(n['sido_nm'], n['sigungu_nm']))
       .filter(Boolean).join(' ').toLowerCase();
     if(scope === 'title-region') return titleMatch || regionText.includes(q);
-    // scope === 'all': 제목+지역+공급기관+주택유형+공급형태
+    // scope === 'all': 제목+지역+공급기관+주택유형+공급형태 + 접수 경로 행 원문(2026-12-03 판 F 남은 ② 「검색에 경로 일정 조각」)
+    //    — 카드 회차 경로 행(zfRoutesForCard · 이미 받은 곁 데이터 · 새 요청 0)의 단지·차수·기간·장소 원문 글자. 곁 데이터가 오기 전이면 종전 그대로.
     const otherText = [n['공급기관'], n['공급유형'], n['supply_form']]
+      .concat(zfRouteSearchText(n))
       .filter(Boolean).join(' ').toLowerCase();
     return titleMatch || regionText.includes(q) || otherText.includes(q);
   });
