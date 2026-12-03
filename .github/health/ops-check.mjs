@@ -13,6 +13,7 @@ import { SH_RUN_SQL, judgeShRun } from './sh-run.mjs'
 import { BACKLOG_SQL, judgeBacklog } from './collect-backlog.mjs'
 import { HARD, splitFailed } from './gate.mjs'
 import { lhGoneSql, judgeLhGone } from './lh-gone.mjs'
+import { sampleSql as lhAliveSql, measure as lhAliveMeasure, judgeAlive as judgeLhAlive } from './lh-page-alive.mjs'
 import { waveNoticeSql, judgeWaveNotice } from './wave-notice.mjs'
 import { LH_LEASE_MATCH_SQL, judgeLhLeaseMatch } from './lh-lease-match.mjs'
 import { chainMatchSql, judgeChainMatch } from './chain-match.mjs'
@@ -1716,6 +1717,26 @@ try {
   add('lh_closed_attach_empty', '닫힌 LH 공고 첨부 목록 빔(셈)', 'info', '셈 불능: ' + String(e).slice(0, 160), '공고 표를 읽는다(실패면 ℹ️)')
 }
 
+// (53) 닫힌 LH 공고 페이지 생존 표본(2026-12-03 · 우편함 「코드·운영 — 쉰다섯째」 5 · ℹ️ 셈만 · HARD 밖) — 규칙·표본·표지는 lh-page-alive.mjs 머리 주석.
+//    main ∧ KST 10시 뒤 ∧ 오늘 기록 0 인 실행에서만 GET(하루 한 번 · 표본 6쪽 · 사이 4초 ≈ 25초) · 그 밖 실행은 항목을 내지 않는다(DB 읽기 1번).
+//    (51) lh_closed_attach_empty 와 합치지 않는다 — 그쪽은 DB 셈(GET 0 · 매 실행), 이쪽은 바깥 GET(하루 한 번)이라 주기·부하가 다르다.
+//    SIMULATE=lh_closed_page_alive 면 GET 없이 가짜 사라짐 하나로 낸다(가지 실행 포함).
+try {
+  const sim = process.env.SIMULATE === 'lh_closed_page_alive'
+  const kstHour = (hourUtc + 9) % 24
+  if (sim || (process.env.GITHUB_REF_NAME === 'main' && kstHour >= 10)) {
+    const [x] = await sqlRead(lhAliveSql())
+    const j0 = x.j
+    if (sim || Number(j0.done) === 0) {
+      const m = sim ? { results: [{ id: 'SIMULATE', http: 200, status: null }], stopped: null } : await lhAliveMeasure(j0.pick || [])
+      const j = judgeLhAlive({ closed: j0.closed, ...m })
+      add('lh_closed_page_alive', '닫힌 LH 공고 페이지 생존 표본(하루 한 번)', 'info', j.value, j.rule)
+    }
+  }
+} catch (e) {
+  add('lh_closed_page_alive', '닫힌 LH 공고 페이지 생존 표본(하루 한 번)', 'info', '셈 불능: ' + String(e).slice(0, 160), '공고 표 · ops_health_findings 를 읽고 LH 공고 페이지를 GET 한다(실패면 ℹ️)')
+}
+
 // (52) 원문 소득표 금액 ↔ 도시근로자 기준표 가장 큰 통계 연도(2026-11-25 · 우편함 「코드·운영 — 스물다섯째」 5 · ℹ️ 셈만 · HARD 밖) — income-year.mjs.
 try {
   const [x] = await sqlRead(INCOME_ROWS_SQL), [u] = await sqlRead(URBAN_TOP_SQL)
@@ -1918,12 +1939,13 @@ try {
 //    스냅숏 셈 rent_sqm_quartiles_refresh 와 같은 규칙: housing_type_map std_type · 옛 시·도 이름 → 지금 이름 · 같은 제목 키 ∧ 같은 마감 구성원에 완료 계열 분석 없음 ·
 //    묶음 첨부 > 0 · 취소공고 뺌)로 문턱까지 채울 수 있는 묶음 수 · 그 묶음의 모자란 합. ℹ️ 셈만(판정 0 · HARD 밖) · 문턱을 index.html 에서 못 읽으면 ⚠️(점검 불능).
 //    SIMULATE=rent_verdict_gap 이면 가짜 묶음 하나(채울 수 있음)를 더한다.
+//    🔵 2026-12-03(우편함 「코드·운영 — 쉰다섯째」 1) — 매입임대 묶음은 뺀다: 화면이 매입에 ㎡당 판정어를 달지 않는다(B′ · #1425 · index.html `tk !== '매입임대'`) — 문턱을 채워도 판정어가 생기지 않는다.
 try {
   const m = /const\s+ZF_RENT_SMALL_N\s*=\s*(\d+)\s*;/.exec(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'))
   if (!m) throw new Error('index.html 에서 ZF_RENT_SMALL_N 을 못 읽음(이름·꼴이 바뀌면 이 점검도 고친다)')
   const N = Number(m[1])
   const rows = await sqlRead(`with d as (select (now() at time zone 'Asia/Seoul')::date as today),
-    g as (select housing_type_std t, sido_nm s, n from zipfit_ops.rent_sqm_quartiles where sido_nm is not null and n_open > 0 and n < ${N}),
+    g as (select housing_type_std t, sido_nm s, n from zipfit_ops.rent_sqm_quartiles where sido_nm is not null and n_open > 0 and n < ${N} and housing_type_std <> '매입임대'),
     l as materialized (select x.announcement_id, x.source, x.housing_type, x.apply_end, x.sido_nm
                          from public.get_announcements_deduped() x, d where x.apply_end >= d.today - 365 and x.apply_end < d.today),
     k as materialized (select a.announcement_id, public.announcement_dedup_key(a.title) dk, a.apply_end, a.attachment_urls
@@ -1947,11 +1969,27 @@ try {
   const need = r => N - Number(r.n)
   const fill = rows.filter(r => Number(r.cand) >= need(r))
   add('rent_verdict_gap', '㎡당 판정어 문턱 못 받는 열린 시·도 묶음 · 채울 수 있는 묶음(셈)', 'info',
-    `문턱 ${N}(index.html) · 묶음 ${rows.length} · 채울 수 있음 ${fill.length}(모자란 합 ${fill.reduce((a, r) => a + need(r), 0)}) · 전체 모자란 합 ${rows.reduce((a, r) => a + need(r), 0)}` +
+    `문턱 ${N}(index.html) · 매입 제외(B′ · #1425) · 묶음 ${rows.length} · 채울 수 있음 ${fill.length}(모자란 합 ${fill.reduce((a, r) => a + need(r), 0)}) · 전체 모자란 합 ${rows.reduce((a, r) => a + need(r), 0)}` +
       (fill.length ? ' · ' + fill.slice(0, 8).map(r => `${r.s} ${r.t} ${r.n}+${need(r)}/${r.cand}`).join(', ') : ''),
-    'ℹ️ 셈만 — 묶음 = 스냅숏 시·도 행 n_open > 0 ∧ n < 문턱 · 후보 = 마감 1년 안 닫힌 미분석 대표(같은 시·도 × 표준 유형 · 묶음 첨부 > 0) · 「n+모자람/후보」 · 문턱은 index.html ZF_RENT_SMALL_N 을 읽는다(못 읽으면 ⚠️)')
+    'ℹ️ 셈만 — 묶음 = 스냅숏 시·도 행 n_open > 0 ∧ n < 문턱 · 매입임대 뺌(판정어 없음 — B′ · #1425) · 후보 = 마감 1년 안 닫힌 미분석 대표(같은 시·도 × 표준 유형 · 묶음 첨부 > 0) · 「n+모자람/후보」 · 문턱은 index.html ZF_RENT_SMALL_N 을 읽는다(못 읽으면 ⚠️)')
 } catch (e) {
   addBlind('rent_verdict_gap', '㎡당 판정어 문턱 셈 — 점검 불능', 'warn', String(e).slice(0, 200), 'index.html ZF_RENT_SMALL_N · zipfit_ops.rent_sqm_quartiles 를 읽는다(못 읽으면 ⚠️)')
+}
+
+// [table_cells_fill] 정책 행 원문 표 격자 칸(2026-12-03 · 우편함 「코드·운영 — 쉰여섯째」 2) — announcement_policies.table_cells 채운 행 수 ·
+//    그중 public.table_cells_problems(table_cells, content_raw) 가 빈 배열이 아닌 행(덮임 구멍·겹침·격자 밖 · 칸 글자가 content_raw 에 없음 · 모양).
+//    ℹ️ 셈만(판정 0 · HARD 밖) · 값에 걸린 행 id 앞 8자(최대 5) · 검사는 채운 행에만 돈다(NULL 행 0 비용). 칸·함수가 없으면(적용 전) ℹ️ 셈 불능.
+try {
+  const [x] = await sqlRead(`select count(*)::int filled,
+      coalesce(json_agg(json_build_object('id', left(p.id::text, 8), 'p', pr.p)) filter (where cardinality(pr.p) > 0), '[]'::json) bad
+    from public.announcement_policies p cross join lateral (select public.table_cells_problems(p.table_cells, p.content_raw) p) pr
+   where p.table_cells is not null`)
+  const bad = x.bad || []
+  add('table_cells_fill', '정책 행 원문 표 격자 칸(table_cells) 채움 · 불변식 어긋남(셈)', 'info',
+    `채움 ${x.filled} · 어긋남 ${bad.length}` + (bad.length ? ': ' + bad.slice(0, 5).map(b => `${b.id} ${b.p.join('·')}`).join(', ') : ''),
+    'ℹ️ 셈만 — 어긋남 = table_cells_problems(table_cells, content_raw) ≠ {} (구멍·겹침·격자 밖 0 · 칸 글자(공백 지움) ⊂ content_raw(공백 지움) · 칸 수 ≤ rows×cols · 모양) · 짝 규칙 = 정책 행 하나 = 원문 표 하나(표 밖 글 섞인 행은 NULL)')
+} catch (e) {
+  add('table_cells_fill', '정책 행 원문 표 격자 칸(table_cells) 채움 · 불변식 어긋남(셈)', 'info', '셈 불능: ' + String(e).slice(0, 160), 'announcement_policies.table_cells · table_cells_problems() 를 읽는다(적용 전이면 없음 · 실패면 ℹ️)')
 }
 
 // [round_gap_open] 지난 회차 빈칸(2026-12-02 · 우편함 「코드·운영 — 쉰째」 2) — announcement_round_links 로 열린 카드(뒤 회차 마감 ≥ 오늘 KST ∧ 숨김 아님 —
