@@ -105,13 +105,13 @@ begin
                       from public.ops_backup_poll p order by p.at desc limit 1),
     'list_user_fail', (select jsonb_build_object('run_at', h.run_at, 'warned', 'list_user_fail' = any(h.warned),
                                                  'value', (select f.reason from public.ops_health_findings f
-                                                            where f.run_at = h.run_at and f.item = 'list_user_fail' limit 1))
+                                                            where f.run_at = h.run_at and f.item = 'list_user_fail' and f.result in ('warn', 'fail') limit 1))
                          from public.ops_health_runs h where h.ref = 'main' and h.kind = 'ops' and h.simulate is null order by h.run_at desc limit 1),
     -- 🔵 2026-11-03(우편함 「코드·운영 — 점검 세 줄 …」 3 · 표시층 시안 회신 D2) — health.attach0: 마지막 운영 점검(main)의 attach0_unanalyzed
     --   경고 기록 문구(「… — n: id(기관 · 시작), …」 · 경고가 아니면 value = null). 관리자 상태판 「새 공급기관」 줄이 이 문구에서 수·기관을 읽는다.
     'attach0', (select jsonb_build_object('run_at', h.run_at,
                                           'value', (select f.reason from public.ops_health_findings f
-                                                     where f.run_at = h.run_at and f.item = 'attach0_unanalyzed' limit 1))
+                                                     where f.run_at = h.run_at and f.item = 'attach0_unanalyzed' and f.result in ('warn', 'fail') limit 1))
                   from public.ops_health_runs h where h.ref = 'main' and h.kind = 'ops' and h.simulate is null order by h.run_at desc limit 1),
     -- 🔵 2026-11-22(우편함 「코드·운영 — 다섯째 묶음」 4 · 순위 38) — health.screen_stall: 14일 안 마지막 「화면 점검 감시 시한 멈춤」
     --   (ops_health_findings item 'runner' · kind 'screen' · reason 에 「마지막 자리: …」 — screen-check.mjs 감시 시한이 적고 screen-finish 가 싣는다)
@@ -125,6 +125,7 @@ begin
                                                                      and r.ref = 'main' and r.simulate is null))
                        from public.ops_health_findings f
                       where f.kind = 'screen' and f.item = 'runner' and f.reason ~ '마지막 자리:' and f.run_at > now() - interval '14 days'
+                        and f.result in ('warn', 'fail')   -- 2026-12-02 쉰한째 — ℹ️ 행(result 'info')은 세지 않는다
                         and exists (select 1 from public.ops_health_runs h where h.kind = f.kind and h.run_at = f.run_at
                                       and h.ref = 'main' and h.simulate is null)
                       order by f.run_at desc limit 1))
