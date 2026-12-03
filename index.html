@@ -18031,7 +18031,7 @@ function zf12SchedBadge(card, rows){
   // 「일정 확인 필요」 — 설계 14절 규칙 5(다운님 판정 2026-11-12 ①) · 근거는 펼치면 2층 첫 자리에
   // 🔵 2026-11-23(우편함 「표시층 — 실사용 판 B 시안」 ⑤ · 판 A ⑦1) — 배지를 누르면 상세를 열고 첫 배너 줄과 같은 동작(zf12SchedGo) — 목록에서 한 번에 근거 행까지.
   const word = zf12SchedWord(rows);   // 🔵 판 U 1
-  b.insertAdjacentHTML('beforeend', `<button type="button" class="chip sel zf-chip-warn zf12-sched" aria-label="${word} — 근거 행 보기" onclick="event.stopPropagation();zf12SchedBadgeGo(this)">⚠️ ${word}</button>`);
+  b.insertAdjacentHTML('beforeend', `<button type="button" class="chip sel zf-chip-warn zf12-sched" aria-label="${word} — 근거 행 보기" onclick="event.stopPropagation();zf12SchedBadgeGo(this)"><span class="zfb-t">⚠️ ${word}</span></button>`);   // 🔵 배지 체계 — 말줄임 자리(.zfb-t · 단추 안 글자가 두 줄로 꺾이지 않게)
   const l2 = card.querySelector('.zf12-l2');
   // 🔴 2026-11-23(우편함 「표시층 — 실사용 판 A」 2 ②③ · 다운님 승인 13:06 「배너 문구 = ⚠️ 행 첫 문장 그대로」) — 종전 일괄 문장 「원문에 같은 단계 날짜가 둘 적혀 있어요」는
   //    요일만 다름 · 날짜 하나가 깨짐 · 시각만 다름(수원당수 …21119 현장접수 16시 ↔ 17시)에서 틀린 말이었다. 이제 행마다 그 ⚠️ 행 원문 첫 문장 한 줄(글자 그대로) ·
@@ -18163,8 +18163,10 @@ function zfbFit(bw, k){
     let more = bw.querySelector(':scope > .zfb-more');
     if(n > 0){
       if(!more){
-        more = document.createElement('button'); more.type = 'button'; more.className = 'chip zfb-more';
-        more.addEventListener('click', e => { e.stopPropagation(); bw.dataset.zfbOpen = '1'; zfbFit(bw); });
+        more = document.createElement('span'); more.className = 'chip zfb-more'; more.setAttribute('role', 'button'); more.tabIndex = 0;   // 다른 배지와 같은 꼴(span · role=button)
+        const open = e => { e.stopPropagation(); e.preventDefault(); bw.dataset.zfbOpen = '1'; zfbFit(bw); };
+        more.addEventListener('click', open);
+        more.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') open(e); });
       }
       more.textContent = '+' + n; more.setAttribute('aria-label', `배지 ${n}개 더 보기`);
       bw.appendChild(more);
