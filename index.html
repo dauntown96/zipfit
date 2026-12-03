@@ -234,6 +234,10 @@ details.pol-item>.policy-content{padding:0 12px 10px}
 .pol-nav::-webkit-scrollbar{display:none}
 .pol-nav button{all:unset;box-sizing:border-box;flex:none;min-height:var(--hit);padding:0 10px;border-radius:var(--r-pill);font-size:var(--t-s);font-weight:700;color:var(--ink-2);cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .pol-nav button b{font-weight:600;color:var(--ink-3)}
+.pol-nav button[aria-current="true"]{background:var(--ink);color:var(--paper)}   /* 다음 판 1 — 지금 장 */
+.pol-nav button[aria-current="true"] b{color:inherit;opacity:.8}
+.pol-nav .pol-jump{border:1px solid var(--line);margin-left:2px}   /* 다음 판 2 — 바로가기(장 탭과 테두리로 가름) */
+.pol-nav button[data-target] + .pol-jump{margin-left:8px}
 .pol-nav button:hover{background:var(--surface);color:var(--ink)}
 .pol-nav button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .pol-nav-ai{flex:none;font-size:var(--t-xs);font-weight:600;color:var(--ink-3);padding:2px 6px;border:1px solid var(--line-2);border-radius:var(--r-pill);margin-right:2px}
@@ -901,6 +905,10 @@ html[data-ui="d3"] .zf-sch .policy-content{white-space:normal;overflow-wrap:anyw
 .zf-sch-stop>summary{list-style:none;cursor:pointer;display:block}
 .hcard.zf-ana-pending :is(.zf3-dpill,.htag,.chip-row,.zf-dateline,.zf-rec-date,.zf3-route,.zf3-dl-tags,.zf-route-slot,.zf-notices-slot,.zf-dcell-date,[id^="schedule-slot-"]){display:none!important}
 .hcard.zf-ana-pending .zf-ai-lbl,.hcard.zf-ana-no .zf-ai-lbl,.zf-ai-off .zf-ai-lbl{display:none}
+/* 🔵 2026-12-02(우편함 「표시층 — 다음 판」 5 · 권장안 — 다운님 문구 승인 전 · 12-15 병합 판) — 단추는 원문으로 가는 것만 말한다(「원문 보기 →」) ·
+   AI 정리 표지(고지 · 2026-10-07 #379)는 단추 바로 앞 작은 표지로 뺐다. 링크가 분석 없음(.zf-ai-off)이면 표지도 숨긴다(:has — 종전 링크 안 숨김과 같은 조건). */
+.zf-ai-tag{display:inline-flex;align-items:center;align-self:center;font-size:var(--t-xs,12px);font-weight:600;color:var(--ink-2);border:1px solid var(--line-2);border-radius:var(--r-pill,999px);padding:1px 8px;margin-right:2px;white-space:nowrap}
+.zf-ai-tag:has(+ a.zf-ai-off){display:none}
 /* 🔵 2026-11-24(판 E 3) — 회차 추이 한 줄(「다른 회차」 머리) */
 .zf-round-trend{margin:10px 0 0;padding-top:10px;border-top:1px dashed var(--line,#e0e0d8);font-size:var(--t-xs);font-weight:600;color:var(--ink-2,#444)}
 .zf-round-cycle + .zf-round-trend{border-top:0;margin-top:2px;padding-top:0}
@@ -5948,7 +5956,7 @@ function renderSavedNotices(){
         ? `<div style="margin-top:6px">${cancelNoticeBadge(s.title||'', s.apply_end)}</div>` : ''}
       ${dateStr?`<p style="font-size:var(--t-xs);color:var(--ink-3);margin-top:4px">저장일: ${dateStr}</p>`:''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-        ${zfSafeUrl(s.url)?`<a class="detail-link" href="${zfSafeHref(s.url)}" target="_blank" data-ai-for="${zfAttr(s.id)}" data-ai-key="${zfAttr(zfDedupKey(s.title||''))}"><span class="zf-ai-lbl">AI 정리 · </span>원문 보기 →</a>`:''}
+        ${zfSafeUrl(s.url)?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(s.url)}" target="_blank" data-ai-for="${zfAttr(s.id)}" data-ai-key="${zfAttr(zfDedupKey(s.title||''))}">원문 보기 →</a>`:''}
       </div>
     </div>`;
   });
@@ -6086,7 +6094,7 @@ function zfPriceNum(v, digits){
 // 🔵 2026-12-02(판정 반영 4 ① · 원칙 37) — 전용면적 범위를 저장값 그대로(String(Number) — 끝 0은 DB 숫자 그대로 · 내림·올림 0) · 같으면 한 값.
 function zfAreaRange(a, b){ const f = v => String(Number(v)); return (b == null || Number(a) === Number(b)) ? f(a) + '㎡' : f(a) + '~' + f(b) + '㎡'; }
 function zfWonRange(a, b){ return (b == null || Number(a) === Number(b)) ? manwonText(a) : manwonText(a) + '~' + manwonText(b); }
-function zfWonWrap(html){ return String(html).replace(/[0-9][0-9,]*만(?: [0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`); }
+function zfWonWrap(html){ return String(html).replace(/[0-9][0-9,]*만 (?:[0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`); }
 function zfPriceRange(min, max, div, digits, unit, unitEach){
   if(min === null || min === undefined) return '';
   if(max === null || max === undefined) max = min;
@@ -6194,7 +6202,7 @@ function zfSummaryLine(s, dualTag){
 // 🔵 2026-09-29 코드 회차 2 잔여 — 문구만 갈아 끼울 수 있게 text 를 받는다(없으면 종전 문구). 상자·링크는 그대로.
 function zfNotAnalyzedHtml(url, text){
   const link = zfSafeUrl(url)
-    ? ` <a href="${zfSafeHref(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--ink-2);font-weight:600;text-decoration:underline"><span class="zf-ai-lbl">AI 정리 · </span>원문 보기 →</a>`
+    ? ` <span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a href="${zfSafeHref(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--ink-2);font-weight:600;text-decoration:underline">원문 보기 →</a>`
     : '';
   return `<div style="font-size:12px;color:#6B6B63;background:#F6F6F2;border:1px solid #E8E8E0;border-radius:var(--r-2);padding:6px 10px;margin-bottom:6px">${text || '아직 공고 원문을 정리하지 못했어요 · 보증금·면적은 원문에서 확인해 주세요'}${link}</div>`;
 }
@@ -7023,13 +7031,13 @@ function zfNoticeCardHtml(n, idx){
           </div>
           ${zfPlacesLine(n['region_names'], n['announcement_id'])}
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-            ${zfSafeUrl(n['공고URL'])?`<a class="detail-link" href="${zfSafeHref(n['공고URL'])}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block"><span class="zf-ai-lbl">AI 정리 · </span>원문 보기 →</a>`:''}
+            ${zfSafeUrl(n['공고URL'])?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(n['공고URL'])}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block">원문 보기 →</a>`:''}
             ${shareBtn}
             ${saveBtn}
           </div>
           ${zfNonAffilHtml()}
         </div>`
-      : `<div id="${cardId}" data-ann-id="${(n['announcement_id']||'').toString().replace(/"/g,'&quot;')}" style="display:none;margin:12px -1.25rem -1rem;padding:12px 1.25rem 1rem;background:#f8f8f8;border-top:1px solid #e8e8e0;border-radius:0 0 var(--r-l) var(--r-l)" onclick="event.stopPropagation()"><div style="display:flex;gap:8px;flex-wrap:wrap">${zfSafeUrl(n['공고URL'])?`<a class="detail-link" href="${zfSafeHref(n['공고URL'])}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block"><span class="zf-ai-lbl">AI 정리 · </span>원문 보기 →</a>`:''} ${shareBtn} ${saveBtn}</div>${zfNonAffilHtml()}</div>`;
+      : `<div id="${cardId}" data-ann-id="${(n['announcement_id']||'').toString().replace(/"/g,'&quot;')}" style="display:none;margin:12px -1.25rem -1rem;padding:12px 1.25rem 1rem;background:#f8f8f8;border-top:1px solid #e8e8e0;border-radius:0 0 var(--r-l) var(--r-l)" onclick="event.stopPropagation()"><div style="display:flex;gap:8px;flex-wrap:wrap">${zfSafeUrl(n['공고URL'])?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(n['공고URL'])}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block">원문 보기 →</a>`:''} ${shareBtn} ${saveBtn}</div>${zfNonAffilHtml()}</div>`;
 
     html += `<div class="hcard" role="button" tabindex="0" aria-expanded="false" data-card-id="${cardId}" data-region="${(n['지역']||'').replace(/"/g,'&quot;')}" data-sido="${(n['sido_nm']||'').replace(/"/g,'&quot;')}" data-sigungu="${(n['sigungu_nm']||'').replace(/"/g,'&quot;')}" data-title="${(n['공고명']||'').replace(/"/g,'&quot;')}" data-announcement-id="${(n['announcement_id']||'').toString().replace(/"/g,'&quot;')}" data-housing-type="${(n['공급유형']||'').replace(/"/g,'&quot;')}" data-precise-address="${(n['precise_address']||'').replace(/"/g,'&quot;')}" data-relaxed="${n['is_relaxed_recruitment']===true?'1':''}" data-relaxation-detail="${(n['relaxation_detail']||'').replace(/"/g,'&quot;')}" data-contract-verify="${n['contract_before_verification']===true?'1':''}" data-rent-exempt-until="${(n['rent_exemption_until']||'').replace(/"/g,'&quot;')}" data-rent-exempt-note="${(n['rent_exemption_note']||'').replace(/"/g,'&quot;')}" data-revised="${isAmended?'1':''}" data-revision-note-full="${revisionNoteEsc}" data-special-notes="${n['special_notes']?JSON.stringify(n['special_notes']).replace(/"/g,'&quot;'):''}" data-apply-start="${(n['apply_start']||'').replace(/"/g,'&quot;')}" data-apply-end="${(n['apply_end']||'').replace(/"/g,'&quot;')}" data-announcement-date="${(n['announcement_date']||'').replace(/"/g,'&quot;')}" data-round-date="${zfNoticeDate(n).replace(/"/g,'&quot;')}" data-complex-count="${zfComplexCount(n)}" data-doc-submit-announce="${(n['doc_submit_announce_date']||'').replace(/"/g,'&quot;')}" data-doc-submit-start="${(n['doc_submit_start']||'').replace(/"/g,'&quot;')}" data-doc-submit-end="${(n['doc_submit_end']||'').replace(/"/g,'&quot;')}" data-winner-announce="${zfWinnerTrusted(n).replace(/"/g,'&quot;')}" data-contract-start="${(n['contract_start']||'').replace(/"/g,'&quot;')}" data-contract-end="${(n['contract_end']||'').replace(/"/g,'&quot;')}" data-attachment-urls="${n['attachment_urls']?JSON.stringify(n['attachment_urls']).replace(/"/g,'&quot;'):''}" style="${isClosed?'opacity:0.5':''};cursor:pointer" onclick="toggleDetail('${cardId}',this,'notice')" onkeydown="if(event.key==='Enter'||event.key===' '){this.click();event.preventDefault()}">
       <div class="htop">
@@ -7249,15 +7257,16 @@ const zfRecPriceAsked = new Set();   // 🔵 추천 패널 「최대 보증금�
 //    그때 목록이 「맞춤 결과」처럼 보이지 않게 renderMatchResults 가 한 줄 안내를 얹는다. 목록 자체는 바꾸지 않는다.
 let matchNoTypeFilter=false;
 
-function fmt(n){return Math.round(n/10000).toLocaleString()+'만원';}
+// 🔵 2026-12-02(우편함 「표시층 — 다음 판」 4 · 한글 맞춤법 단위 명사 띄어쓰기) — 금액 글자 「N만 원」·「N억 원」(숫자 바로 뒤 「2,250원」은 그대로).
+function fmt(n){return Math.round(n/10000).toLocaleString()+'만 원';}
 // 「3억 4,500만원」 꼴. 자산 한도처럼 억 단위가 넘어가는 금액에 쓴다.
 function fmtEok(n){
   const man = Math.round(n/10000);
   const eok = Math.floor(man/10000), rest = man%10000;
-  if(eok<=0) return man.toLocaleString()+'만원';
-  return rest ? `${eok}억 ${rest.toLocaleString()}만원` : `${eok}억원`;
+  if(eok<=0) return man.toLocaleString()+'만 원';
+  return rest ? `${eok}억 ${rest.toLocaleString()}만 원` : `${eok}억 원`;
 }
-function fmtR(n){return (Math.round(n/1000)/10).toLocaleString()+'만원';}
+function fmtR(n){return (Math.round(n/1000)/10).toLocaleString()+'만 원';}
 
 // ── 지역/유형 칩을 데이터에서 동적으로 생성 (행정구역이 바뀌어도 자동 대응) ──
 const SUPABASE_URL='https://neuaeexdxfkkcvyzsicb.supabase.co';
@@ -7518,7 +7527,7 @@ function renderPersonalizedRecommendations(){
       ${n._zfTarget ? zfTargetNoteHtml(n._zfTarget) : zfCheckNoteHtml(zfSupplyCheckLabels(n['공고명']||n['name'], zfProfileFacts()), '')}
       ${zfRouteSlotHtml(n, n['공고명']||n['name'])}
       ${zfNoticesSlotHtml(n)}
-      ${zfSafeUrl(n['공고URL']||n['url'])?`<a class="detail-link" href="${zfSafeHref(n['공고URL']||n['url'])}" target="_blank" rel="noopener" style="display:block" data-aid="${zfAttr((n['announcement_id']||'').toString().replace(/'/g,''))}" onclick="zfLog('recommend_click',{rank:${idx+1}},this.dataset.aid)"><span class="zf-ai-lbl">AI 정리 · </span>원문 보기 →</a>`:''}
+      ${zfSafeUrl(n['공고URL']||n['url'])?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(n['공고URL']||n['url'])}" target="_blank" rel="noopener" style="display:block" data-aid="${zfAttr((n['announcement_id']||'').toString().replace(/'/g,''))}" onclick="zfLog('recommend_click',{rank:${idx+1}},this.dataset.aid)">원문 보기 →</a>`:''}
     </div>`;
   });
   if(filtered.length>5) html+=`<p style="font-size:var(--t-body);color:var(--ink-3);text-align:center;margin-top:8px">외 ${filtered.length-5}건 더 — 공고 탭에서 전체 확인</p>`;
@@ -7886,11 +7895,11 @@ function renderInsight(rows, wrap, statsRows){
               <div style="display:flex;flex-direction:column;gap:5px">
                 <div>
                   <p style="font-size:var(--t-xs);color:#5a7af7;margin:0 0 2px">보증금</p>
-                  <p style="font-size:13px;font-weight:700;color:#333;margin:0">${deposit!=null ? (deposit/10000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'만원' : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
+                  <p style="font-size:13px;font-weight:700;color:#333;margin:0">${deposit!=null ? (deposit/10000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'만 원' : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
                 </div>
                 <div>
                   <p style="font-size:var(--t-xs);color:#EF9F27;margin:0 0 2px">월임대료</p>
-                  <p style="font-size:13px;font-weight:700;color:#333;margin:0">${rent!=null ? '월 '+(rent/10000).toFixed(0)+'만원' : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
+                  <p style="font-size:13px;font-weight:700;color:#333;margin:0">${rent!=null ? '월 '+(rent/10000).toFixed(0)+'만 원' : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
                 </div>
               </div>
             </div>`).join('')}
@@ -9668,7 +9677,7 @@ function manwonText(v){
   const sign = n < 0 ? '-' : '';
   const abs  = Math.abs(n);
   const rest = abs % 10000;
-  if(rest === 0) return sign + (abs / 10000).toLocaleString() + '만원';
+  if(rest === 0) return sign + (abs / 10000).toLocaleString() + '만 원';
   const man = Math.floor(abs / 10000);
   return man ? `${sign}${man.toLocaleString()}만 ${rest.toLocaleString()}원`
              : `${sign}${rest.toLocaleString()}원`;
@@ -9729,9 +9738,9 @@ function zfEligUnitOf(k, unit){
 function manText(v){
   const n = Number(v);
   if(!isFinite(n)) return String(v);
-  if(!Number.isInteger(n) || Math.abs(n) < 10000) return n.toLocaleString(undefined, {maximumFractionDigits: 20}) + '만원';
+  if(!Number.isInteger(n) || Math.abs(n) < 10000) return n.toLocaleString(undefined, {maximumFractionDigits: 20}) + '만 원';
   const sign = n < 0 ? '-' : '', abs = Math.abs(n), eok = Math.floor(abs / 10000), rest = abs % 10000;
-  return `${sign}${eok.toLocaleString()}억${rest ? ' ' + rest.toLocaleString() + '만' : ''}원`;
+  return `${sign}${eok.toLocaleString()}억${rest ? ' ' + rest.toLocaleString() + '만' : ''} 원`;
 }
 function renderEligValue(v, inFold, unit){
   if(v === null || v === undefined) return '<span></span>';
@@ -11542,6 +11551,49 @@ function zfPolTabName(name, i){
   const no = m ? m[1].trim() : (i + 1) + '.', rest = Array.from(m ? String(name).slice(m[0].length) : String(name || ''));
   return no + ' ' + rest.slice(0, 12).join('') + (rest.length > 12 ? '…' : '');
 }
+// 🔵 2026-12-02(우편함 「표시층 — 다음 판」 2 · 다운님 승인 14:33) — 탭 줄 끝 바로가기 「임대조건」(표준 분류 이름) · 「서류」(고정 절 이름 — ZF_POL_SECS).
+//    원문 장 이름은 공고마다 달라(「임대조건」·「임대보증금 및 임대료」·「공급주택」 …) 찾는 말이 갈렸다 — 행의 표준 분류로 그 행에 바로 간다.
+//    그 분류 행이 없는 공고면 단추를 두지 않는다(빈 단추 0) · skip 에 든 이름은 탭이 이미 있어 두지 않는다(B 꼴의 「서류」 절).
+const ZF_POL_JUMPS = [['임대조건', (cls, p) => zfPolClassOf(cls, p, 'standard').indexOf('임대조건') !== -1],
+                      ['서류', (cls, p) => p._zfSec === ZF_POL_SECS.findIndex(x => x[0] === 'docs')]];
+function zfPolJumpHtml(id, rows, skip){
+  const st = zfPolState[id], cls = st && st.cls;
+  return ZF_POL_JUMPS.filter(([n]) => !(skip || []).includes(n)).map(([n, f]) => {
+    const pids = rows.filter(p => { try{ return f(cls, p); }catch(e){ return false; } }).map(p => p.id).filter(x => x != null);
+    return pids.length ? `<button type="button" class="pol-jump" data-pids="${zfAttr(pids.join(','))}" onclick="event.stopPropagation();zfPolGoRow(this)">${escapeHtml(n)}</button>` : '';
+  }).join('');
+}
+function zfPolGoRow(btn){
+  const nav = btn.closest('.pol-nav'), list = nav && nav.closest('.pol-list');
+  if(!list) return;
+  const want = new Set(String(btn.dataset.pids || '').split(','));
+  const row = [...list.querySelectorAll('[data-pid]')].find(el => want.has(el.getAttribute('data-pid')));   // 화면 차례에서 첫 행
+  if(!row) return;
+  const sc = zfPolScroller(nav), off = (parseFloat(nav.style.top) || 0) + nav.offsetHeight + 6;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  if(sc) sc.scrollBy({ top: row.getBoundingClientRect().top - sc.getBoundingClientRect().top - off, behavior: reduce });
+  else window.scrollBy({ top: row.getBoundingClientRect().top - off, behavior: reduce });
+}
+// 🔵 2026-12-02(다음 판 1 · 판정 반영 ⑦ 1) — 지금 장 강조: 스크롤 위치에서 붙는 탭 바로 아래를 지난 마지막 장 머리의 탭에 aria-current · 탭 줄 안에서 보이게 옮김.
+//    정책 절이 펼쳐진 상세의 탭 줄만 · 스크롤 한 번에 한 번(rAF) · 새 말 0.
+let zfPolSpyQ = false;
+function zfPolSpy(){
+  zfPolSpyQ = false;
+  document.querySelectorAll('details.policy-wrap[open] .pol-nav').forEach(nav => {
+    const r = nav.getBoundingClientRect();
+    if(!r.height || r.bottom < 0 || r.top > innerHeight) return;
+    const btns = [...nav.querySelectorAll('button[data-target]')];
+    let cur = null;
+    btns.forEach(b => { const h = document.getElementById(b.dataset.target); if(h && h.getBoundingClientRect().top <= r.bottom + 8) cur = b; });
+    btns.forEach(b => { if(b === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    if(cur && nav.dataset.cur !== cur.dataset.target){
+      nav.dataset.cur = cur.dataset.target;
+      const bl = cur.offsetLeft, br = bl + cur.offsetWidth;
+      if(bl < nav.scrollLeft || br > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = Math.max(0, bl - 24);
+    }
+  });
+}
+document.addEventListener('scroll', () => { if(!zfPolSpyQ){ zfPolSpyQ = true; requestAnimationFrame(zfPolSpy); } }, { capture: true, passive: true });
 const zfPolPathParts = p => String(p.section_path || '').split(/\s*›\s*/).map(x => x.trim()).filter(Boolean);
 function zfPolReadAHtml(id, rows, open, rawOpen){
   const sid = k => 'polsec-' + String(id).replace(/[^\w-]/g, '_') + '-a' + k;
@@ -11556,7 +11608,7 @@ function zfPolReadAHtml(id, rows, open, rawOpen){
   });
   if(etc.rows.length) chaps.push(etc);
   let out = `<nav class="pol-nav pol-nav-a" aria-label="정책 안내 절"><span class="pol-nav-ai pol-nav-src">공고문에 적힌 차례 그대로예요</span>`
-    + chaps.map((c, i) => `<button type="button" data-target="${zfAttr(sid(i))}" title="${zfAttr(c.name)}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(zfPolTabName(c.name, i))} <b>${c.rows.length}</b></button>`).join('') + `</nav>`;
+    + chaps.map((c, i) => `<button type="button" data-target="${zfAttr(sid(i))}" title="${zfAttr(c.name)}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(zfPolTabName(c.name, i))} <b>${c.rows.length}</b></button>`).join('') + zfPolJumpHtml(id, rows) + `</nav>`;
   chaps.forEach((c, i) => {
     out += `<h4 class="pol-sec-head pol-chap" id="${zfAttr(sid(i))}">${escapeHtml(c.name)}</h4>`;
     let sub = null;
@@ -11629,7 +11681,7 @@ function zfPolListHtml(id){
     const secs = ZF_POL_SECS.map(([k, name], i) => ({ k, name, rows: rows.filter(p => p._zfSec === i) })).filter(g => g.rows.length);
     const sid = k => 'polsec-' + String(id).replace(/[^\w-]/g, '_') + '-' + k;
     let out = `<nav class="pol-nav" aria-label="정책 안내 절"><span class="pol-nav-ai" title="절 나눔과 절 이름은 꼭집이 붙였어요 · 각 안내의 제목과 글은 원문 그대로">AI 정리</span>`
-      + secs.map(g => `<button type="button" data-target="${zfAttr(sid(g.k))}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(g.name)} <b>${g.rows.length}</b></button>`).join('') + `</nav>`;
+      + secs.map(g => `<button type="button" data-target="${zfAttr(sid(g.k))}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(g.name)} <b>${g.rows.length}</b></button>`).join('') + zfPolJumpHtml(id, rows, secs.map(g => g.name)) + `</nav>`;
     secs.forEach(g => {
       out += `<h4 class="pol-sec-head" id="${zfAttr(sid(g.k))}">${escapeHtml(g.name)} <span class="pol-sec-n">${g.rows.length}</span></h4>`
         + g.rows.map(p => zfPolBlkHtml(p, { open, rawOpen })).join('');   // 🔵 판정 반영 1 — B 꼴: 행 펼친 채
@@ -13646,7 +13698,7 @@ function closeMapAsSidoOnly(id){
   return closeMapBox(id,
     '<p class="map-closed"><strong>📍 위치 정보가 시·도까지만 있어 지도를 표시하지 않았어요</strong>'
     + '<span class="sub">청년신혼부부매입임대리츠처럼 단지가 아직 정해지지 않은 유형일 수 있어요. '
-    + '정확한 위치는 아래 「<span class="zf-ai-lbl">AI 정리 · </span>원문 보기」의 공고 원문에서 확인하세요.</span></p>');
+    + '정확한 위치는 아래 「원문 보기」의 공고 원문에서 확인하세요.</span></p>');
 }
 
 // 🔴 전세임대는 위치가 **모자란** 것이 아니라 **성립하지 않는다.**
@@ -13686,7 +13738,7 @@ function closeMapAsMultiRegion(id, names){
   return closeMapBox(id,
     '<p class="map-closed"><strong>📍 여러 지역에 걸친 공고라 지도를 표시하지 않았어요</strong>'
     + '<span class="sub">대상 지역: ' + names.map(escapeHtml).join(' · ') + '. 주택마다 위치가 달라요 — '
-    + '주소는 아래 「<span class="zf-ai-lbl">AI 정리 · </span>원문 보기」의 공고 원문에서 확인하세요.</span></p>');
+    + '주소는 아래 「원문 보기」의 공고 원문에서 확인하세요.</span></p>');
 }
 
 let zfComplexGeoP = null;   // 단지 도로명·좌표 표(complex_geo) — matched_from(원문 주소 그대로) → { lat, lng } · 실패하면 빈 표(종전 지오코딩)
@@ -14081,13 +14133,13 @@ function renderMatchResults(rows){
             ${detailRows.map(([k,v])=>`<div${ZF_DCELL_DATE.test(k)?` class="zf-dcell-date${k==='접수기간'?' zf-dcell-apply':''}"`:''} style="font-size:12px"><span style="color:var(--ink-3)">${k}</span><br><span style="color:#333;font-weight:500">${v}</span></div>`).join('')}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-            ${zfSafeUrl(n.url)?`<a class="detail-link" href="${zfSafeHref(n.url)}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block"><span class="zf-ai-lbl">AI 정리 · </span>원문 보기 →</a>`:''}
+            ${zfSafeUrl(n.url)?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(n.url)}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block">원문 보기 →</a>`:''}
             ${mShareBtn}
             ${mSaveBtn}
           </div>
           ${zfNonAffilHtml()}
         </div>`
-      : `<div id="${cardId}" data-ann-id="${(n.announcement_id||'').toString().replace(/"/g,'&quot;')}" style="display:none;margin:12px -1.25rem -1rem;padding:12px 1.25rem 1rem;background:#f8f8f8;border-top:1px solid #e8e8e0;border-radius:0 0 var(--r-l) var(--r-l)" onclick="event.stopPropagation()"><div style="display:flex;gap:8px;flex-wrap:wrap">${zfSafeUrl(n.url)?`<a class="detail-link" href="${zfSafeHref(n.url)}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block"><span class="zf-ai-lbl">AI 정리 · </span>원문 보기 →</a>`:''} ${mShareBtn} ${mSaveBtn}</div>${zfNonAffilHtml()}</div>`;
+      : `<div id="${cardId}" data-ann-id="${(n.announcement_id||'').toString().replace(/"/g,'&quot;')}" style="display:none;margin:12px -1.25rem -1rem;padding:12px 1.25rem 1rem;background:#f8f8f8;border-top:1px solid #e8e8e0;border-radius:0 0 var(--r-l) var(--r-l)" onclick="event.stopPropagation()"><div style="display:flex;gap:8px;flex-wrap:wrap">${zfSafeUrl(n.url)?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(n.url)}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block">원문 보기 →</a>`:''} ${mShareBtn} ${mSaveBtn}</div>${zfNonAffilHtml()}</div>`;
 
     html += `<div class="hcard" role="button" tabindex="0" aria-expanded="false" data-card-id="${cardId}" data-region="${(n.region||'').replace(/"/g,'&quot;')}" data-sido="${(n.sido_nm||'').replace(/"/g,'&quot;')}" data-sigungu="${(n.sigungu_nm||'').replace(/"/g,'&quot;')}" data-title="${(n.title||'').replace(/"/g,'&quot;')}" data-announcement-id="${(n.announcement_id||'').toString().replace(/"/g,'&quot;')}" data-housing-type="${(n.housing_type||'').replace(/"/g,'&quot;')}" data-precise-address="${(n.precise_address||'').replace(/"/g,'&quot;')}" data-relaxed="${n.is_relaxed_recruitment===true?'1':''}" data-relaxation-detail="${(n.relaxation_detail||'').replace(/"/g,'&quot;')}" data-contract-verify="${n.contract_before_verification===true?'1':''}" data-rent-exempt-until="${(n.rent_exemption_until||'').replace(/"/g,'&quot;')}" data-rent-exempt-note="${(n.rent_exemption_note||'').replace(/"/g,'&quot;')}" data-revised="${isAmended?'1':''}" data-revision-note-full="${revisionNoteEscM}" data-special-notes="${n.special_notes?JSON.stringify(n.special_notes).replace(/"/g,'&quot;'):''}" data-apply-start="${(n.apply_start||'').replace(/"/g,'&quot;')}" data-apply-end="${(n.apply_end||'').replace(/"/g,'&quot;')}" data-announcement-date="${(n.announcement_date||'').replace(/"/g,'&quot;')}" data-round-date="${zfNoticeDate(n).replace(/"/g,'&quot;')}" data-complex-count="${zfComplexCount(n)}" data-doc-submit-announce="${(n.doc_submit_announce_date||'').replace(/"/g,'&quot;')}" data-doc-submit-start="${(n.doc_submit_start||'').replace(/"/g,'&quot;')}" data-doc-submit-end="${(n.doc_submit_end||'').replace(/"/g,'&quot;')}" data-winner-announce="${zfWinnerTrusted(n).replace(/"/g,'&quot;')}" data-contract-start="${(n.contract_start||'').replace(/"/g,'&quot;')}" data-contract-end="${(n.contract_end||'').replace(/"/g,'&quot;')}" data-attachment-urls="${n.attachment_urls?JSON.stringify(n.attachment_urls).replace(/"/g,'&quot;'):''}" style="${isClosed?'opacity:0.5':''};cursor:pointer" onclick="toggleDetail('${cardId}',this,'match')" onkeydown="if(event.key==='Enter'||event.key===' '){this.click();event.preventDefault()}">
       <div class="htop">
@@ -14395,7 +14447,7 @@ function buildChecklist(){
   document.getElementById('checklist-apply-btn').innerHTML = `
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:1.25rem">
       ${showSite ? `<button class="btn btn-sec" onclick="window.open('https://apply.lh.or.kr','_blank')">LH청약플러스 바로가기 →</button>` : `<p class="zf-chk-site" style="font-size:12px;color:var(--ink-2);margin:0;align-self:center">${siteAlt}</p>`}
-      ${zfSafeUrl(sel.url)?`<a class="detail-link" href="${zfSafeHref(sel.url)}" target="_blank" data-ai-for="${zfAttr(sel.id)}" data-ai-key="${zfAttr(zfDedupKey(sel.title||''))}"><span class="zf-ai-lbl">AI 정리 · </span>원문 보기 →</a>`:''}
+      ${zfSafeUrl(sel.url)?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(sel.url)}" target="_blank" data-ai-for="${zfAttr(sel.id)}" data-ai-key="${zfAttr(zfDedupKey(sel.title||''))}">원문 보기 →</a>`:''}
     </div>`;
   zfAiLabelSync();   // 🔵 2026-10-16 — 분석 없는 공고는 「원문 보기」만
   zfChkDocs(sel);
@@ -17087,11 +17139,14 @@ function zf3MapPaint(){
     // 너비 어림 — 한글 한 자 = 글자 크기, 숫자·기호·띄어쓰기 = 0.6배(종전 12.5 일률은 한글 이름을 짧게 재 겹쳤다).
     const w = ([...g.text].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? 14 : 8.4), 0) + 4) * s, r = rOf(g) * s, cx = p.x, cy = p.y;
     const cand = g.exact ? [[cx + r + 3 * s, cy + 5 * s], [cx - r - 3 * s - w, cy + 5 * s], [cx - w / 2, cy - r - 4 * s], [cx - w / 2, cy + r + 15 * s]] : [[cx - w / 2, cy - r - 8 * s], [cx - w / 2, cy + r + 18 * s]];
-    const out = bb => `<text class="lbl" x="${(bb[0] + 2 * s).toFixed(2)}" y="${(bb[1] + 17 * s).toFixed(2)}" style="font-size:${fs.toFixed(3)}px;stroke-width:${(3.5 * s).toFixed(3)}px">${escapeHtml(g.text)}</text>`;
+    // 🔵 2026-12-02(우편함 「표시층 — 다음 판」 3 ① · 백로그 42a8aaa7e155810498dd) — 점 왼쪽 이름표는 글자 끝을 점 쪽 끝(bb[2])에 맞춘다(text-anchor end) —
+    //    어림 너비(w)가 실제보다 넓으면 종전 왼쪽 이름표가 오른쪽보다 멀리 떨어졌다. 겹침 셈(bb)은 종전 어림 그대로(넉넉한 쪽).
+    const out = (bb, left) => `<text class="lbl" x="${(left ? bb[2] : bb[0] + 2 * s).toFixed(2)}"${left ? ' text-anchor="end"' : ''} y="${(bb[1] + 17 * s).toFixed(2)}" style="font-size:${fs.toFixed(3)}px;stroke-width:${(3.5 * s).toFixed(3)}px">${escapeHtml(g.text)}</text>`;
     let first = null;
-    for(const [x, y] of cand){ const bb = [x - 2 * s, y - 17 * s, x + w, y + 6 * s, '#' + g.key]; if(bb[0] < v[0] || bb[2] > v[0] + v[2] || bb[1] < v[1] || bb[3] > v[1] + v[3]) continue; if(!first) first = bb; if(clash(bb, g.key)) continue; placed.push(bb); return out(bb); }
+    let firstLeft = false;
+    for(const [ci, [x, y]] of cand.entries()){ const left = g.exact && ci === 1; const bb = left ? [x - 2 * s, y - 17 * s, cx - r - 3 * s, y + 6 * s, '#' + g.key] : [x - 2 * s, y - 17 * s, x + w, y + 6 * s, '#' + g.key]; if(bb[0] < v[0] || bb[2] > v[0] + v[2] || bb[1] < v[1] || bb[3] > v[1] + v[3]) continue; if(!first){ first = bb; firstLeft = left; } if(clash(bb, g.key)) continue; placed.push(bb); return out(bb, left); }
     // 🔵 2026-10-29(우편함 「표시층 — S1 결함 고침 묶음」 3 · 백로그 「공고 탭 지도 — 이름표 빠진 점 …」 ①) — 누른(고른) 점은 자리가 겹쳐도 이름을 단다.
-    if(selOf(g) && first){ placed.push(first); return out(first); }
+    if(selOf(g) && first){ placed.push(first); return out(first, firstLeft); }
     unnamed++;
     return '';
   };
@@ -17101,11 +17156,14 @@ function zf3MapPaint(){
   const labels = [...items.filter(selOf), ...items.filter(g => !selOf(g) && !g.exact), ...items.filter(g => !selOf(g) && g.exact)].map(lbl).join('');
   // 이름표를 못 단 점의 수를 설명 줄에 — 점이 무엇인지 모른 채 남지 않게(이름은 아래 지역 단추에 모두 있다).
   if(cap) cap.innerHTML = `<span>${lv3 ? '점 = 시군구 가운데(단지 위치 아님) · 가는 선 = 읍면동' : lv2 ? '점 = 시군구 가운데(단지 위치 아님) · 더 확대하면 읍면동 경계' : '시·도별 공고 수 · 누르거나 확대하면 시·군·구'}${unnamed ? ` · 이름 못 단 점 ${unnamed}곳 — 이름은 아래 지역 단추에 모두 있어요` : ''}</span><span class="src">${escapeHtml(ZF3_GEO_SRC)}</span>`;
+  // 🔵 2026-12-02(다음 판 3 ② · 백로그 42a8aaa7e155810498dd) — 누름 자리(hit) 반지름 = min(22, 가장 가까운 다른 점까지 거리/2) — 고정 22면
+  //    가까운 두 점(전남광주 남구 ↔ 서구)의 누름 자리가 겹쳐 뒤에 그린 점만 눌렸다. 보이는 점(dot·ring)보다 작아지지는 않는다.
+  const hitOf = g => { const p = pos.get(g.key); let d = Infinity; items.forEach(o => { if(o === g) return; const q = pos.get(o.key); d = Math.min(d, Math.hypot(p.x - q.x, p.y - q.y)); }); return Math.max(rOf(g) * s, Math.min(22 * s, d / 2)); };
   const pts = items.map((g, i) => {
     const p = pos.get(g.key), r = rOf(g) * s, x = p.x.toFixed(2), y = p.y.toFixed(2), sel = (g.sido ? zf3PlaceSido === g.pc : zf3PlaceSel === g.key) ? ' sel' : '';
     const act = g.sido ? `data-act="sido" data-pc="${zfAttr(g.pc)}"` : `data-place="${zfAttr(g.key)}" data-name="${zfAttr(g.name)}"`;
     const inset = p.moved ? `<rect class="inset" x="${(p.x - r - 4 * s).toFixed(2)}" y="${(p.y - r - 4 * s).toFixed(2)}" width="${(2 * r + 8 * s).toFixed(2)}" height="${(2 * r + 8 * s).toFixed(2)}" rx="${(3 * s).toFixed(2)}"/>` : '';
-    return `<g class="pt${sel}" style="--i:${Math.min(i, 30)}" ${act}><title>${escapeHtml(g.text)}</title>${inset}${g.exact ? `${g.hot || g.cls === 'hot' ? `<circle class="pulse" cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>` : ''}<circle class="dot ${g.cls}" cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>` : `<circle class="ring${sel}" cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>`}<circle class="hit" cx="${x}" cy="${y}" r="${(22 * s).toFixed(2)}"/></g>`;
+    return `<g class="pt${sel}" style="--i:${Math.min(i, 30)}" ${act}><title>${escapeHtml(g.text)}</title>${inset}${g.exact ? `${g.hot || g.cls === 'hot' ? `<circle class="pulse" cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>` : ''}<circle class="dot ${g.cls}" cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>` : `<circle class="ring${sel}" cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>`}<circle class="hit" cx="${x}" cy="${y}" r="${hitOf(g).toFixed(2)}"/></g>`;
   }).join('');
   // 🔵 2026-10-17(우편함 「표시층 — 지도 끌기 중 점 깜빡임 …」 1) — 겹(윤곽 · 경계선 · 점 · 이름표)마다 글이 바뀐 것만 다시 만든다.
   //    끌기(배율 그대로)가 끝날 때마다 svg 전체를 새로 써서 점이 등장 움직임(zf3ptin)을 되풀이하며 깜빡였다 — 점 겹은 배율·묶음·고름이 바뀔 때만 새로.
