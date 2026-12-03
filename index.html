@@ -6094,7 +6094,7 @@ function zfPriceNum(v, digits){
 // 🔵 2026-12-02(판정 반영 4 ① · 원칙 37) — 전용면적 범위를 저장값 그대로(String(Number) — 끝 0은 DB 숫자 그대로 · 내림·올림 0) · 같으면 한 값.
 function zfAreaRange(a, b){ const f = v => String(Number(v)); return (b == null || Number(a) === Number(b)) ? f(a) + '㎡' : f(a) + '~' + f(b) + '㎡'; }
 function zfWonRange(a, b){ return (b == null || Number(a) === Number(b)) ? manwonText(a) : manwonText(a) + '~' + manwonText(b); }
-function zfWonWrap(html){ return String(html).replace(/[0-9][0-9,]*만 (?:[0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`); }
+function zfWonWrap(html){ return String(html).replace(/[0-9][0-9,]*억(?: [0-9,]+만)? (?:[0-9,]+)?원|[0-9][0-9,]*만 (?:[0-9,]+)?원|[0-9][0-9,]*원/g, m => `<span class="zf12-wp">${m}</span>`); }
 function zfPriceRange(min, max, div, digits, unit, unitEach){
   if(min === null || min === undefined) return '';
   if(max === null || max === undefined) max = min;
@@ -7260,7 +7260,7 @@ const zfRecPriceAsked = new Set();   // 🔵 추천 패널 「최대 보증금�
 let matchNoTypeFilter=false;
 
 // 🔵 2026-12-02(우편함 「표시층 — 다음 판」 4 · 한글 맞춤법 단위 명사 띄어쓰기) — 금액 글자 「N만 원」·「N억 원」(숫자 바로 뒤 「2,250원」은 그대로).
-function fmt(n){return Math.round(n/10000).toLocaleString()+'만 원';}
+function fmt(n){return Math.abs(n) >= 1e8 ? fmtEok(n) : Math.round(n/10000).toLocaleString()+'만 원';}   // 🔵 2026-12-03(표기 둘) — 1억 이상은 억 접기(fmtEok)
 // 「3억 4,500만원」 꼴. 자산 한도처럼 억 단위가 넘어가는 금액에 쓴다.
 function fmtEok(n){
   const man = Math.round(n/10000);
@@ -7897,7 +7897,7 @@ function renderInsight(rows, wrap, statsRows){
               <div style="display:flex;flex-direction:column;gap:5px">
                 <div>
                   <p style="font-size:var(--t-xs);color:#5a7af7;margin:0 0 2px">보증금</p>
-                  <p style="font-size:13px;font-weight:700;color:#333;margin:0">${deposit!=null ? (deposit/10000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'만 원' : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
+                  <p style="font-size:13px;font-weight:700;color:#333;margin:0">${deposit!=null ? (deposit >= 1e8 ? fmtEok(deposit) : (deposit/10000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'만 원') : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
                 </div>
                 <div>
                   <p style="font-size:var(--t-xs);color:#EF9F27;margin:0 0 2px">월임대료</p>
@@ -9679,6 +9679,12 @@ function manwonText(v){
   const sign = n < 0 ? '-' : '';
   const abs  = Math.abs(n);
   const rest = abs % 10000;
+  // 🔵 2026-12-03(우편함 「표시층 — 표기 둘」 · 다운님 승인 11:15) — 1억 이상은 억을 접는다: 115,260,000 → 「1억 1,526만 원」 · 만 자리 0 → 「1억 원」 · 원 자리는 그대로 붙임(「1억 1,526만 500원」).
+  //    값(숫자)은 그대로 — 표시 글자만. 1억 미만은 종전 꼴.
+  if(abs >= 1e8){
+    const eok = Math.floor(abs / 1e8), mm = Math.floor((abs % 1e8) / 10000);
+    return sign + eok.toLocaleString() + '억' + (mm ? ' ' + mm.toLocaleString() + '만' : '') + (rest ? ' ' + rest.toLocaleString() + '원' : ' 원');
+  }
   if(rest === 0) return sign + (abs / 10000).toLocaleString() + '만 원';
   const man = Math.floor(abs / 10000);
   return man ? `${sign}${man.toLocaleString()}만 ${rest.toLocaleString()}원`
@@ -15845,7 +15851,8 @@ const zf3Real = d => (d && /^\d{4}-\d{2}-\d{2}/.test(d) && !/^9999/.test(d)) ? S
 function zf3Md(d, noYear){
   if(!zf3Real(d)) return '';
   const x = new Date(d.slice(0, 10) + 'T00:00:00Z');
-  return (!noYear && d.slice(0, 4) !== zf3Today().slice(0, 4) ? d.slice(2, 4) + '-' : '') + d.slice(5, 7) + '-' + d.slice(8, 10) + '(' + ZF3_DOW[x.getUTCDay()] + ')';
+  // 🔵 2026-12-03(우편함 「표시층 — 표기 둘」 · 다운님 승인 11:15) — 다른 해 날짜의 연도는 4자리(「2027-03-16」 · 종전 「27-03-16」)
+  return (!noYear && d.slice(0, 4) !== zf3Today().slice(0, 4) ? d.slice(0, 4) + '-' : '') + d.slice(5, 7) + '-' + d.slice(8, 10) + '(' + ZF3_DOW[x.getUTCDay()] + ')';
 }
 const ZF3_ALWAYS = /상시\s?모집|수시\s?모집/;
 // 상태 알약 — 종전 상태 꼬리표(zfStatusTag 「공고중 · 접수중 · 접수마감」)의 자리. 같은 술어(applyWindowState)를 쓴다.
@@ -15892,7 +15899,7 @@ function zf3LineHTML(stns, label){
       p = (last + f * (j - last)) / (n - 1); moving = true; }
   }
   const nextI = stns.findIndex(x => x.d && x.d > today);
-  const st = stns.map((x, i) => `<span class="zf3-stn${!x.d ? ' unk' : x.d <= today ? ' past' : i === nextI ? ' next' : ''}"><i></i><span class="k">${escapeHtml(x.k)}</span><span class="v">${x.d && x.d.slice(0, 4) !== today.slice(0, 4) ? `<b class="yr">${x.d.slice(2, 4)}<span class="yd">-</span></b>` : ''}${x.d ? zf3Md(x.d, true) : escapeHtml(x.u || '원문 확인')}${x.sub ? `<small>${escapeHtml(x.sub)}</small>` : ''}</span></span>`).join('');
+  const st = stns.map((x, i) => `<span class="zf3-stn${!x.d ? ' unk' : x.d <= today ? ' past' : i === nextI ? ' next' : ''}"><i></i><span class="k">${escapeHtml(x.k)}</span><span class="v">${x.d && x.d.slice(0, 4) !== today.slice(0, 4) ? `<b class="yr">${x.d.slice(0, 4)}<span class="yd">-</span></b>` : ''}${x.d ? zf3Md(x.d, true) : escapeHtml(x.u || '원문 확인')}${x.sub ? `<small>${escapeHtml(x.sub)}</small>` : ''}</span></span>`).join('');
   const aria = stns.map(x => `${x.k} ${x.d ? (x.d.slice(0, 4) !== today.slice(0, 4) ? x.d.slice(0, 4) + '년 ' : '') + zf3Md(x.d, true) : (x.u || '원문 확인')}${x.sub ? ' ' + x.sub : ''}`).join(', ');
   const tmd = zf3Md(today, true).replace(/\(.\)$/, '');   // 🔵 판 M — 「오늘 MM-DD」(KST · zf3Today)
   return `<div class="zf3-line" style="--n:${n};--p:${p.toFixed(3)}" role="img" aria-label="${zfAttr((label ? label + ' — ' : '') + aria + ', 오늘 ' + tmd)}"><span class="zf3-rail"></span><span class="zf3-done"></span>${st}${moving ? `<span class="zf3-today" aria-hidden="true"><b>오늘${stns.zfAfterEnd ? ' ' + tmd : ''}</b></span>` : ''}</div>`;
