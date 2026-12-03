@@ -1976,6 +1976,22 @@ try {
   addBlind('rent_verdict_gap', '㎡당 판정어 문턱 셈 — 점검 불능', 'warn', String(e).slice(0, 200), 'index.html ZF_RENT_SMALL_N · zipfit_ops.rent_sqm_quartiles 를 읽는다(못 읽으면 ⚠️)')
 }
 
+// [table_cells_fill] 정책 행 원문 표 격자 칸(2026-12-03 · 우편함 「코드·운영 — 쉰여섯째」 2) — announcement_policies.table_cells 채운 행 수 ·
+//    그중 public.table_cells_problems(table_cells, content_raw) 가 빈 배열이 아닌 행(덮임 구멍·겹침·격자 밖 · 칸 글자가 content_raw 에 없음 · 모양).
+//    ℹ️ 셈만(판정 0 · HARD 밖) · 값에 걸린 행 id 앞 8자(최대 5) · 검사는 채운 행에만 돈다(NULL 행 0 비용). 칸·함수가 없으면(적용 전) ℹ️ 셈 불능.
+try {
+  const [x] = await sqlRead(`select count(*)::int filled,
+      coalesce(json_agg(json_build_object('id', left(p.id::text, 8), 'p', pr.p)) filter (where cardinality(pr.p) > 0), '[]'::json) bad
+    from public.announcement_policies p cross join lateral (select public.table_cells_problems(p.table_cells, p.content_raw) p) pr
+   where p.table_cells is not null`)
+  const bad = x.bad || []
+  add('table_cells_fill', '정책 행 원문 표 격자 칸(table_cells) 채움 · 불변식 어긋남(셈)', 'info',
+    `채움 ${x.filled} · 어긋남 ${bad.length}` + (bad.length ? ': ' + bad.slice(0, 5).map(b => `${b.id} ${b.p.join('·')}`).join(', ') : ''),
+    'ℹ️ 셈만 — 어긋남 = table_cells_problems(table_cells, content_raw) ≠ {} (구멍·겹침·격자 밖 0 · 칸 글자(공백 지움) ⊂ content_raw(공백 지움) · 칸 수 ≤ rows×cols · 모양) · 짝 규칙 = 정책 행 하나 = 원문 표 하나(표 밖 글 섞인 행은 NULL)')
+} catch (e) {
+  add('table_cells_fill', '정책 행 원문 표 격자 칸(table_cells) 채움 · 불변식 어긋남(셈)', 'info', '셈 불능: ' + String(e).slice(0, 160), 'announcement_policies.table_cells · table_cells_problems() 를 읽는다(적용 전이면 없음 · 실패면 ℹ️)')
+}
+
 // [round_gap_open] 지난 회차 빈칸(2026-12-02 · 우편함 「코드·운영 — 쉰째」 2) — announcement_round_links 로 열린 카드(뒤 회차 마감 ≥ 오늘 KST ∧ 숨김 아님 —
 //    목록 함수를 부르지 않아 점검 시간을 아낀다 · 링크 행은 분석 묶음이 대표끼리 잇는다)에 이어진 앞 회차 중 미분석.
 //    덮임 = 앞 회차 자신 · 같은 마감 ∧ 같은 제목 키 구성원에 완료 계열 분석(소급 포함) · 또는 MYHOME 행이면 url panId 가 가리키는 LH 행에 완료 계열 분석
