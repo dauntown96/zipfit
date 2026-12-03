@@ -1190,6 +1190,11 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
 .zf3-places .zf3-pall{border-style:dashed;font-weight:700}
 .zf3-places .zf3-pback{border-style:dashed}
 .zf3-places-h{margin:4px 0 6px;font-size:var(--t-s);font-weight:700;color:var(--ink)}
+.zf-rsug{margin:-4px 0 10px;font-size:var(--t-xs,12px);color:var(--ink-3,#666)}
+.zf-rsug[hidden]{display:none}
+.zf-rsug-b{font:inherit;font-weight:600;color:var(--ink,#222);background:var(--surface,#f6f6f6);border:1px solid var(--line,#ccc);border-radius:999px;padding:3px 10px;min-height:28px;cursor:pointer;margin-left:2px}
+.zf12-wsub{font-size:var(--t-xs,12px);color:var(--ink-3,#666)}
+.zf3-multisido{margin:4px 0 0;font-size:var(--t-xs);color:var(--ink-3)}
 .zf3-places-h small{font-weight:400;font-size:var(--t-xs);color:var(--ink-3);margin-left:6px}
 .zf-units-src{font-family:var(--f-ui);font-size:12px;font-weight:400;letter-spacing:0;color:var(--ink-3,#666)}
 .zf3-places button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
@@ -1609,6 +1614,10 @@ html[data-ui="d3"] #zf3NoticeHead .zf3-lsum .zf3-lh{font-size:var(--t-body);line
 html[data-ui="d3"] #zf3NoticeHead .zf3-lsum .zf3-lh .zf3-of{font-size:var(--t-sub)}
 html[data-ui="d3"] #zf3NoticeHead .zf3-lsum .zf3-lsub{margin:0;font-size:var(--t-sub)}
 html[data-ui="d3"] #zf3NoticeHead .zf3-lsum .zf3-coll{font-size:var(--t-sub)}
+/* 🔵 2026-12-03(판 F 새 문구 23) — 출처별 수집 시각: 남는 자리에 한 줄(넘치면 말줄임 · 눌러 펼침) */
+html[data-ui="d3"] #zf3NoticeHead .zf3-lsum .zf3-coll{flex:1 1 0;min-width:7em;text-align:right;overflow:hidden;text-overflow:ellipsis}
+html[data-ui="d3"] #zf3NoticeHead .zf3-lsum .zf3-coll[role="button"]{cursor:pointer}
+html[data-ui="d3"] #zf3NoticeHead .zf3-lsum .zf3-coll.open{flex-basis:100%;white-space:normal;overflow:visible}
 /* ② 필터 · 정렬 · 목록/지도 한 줄 — 단추 높이는 그대로(--hit) · 목록/지도는 오른쪽 끝 */
 html[data-ui="d3"] #zf3NoticeHead .zf3-ctl{flex-wrap:nowrap;margin:4px 0 4px}
 /* 🔵 검증 고침(2026-11-19 · 첫 카드 235 + 둘째 220 기준) — 앱 머리 위아래 10 → 6(모든 탭 같은 머리 · 로고·AI 단추 44 그대로) ·
@@ -1968,6 +1977,8 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
         <option value="all">전체</option>
       </select>
     </div>
+    <!-- 🔵 2026-12-03(우편함 「표시층 — 판 F 새 문구 7행」 19 · 다운님 승인 15:22) — 검색어가 지역 이름이면 지역 칩 제안(누르면 그 지역 칩을 켠다) -->
+    <p id="zfRegionSuggest" class="zf-rsug" hidden></p>
 
     <!-- 필터 토글 버튼 -->
     <button class="detail-toggle-btn" id="filterToggleBtn" onclick="toggleNoticeFilter()" style="margin-bottom:0.75rem;text-align:left">
@@ -5074,6 +5085,7 @@ function showClosedNotices(){
 
 // keepPage — 재질의 경로만 넘긴다. 그 밖에는 언제나 1쪽이다(위 관문 주석 참조).
 function applyNoticeFiltersAndRender(keepPage){
+  zfRegionSuggest();
   if(zfTierTagsPending()){
     const statusEl = document.getElementById('notice-status'), listEl = document.getElementById('notice-list');
     statusEl.className = 'rbox warn';
@@ -6850,7 +6862,7 @@ async function zfRenderCutoffDetail(annId, id){
     body += `<div class="zf-cut-cx" data-zf-cx="${zfAttr(cx)}" data-zf-bn="${zfAttr(bns.join('\u0001'))}">` + ((byCx.size > 1 || (multiSite && cx)) ? `<div style="font-size:12px;font-weight:600;margin:8px 0 4px">${escapeHtml(cx)}</div>` : '')
       + above
       + (types.length ? `<div style="overflow-x:auto;margin-top:6px"><table class="zf-cut-table" style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr>`
-        + `<th style="${th}">주택형</th>${head}${dropCut ? '' : `<th style="${th}">커트라인</th>`}<th class="zf-cut-trc" style="${th}">지난 신청(회차별)</th></tr></thead><tbody>${trs}</tbody></table></div>` : '')
+        + `<th style="${th}">주택형</th>${head}${dropCut ? '' : `<th style="${th}">커트라인(공고문 당첨자)</th>`}<th class="zf-cut-trc" style="${th}">지난 신청(회차별)</th></tr></thead><tbody>${trs}</tbody></table></div>` : '')
       + below + clsHtml + '</div>';
   });
   const waitNote = anyWait ? `<p class="zf-cut-wait-note" style="font-size:var(--t-xs);color:var(--ink-2,#555);margin-top:6px;line-height:1.5">ⓘ ${escapeHtml(ZF_CUT_WAIT_NOTE)}</p>` : '';
@@ -7516,7 +7528,8 @@ function renderPersonalizedRecommendations(){
     desc.textContent='저장된 지역·유형 조건이 없어 전체 공고를 표시해요.';
   } else {
     // 🔵 2026-10-13(우편함 「표시층 — 실사용 1회차 반영」 6) — 「매칭」이 자격 판정으로 읽히지 않게 무엇으로 골랐는지를 사실대로 쓴다(판정은 그대로).
-    desc.textContent=`저장한 희망 지역·유형·보증금과 공급 대상(혼인·자녀·나이)으로 고른 ${filtered.length}건이에요. 저장한 소득·자산이 공고 기준을 넘으면 카드에 「요건 확인 필요」로 보여요.`;
+    // 🔵 2026-12-03(우편함 「표시층 — 판 F 새 문구 7행」 17 · 다운님 승인 15:22) — 공고 탭 지역 칩과 따로 고른다는 것을 머리에(희망 지역을 저장했을 때만).
+    desc.textContent=(savedRegions.length ? '공고 탭 지역 칩과 따로, 저장한 희망 지역으로 골라요. ' : '') + `저장한 희망 지역·유형·보증금과 공급 대상(혼인·자녀·나이)으로 고른 ${filtered.length}건이에요. 저장한 소득·자산이 공고 기준을 넘으면 카드에 「요건 확인 필요」로 보여요.`;
   }
 
   const shown=filtered.slice(0,5);
@@ -11831,6 +11844,23 @@ function zfPolPickName(el){
   if(b) zfPolPick(b);
 }
 // 🔵 2026-11-02 — 검색 칸 지우기(×): 비우고 칸의 input 처리기를 그대로 불러 결과를 되돌린다 · 초점은 칸에 남긴다(누를 때 mousedown 을 막아 키보드가 닫히지 않게).
+// 🔵 2026-12-03(판 F 새 문구 19) — 검색어가 받은 지역 목록(noticeFilterOptions.regions · 지역 칩과 같은 값)의 이름과 맞으면 「지역으로 거르기: [○○]」.
+//    맞음 = 띄어쓰기를 뺀 검색어(두 글자 이상)가 지역 이름과 같거나 · 그 이름으로 시작하거나(「서울특별시」·「서울 강남」) · 그 이름의 앞이거나.
+//    누르면 지역 칩 줄의 그 칩을 누른 것과 같다(칩 동작 그대로 · 이미 켜진 지역은 내지 않는다). 그리기는 새 요청 0(누른 뒤는 칩이 부르는 것 그대로).
+function zfRegionSuggest(){
+  const box = document.getElementById('zfRegionSuggest');
+  if(!box) return;
+  const q = (document.getElementById('noticeSearchInput')?.value || '').replace(/\s+/g, '');
+  const rs = (noticeFilterOptions && noticeFilterOptions.regions) || [];
+  const hit = q.length < 2 ? [] : rs.filter(r => r && r !== activeNoticeRegion && (q === r || q.startsWith(r) || r.startsWith(q))).slice(0, 3);
+  box.hidden = !hit.length;
+  box.innerHTML = hit.length ? '지역으로 거르기: ' + hit.map(r => `<button type="button" class="zf-rsug-b" data-region="${zfAttr(r)}">${escapeHtml(r)}</button>`).join(' ') : '';
+  box.querySelectorAll('button[data-region]').forEach(b => { b.onclick = () => {
+    const c = [...(document.getElementById('noticeRegionChips')?.children || [])].find(x => x.dataset.value === b.dataset.region);
+    if(c && activeNoticeRegion !== b.dataset.region) c.click();
+    zfRegionSuggest();
+  }; });
+}
 function zfClearSearch(btn, ev){
   if(ev) ev.stopPropagation();
   const input = btn && btn.parentElement && btn.parentElement.querySelector('input');
@@ -15998,6 +16028,16 @@ function zf3Stations(n){
     { k: '마감', d: m ? m.de : e, u: '미상' },
     { k: '발표', d: zf3Real(w), u: (!other && n['winner_announce_date'] && !zfWinnerTrusted(n) ? zfWinTextFromSchedule(n['announcement_id']) : '') || '원문 확인' }
   ];
+  // 🔵 2026-12-03(우편함 「표시층 — 판 F 새 문구 7행」 6 · 다운님 승인 15:22) — 발표 날이 LH 공고 페이지 칸(zfWinnerTrusted)에서 왔고
+  //    공고문 일정 표 결과발표가 날 없는 한 행(「적격자에 한하여 개별통보」 등)이면 역 아래에 원문 말 + 「LH 페이지 기준」. 말은 원문 글자 그대로(띄어쓰기만 한 칸).
+  if(!other && !(ds && ds.win) && n['source'] === 'LH' && zfWinnerTrusted(n) && out[3].d){
+    const rs = zfWinSched && zfWinSched.get(String(n['announcement_id'] || ''));
+    const hit = rs && rs.length === 1 && !rs[0].start_date && !rs[0].end_date && String(rs[0].period_text || '').match(/개별\s*(?:문자\s*)?(?:통보|안내)/);
+    if(hit) out[3].sub = hit[0].replace(/\s+/g, ' ') + ' · LH 페이지 기준';
+  }
+  // 🔵 같은 회차 7 — 발표가 지난 카드는 끝 역 「계약」(이미 받는 계약 값 · 고른 창 → 기본 창 일정 표 → 카드 칸 순 · 9999 자리값은 날 아님).
+  const cs = zf3Real(other ? zfRouteSchedOf(n, S.W, S.i).cs : ((ds && ds.cs) || n['contract_start']));
+  if(out[3].d && out[3].d <= zf3Today() && cs) out.push({ k: '계약', d: cs });
   // 🔵 2026-11-30(판 M 판정 뒤 2 · 시안 2 C) — 오늘 끝 시각이 지나 다음 창이 기본이 된 노선(판 L 시안 3 B 갈래: 기본 창 바로 앞 창이 오늘 끝남)만 표지 — zf3LineHTML 이 깃발을 구간 가운데 + 날짜로.
   if(S && S.i === S.def && S.i > 0 && S.W.merged[S.i - 1].y === S.W.today && zfWinEnded(n, S.W.merged[S.i - 1], S.W.today)) out.zfAfterEnd = true;
   return out;
@@ -16420,6 +16460,15 @@ function zf3CondChips(){
 //    🔴 수집 주기 문구를 쓰지 않는다(낮 · 밤 · SH 주기가 달라 한 문장이 늘 틀린다 — 우편함 「표시층 — 실사용 1회차 반영」 3).
 //    받기 전·실패면 「확인 중」 · 10분마다 다시 묻고 그 칸 글자만 바꾼다. 출처 표시는 푸터(.zf-src)로 옮겼다(지우지 않는다 — ⑨ 4-1).
 let zf3Collected = null, zf3CollectedT = null;
+// 🔵 2026-12-03(우편함 「표시층 — 판 F 새 문구 7행」 23 · 다운님 승인 15:22) — 출처별 시각(같은 응답의 행 셋 · 새 요청 0) · 이름은 화면 출처 줄(푸터)과 같은 「LH · 마이홈 · SH」.
+let zf3CollectedBy = null;
+const ZF3_COLL_SRC = [['LH', 'LH'], ['MYHOME', '마이홈'], ['SH', 'SH']];
+function zf3CollDay(t){
+  const k = new Date(t + 9 * 3600 * 1000).toISOString();
+  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const yest = new Date(Date.now() - 15 * 3600 * 1000).toISOString().slice(0, 10);
+  return { day: k.slice(0, 10) === today ? '' : k.slice(0, 10) === yest ? '어제' : k.slice(5, 10).replace('-', '.'), hm: k.slice(11, 16) };
+}
 // 🔵 2026-11-19(디자인 2차 2단계 · 검증 고침) — short = 머리 한 줄용 「오늘 10:50」(KST 표기를 뺀 꼴 · 숫자 그대로). 전문은 aria-label · title 로 같이 둔다.
 function zf3CollText(short){
   if(!zf3Collected) return '확인 중';
@@ -16429,7 +16478,13 @@ function zf3CollText(short){
   const day = k.slice(0, 10) === today ? '오늘' : k.slice(0, 10) === yest ? '어제' : k.slice(5, 10).replace('-', '.');
   return short ? `${day} ${k.slice(11, 16)}` : `${day} ${k.slice(11, 16)} KST`;
 }
-function zf3CollNote(){ const s = zf3Collected ? zf3CollText(true) + ' 수집' : '수집 확인 중'; const full = '마지막 수집 ' + zf3CollText(); return { s, full }; }
+function zf3CollNote(){
+  const by = zf3CollectedBy ? ZF3_COLL_SRC.filter(([k]) => zf3CollectedBy[k] != null).map(([k, nm]) => { const d = zf3CollDay(zf3CollectedBy[k]); return [nm, d]; }) : [];
+  if(!by.length){ const s = zf3Collected ? zf3CollText(true) + ' 수집' : '수집 확인 중'; return { s, full: '마지막 수집 ' + zf3CollText() }; }
+  const s = by.map(([nm, d]) => `${nm} ${d.day ? d.day + ' ' : ''}${d.hm}`).join(' · ') + ' 수집';
+  const full = '마지막 수집 — ' + by.map(([nm, d]) => `${nm} ${d.day || '오늘'} ${d.hm}`).join(' · ') + ' KST';
+  return { s, full };
+}
 async function zf3LoadCollected(){
   try{
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_last_collected_at`, {method:'POST', headers: zfAnonHeaders(), body: '{}'});
@@ -16437,9 +16492,27 @@ async function zf3LoadCollected(){
     const rows = await res.json();
     const ts = (Array.isArray(rows) ? rows : []).map(r => Date.parse(r && r.last_collected_at)).filter(t => !isNaN(t));
     zf3Collected = ts.length ? Math.max(...ts) : null;
+    const by = {};
+    (Array.isArray(rows) ? rows : []).forEach(r => { const t = Date.parse(r && r.last_collected_at); if(r && r.source && !isNaN(t)) by[r.source] = t; });
+    zf3CollectedBy = Object.keys(by).length ? by : null;
   }catch(err){ console.warn('꼭집 마지막 수집 시각을 못 받았어요:', err); }
   document.querySelectorAll('[data-zf3-coll]').forEach(e => { e.textContent = zf3CollText(); });
-  document.querySelectorAll('[data-zf3-colls]').forEach(e => { const c = zf3CollNote(); e.textContent = c.s; e.setAttribute('aria-label', c.full); e.title = c.full; });
+  document.querySelectorAll('[data-zf3-colls]').forEach(e => { const c = zf3CollNote(); e.textContent = c.s; e.setAttribute('aria-label', c.full); e.title = c.full; zf3CollFit(e); });
+}
+// 390 에서 한 줄에 다 안 들어가면 말줄임 · 누르면 펼침(다시 누르면 접힘) — 넘치지 않으면 누를 것이 없다(단추 역할도 달지 않는다).
+function zf3CollFit(e){
+  if(!e) return;
+  const open = e.classList.contains('open');
+  e.classList.remove('open');
+  const over = e.scrollWidth > e.clientWidth + 1;
+  e.classList.toggle('open', over && open);
+  if(over){ e.setAttribute('role', 'button'); e.tabIndex = 0; e.setAttribute('aria-expanded', String(over && open)); }
+  else { e.setAttribute('role', 'note'); e.removeAttribute('tabindex'); e.removeAttribute('aria-expanded'); }
+}
+function zf3CollToggle(e){
+  if(!e || e.getAttribute('role') !== 'button') return;
+  const o = !e.classList.contains('open');
+  e.classList.toggle('open', o); e.setAttribute('aria-expanded', String(o));
 }
 // 🔵 2026-11-24(우편함 「표시층 — 판 G」 O3 ⑥ · 💡 3ec8aaa7e15581ae98a0) — 오늘(KST) 처음 수집한 공고 수 — 목록 행 first_seen_at(수집이 처음 본 시각) 기준 ·
 //    공고일 기준 「NEW」 배지와 다른 축(오늘 올라온 옛 공고일 공고도 센다) · 0이면 쓰지 않는다 · 새 요청 0.
@@ -16485,6 +16558,8 @@ function zf3RenderNoticeHead(filtered){
     + (chips.length ? `<div class="zf3-chips" role="group" aria-label="걸린 조건">${chips.map(([k, t]) => `<button type="button" class="zf3-chip on" data-act="clear" data-k="${k}" aria-label="${zfAttr(t)} 조건 빼기">${escapeHtml(t)}<span aria-hidden="true">✕</span></button>`).join('')}</div>` : '');
   el.hidden = false;
   zf3TqMore(el.querySelector('.zf3-tq'));
+  const coll = el.querySelector('[data-zf3-colls]');
+  if(coll){ zf3CollFit(coll); coll.onclick = () => zf3CollToggle(coll); coll.onkeydown = ev => { if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); zf3CollToggle(coll); } }; }
   zf3RenderSheetPlaces();
 }
 // 유형 줄 끝 표지 — 오른쪽에 더 있으면 끝을 흐리게(보이는 칸 밖이 남았을 때만)
@@ -17044,7 +17119,9 @@ function zf3PlacesHTML(gs, mine){
       + `<div class="zf3-places" role="group" aria-labelledby="zf3PlacesH"><button type="button" class="zf3-pback" data-act="sidos" data-pc="${zfAttr(zf3PlaceSido)}">← 시·도 전체</button>${kids.map(btn).join('')}</div>`;
   }
   const sd = zf3SidoGroups(gs, mine);
-  return `<div class="zf3-places" role="group" aria-label="지역으로 좁히기 — 시·도를 누르면 시·군·구">${sd.map(s => `<button type="button" data-act="sido" data-pc="${zfAttr(s.pc)}" aria-expanded="false"><i class="${s.cls}" aria-hidden="true"></i>${mine.has(s.pc) ? '<span class="zf3-pmine" aria-label="내 희망 지역">★</span>' : ''}${escapeHtml(s.name)} <b>${s.n}</b></button>`).join('')}</div>`;
+  return `<div class="zf3-places" role="group" aria-label="지역으로 좁히기 — 시·도를 누르면 시·군·구">${sd.map(s => `<button type="button" data-act="sido" data-pc="${zfAttr(s.pc)}" aria-expanded="false"><i class="${s.cls}" aria-hidden="true"></i>${mine.has(s.pc) ? '<span class="zf3-pmine" aria-label="내 희망 지역">★</span>' : ''}${escapeHtml(s.name)} <b>${s.n}</b></button>`).join('')}</div>`
+    // 🔵 2026-12-03(우편함 「표시층 — 판 F 새 문구 7행」 18 · 다운님 승인 15:22) — 시·도 단추 수의 합이 공고 수보다 큰 까닭 한 줄(0이면 없음)
+    + (m => m ? `<p class="zf3-multisido">여러 시·도에 걸친 공고 ${m.toLocaleString()}건</p>` : '')((zf3PrePlace || []).filter(r => new Set(zf3PlacesOfRow(r).map(p => p.pc)).size >= 2).length);
 }
 // 🔵 2026-10-16(우편함 「표시층 — 실사용 2회차 다듬기 묶음」 A1 · 백로그 「지도로 보기 2판」 ①② · 다운님 고름 2026-10-16) — 확대·이동 + 두 단계.
 //    전국 보기(배율 < ZF3_ZOOM_SGG)는 시·도 점(그 시·도에 걸친 공고 수 · 시·도 이름)만 — 수도권 시·군·구가 겹쳐 이름 없이 읽히던 것 · 시·도 없는 「동구 2」.
@@ -17726,6 +17803,9 @@ function zf12WhenHTML(n){
   }
   const items = [['접수', s], ['마감', e], ['발표', st[3].d, st[3].u]];
   if(!items[0][1] && !items[1][1]) return '';
+  // 🔵 2026-12-03(우편함 「표시층 — 판 F 새 문구 7행」 6·7) — 발표 역 아래 말(zf3Stations sub · 「개별통보 · LH 페이지 기준」) · 발표가 지난 카드는 끝 역 「계약」.
+  const winSub = st[3].sub || '';
+  if(st[4] && st[4].k === '계약' && st[4].d) items.push(['계약', st[4].d]);
   const today = zf3Today();
   // 🔵 판 K 1 — 오늘이 마지막이 아닌 차수 창 안이면(zfRouteCurEnd — 알약 「이번 차수 …」와 같은 날) 접수와 마감 사이에 「이번 차수 마감」 역을 둔다.
   //    「오늘 …까지」·「D-n」은 그 역 한 곳에 붙는다(zf12PillTidy) — 종전에는 줄 끝(발표 뒤)에 떨어져 어느 날을 세는지 흐렸다(장성 …21071).
@@ -17741,7 +17821,7 @@ function zf12WhenHTML(n){
     const cls = !d ? 'unk' : (d < today || (i === 0 && startedToday)) ? 'past' : i === nextI ? 'next' : 'fut';
     const mark = cls === 'past' ? '●' : cls === 'next' ? '◉' : '○';
     const lb = nm || (k === '차수' ? '이번 차수 마감' : k);
-    return `<span class="zf12-w ${cls}" data-zf12-k="${k}"${d ? ` data-zf12-d="${escapeHtml(d)}"` : ''}><span class="zf12-m" aria-hidden="true">${mark}</span><span class="zf12-k">${lb}</span> <span class="zf12-dt">${d ? escapeHtml(cls === 'next' ? zf3Md(d) : zf3Md(d).replace(/\(.\)$/, '')) : escapeHtml(u || '원문 확인')}</span></span>`;   // ◉ 밖 정거장은 요일을 뺀다(2층 노선에 그대로)
+    return `<span class="zf12-w ${cls}" data-zf12-k="${k}"${d ? ` data-zf12-d="${escapeHtml(d)}"` : ''}><span class="zf12-m" aria-hidden="true">${mark}</span><span class="zf12-k">${lb}</span> <span class="zf12-dt">${d ? escapeHtml(cls === 'next' ? zf3Md(d) : zf3Md(d).replace(/\(.\)$/, '')) : escapeHtml(u || '원문 확인')}</span>${k === '발표' && winSub ? ` <span class="zf12-wsub">${escapeHtml(winSub)}</span>` : ''}</span>`;   // ◉ 밖 정거장은 요일을 뺀다(2층 노선에 그대로)
   }).join('<span class="zf12-sep" aria-hidden="true">›</span>');
 }
 // 🔵 2026-11-18(디자인 2차 1단계 5) — 이번 회차는 카드 겉 요소를 더하거나 빼지 않았다(유형 바로가기 줄·오늘 판·공지 한 줄은 카드 밖 공고 탭 머리) → 목록 그대로.
