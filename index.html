@@ -18081,6 +18081,9 @@ const ZFB = 'b';   // 시안 스위치 ?zfb= 걷음 — 늘 켬(CSS html[data-zf
 document.documentElement.dataset.zfb = ZFB;
 function zfbRank(x){
   const t = x.textContent.trim();
+  // 🔵 2026-12-03(우편함 「표시층 — 배지 후속」 3 · 다운님 판정 14:05) — 🚫 취소공고(「취소공고 있음」·「취소공고 보기 ↗」·취소공고 행)는 위험 맨 앞(0):
+  //    공고 자체가 취소됐을 수 있다는 사실이라 다른 위험(신청 방법·자격의 함정)보다 먼저 알아야 한다 — 그 공고에 신청할 일 자체가 없어질 수 있다.
+  if(/^🚫/.test(t)) return 0;
   if(x.classList.contains('zf12-dup') && !x.classList.contains('zf12-early')) return 1;
   if(/선계약/.test(t)) return 2;
   if(x.classList.contains('zf12-sched')) return 3;
@@ -18162,11 +18165,18 @@ function zfbArrange(card){
 function zfbFit(bw, k){
   const items = (bw._zfbItems || []).filter(x => x.parentNode === bw); if(!bw._zfbItems) return;
   const risk = items.filter(x => zfbRank(x) <= 5);
+  // 🔵 2026-12-03(우편함 「표시층 — 배지 후속」 1·2 · 다운님 판정 14:05) — 갈래 셋(정정 · 🆕 NEW · 선착순)
+  //    ① 열린 카드에 위험 배지가 0이면 숨은 배지 하나를 겉에 — 선착순 → 정정 → NEW 차례(겉 0 + 「+N」만인 카드를 없앤다)
+  //    ② 마감 카드는 그 셋을 겉에서도 「+N」에서도 뺀다(상세의 근거 행·정정 사유는 그대로) — 위험 배지는 마감 카드도 같은 규칙
+  const card = bw.closest('.hcard'), closed = !!(card && card.classList.contains('zf3-closed'));
+  const soft = x => /선착순/.test(x.textContent) ? 1 : /정정/.test(x.textContent) ? 2 : x.classList.contains('zf-chip-new') ? 3 : 0;
+  const pool = closed ? items.filter(x => zfbRank(x) <= 5 || !soft(x)) : items;
+  const lead = (!closed && !risk.length) ? items.filter(soft).sort((a, b) => soft(a) - soft(b)).slice(0, 1) : [];
   const open = !!bw.dataset.zfbOpen;
   const draw = k => {
-    const show = open ? items : risk.slice(0, k);
+    const show = open ? pool : risk.length ? risk.slice(0, k) : lead;
     items.forEach(x => x.classList.toggle('zfb-hide', !show.includes(x)));
-    const n = items.length - show.length;
+    const n = pool.length - show.length;
     let more = bw.querySelector(':scope > .zfb-more');
     if(n > 0){
       if(!more){
