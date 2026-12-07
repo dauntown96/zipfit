@@ -92,6 +92,20 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}   # 불변식 파일만 바꾼 PR 을 가리려고(migrate.py changed_invariants)
         run: python3 .github/db/migrate.py check
+      # 🔵 2026-12-07(우편함 「코드·운영 — 「세대 목록 상태」 안 B DDL … + 재생 --live 를 맞춤 SQL PR check 로 …」 3) — #차수·#마감 맞춤 함수 사본이나
+      #    재생 도구·고정 자료를 바꾼 PR 은 고정 자료(2026-12-07 재생 — 공지 26 · 대상 9 · 기대 6)를 「PR 의 사본 정의」로 재생한다:
+      #    사본을 pg_temp 함수로 만들어 부르고 DO 블록 끝 예외로 되돌린다(DB 쓰기 0 · 운영 정의 그대로). 6/6 · 헛맞음 0 · 놓침 0 이 아니면 빨강.
+      #    다른 PR 은 DB 를 부르지 않는다(이 단계 건너뜀).
+      - name: 맞춤 규칙 재생(맞춤 SQL·재생 도구를 바꾼 PR)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          hits=$(git diff --name-only "$BASE_SHA"...HEAD | grep -E '^(supabase/rpc/lh_(cutoff_)?notice_pick\.sql|scripts/lh-notice-replay(\.test)?\.py|scripts/testdata/lh-notice-replay/|scripts/zf-call\.py)$|^scripts/testdata/lh-notice-replay/' || true)
+          if [ -z "$hits" ]; then echo "해당 없음 — 맞춤 SQL·재생 도구 변경 없음"; exit 0; fi
+          printf '바뀐 파일:\n%s\n' "$hits"
+          python3 scripts/lh-notice-replay.test.py --live --def-from supabase/rpc | tee replay.txt
+          { echo "## 맞춤 규칙 재생(사본 정의)"; echo; tail -n +1 replay.txt | head -40; } >> "$GITHUB_STEP_SUMMARY"
       - name: 결과 올리기
         if: always() && steps.scope.outputs.relevant == 'true'
         uses: actions/upload-artifact@v6

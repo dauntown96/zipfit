@@ -2,7 +2,8 @@
 """lh-notice-replay.py 시험.
 
 python3 scripts/lh-notice-replay.test.py          네트워크 0 — 정규식 사본 = DB 정의 사본(supabase/rpc) · 낱말 분류 · 판정(헛맞음·놓침·떨어진 조건) · 창 되살림
-python3 scripts/lh-notice-replay.test.py --live   관리 API(프록시 주입) — 2026-12-07 재생(공지 26 · 대상 9)을 DB 현행 함수로 다시 돌려 6/6 · 헛맞음 0 · 놓침 0
+python3 scripts/lh-notice-replay.test.py --live   관리 API(프록시 주입 · Actions 는 SUPABASE_ACCESS_TOKEN) — 2026-12-07 재생(공지 26 · 대상 9)을 DB 현행 함수로 다시 돌려 6/6 · 헛맞음 0 · 놓침 0
+python3 scripts/lh-notice-replay.test.py --live --def-from supabase/rpc   같은 재생을 사본 정의(pg_temp · 되돌림)로 — 맞춤 SQL 을 바꾸는 PR 의 check
 """
 import importlib.util
 import json
@@ -65,7 +66,9 @@ t('하루 차 같은 순위는 한 창 · 다른 순위는 새 창', len(ws) == 
 
 # 5. (선택) 실 DB — 6/6 재현
 if '--live' in sys.argv:
-    res = R.judge(N, T, R.run_picks(T, N), E)
+    dfrom = sys.argv[sys.argv.index('--def-from') + 1] if '--def-from' in sys.argv else None
+    res = R.judge(N, T, R.run_picks(T, N, dfrom), E)
+    print('정의:', dfrom or 'DB 현행(public)')
     s = res['summary']
     print(R.render(res))
     t(f"실 DB 6/6 — wave {s['matched_wave']} cutoff {s['matched_cutoff']}", s['matched_wave'] == 3 and s['matched_cutoff'] == 3)

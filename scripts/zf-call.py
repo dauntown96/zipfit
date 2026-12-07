@@ -94,7 +94,14 @@ def mgmt_sql(query: str):
     base = os.environ.get('ZF_MGMT_BASE', 'https://api.supabase.com/v1')  # 시험용으로만 바꾼다
     url = f'{base}/projects/{project_ref()}/database/query'
     body = json.dumps({'query': query}, ensure_ascii=False).encode('utf-8')
-    return request(url, 'POST', {'Content-Type': 'application/json'}, body)
+    headers = {'Content-Type': 'application/json'}
+    # 컨테이너는 프록시가 인증을 주입한다(토큰 0). Actions 처럼 프록시가 없는 곳은 환경 변수 SUPABASE_ACCESS_TOKEN(Actions Secret)을
+    # 헤더로 싣는다 — .github/db/migrate.py query() 와 같은 꼴 · 값은 환경에서 메모리로만(명령줄 0) · 오류 문구에서 가린다.
+    tok = os.environ.get('SUPABASE_ACCESS_TOKEN')
+    if tok:
+        R.add(tok)
+        headers['Authorization'] = 'Bearer ' + tok
+    return request(url, 'POST', headers, body)
 
 
 def vault_secret(name: str) -> str:
