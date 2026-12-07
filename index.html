@@ -12784,7 +12784,8 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
       const multi = (fb && fb.level === 'sigungu') ? zfPlaceNames(zfCardRegionNames(mid)) : [];
       // 🔵 2026-12-07(우편함 「표시층 — A: 지도 칸 4장 문구」) — 원문에 주소 목록이 없는 꼴(보증금 지원 · 예비자 순번 계약)은
       //    「주소는 원문에서」를 말하지 않는다(원문에도 없다 — 전세임대와 같은 꼴). 가르는 것은 정책 행 원문 문장(zfNoListKind).
-      zfNoListKind(annId).then(k => {
+      //    전세임대는 initMapForHouse 가 따로 닫으니 묻지 않는다(요청 0).
+      (isJeonseLeaseCard(mid) ? Promise.resolve(null) : zfNoListKind(annId)).then(k => {
         if(!zfStillOurs(id, ownerAnn)) return;
         if(k && !zfMapDrawnHere(mid) && closeMapAsNoList(mid, k, multi)) return;
         if(multi.length >= 2) closeMapAsMultiRegion(mid, multi);
