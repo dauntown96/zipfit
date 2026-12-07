@@ -137,7 +137,8 @@ jobs:
           echo "| --- | ---: | --- | --- |" >> "$GITHUB_STEP_SUMMARY"
           for fn in $FUNCS; do
             want=$(python3 -c 'import sys,tomllib; print(str(tomllib.load(open("supabase/config.toml","rb"))["functions"][sys.argv[1]]["verify_jwt"]).lower())' "$fn")
-            meta=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" "https://api.supabase.com/v1/projects/${PROJECT_REF}/functions/${fn}")
+            # 토큰은 curl 인자가 아니라 표준 입력 설정(--config -)으로 — printf 는 셸 내장이라 프로세스 인자에 안 실린다(2026-12-07 · #1454 와 같은 원칙)
+            meta=$(printf 'header = "Authorization: Bearer %s"\n' "$SUPABASE_ACCESS_TOKEN" | curl -fsS --config - "https://api.supabase.com/v1/projects/${PROJECT_REF}/functions/${fn}")
             got=$(printf '%s' "$meta" | python3 -c 'import json,sys; print(str(json.load(sys.stdin).get("verify_jwt")).lower())')
             ver=$(printf '%s' "$meta" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version"))')
             echo "$fn: version=$ver verify_jwt=$got (config.toml=$want)"
