@@ -17782,15 +17782,12 @@ async function zf12Load(rows){
     const all = [...new Set(grp.flatMap(g => g[1]))];
     const cats = ZF12_ELIG_CATS.map(c => `"${c}"`).join(',');
     const [hu, pol] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,supply_target,seq,extra_note&${idFilterFor(all)}&order=seq`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : []),
+      fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,supply_target,seq&${idFilterFor(all)}&order=seq`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : []),
       fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=id,announcement_id,category,seq,content_raw&${idFilterFor(all)}&or=(category.in.(${encodeURIComponent(cats)}),category.like.${encodeURIComponent('⚠️*')},content_raw.like.${encodeURIComponent('*동일*유형*매입임대*')},content_raw.like.${encodeURIComponent('*1개*단지*')},content_raw.like.${encodeURIComponent('*1건에*한하여*')},content_raw.like.${encodeURIComponent('*조사*기준일*')},content_raw.like.${encodeURIComponent('*도착*추첨*')},content_raw.like.${encodeURIComponent('*동일*유형*중복*선정*')},category.like.${encodeURIComponent('*문의*')},category.like.${encodeURIComponent('*동호*')})&order=seq`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : [])
     ]);
     grp.forEach(([id, ids]) => {
       const set = new Set(ids), mine = r => set.has(String(r.announcement_id));
       const heads = zf12Heads((Array.isArray(hu) ? hu : []).filter(mine).map(r => r.supply_target));
-      // 🟡 2026-12-07(우편함 「표시층 — B」 3 · 판 F #13 시안 — 병합 전) — 세대 비고(extra_note) 원문 「남성전용」·「여성전용」 → 1층 칩. 모든 세대가 같으면 「남성 전용」 · 일부면 「… 세대 있음」.
-      const huMine = (Array.isArray(hu) ? hu : []).filter(mine);
-      const gender = ['남성', '여성'].map(g => { const n = huMine.filter(r => new RegExp(g + '\\s*전용').test(String(r.extra_note || ''))).length; return n ? { g, all: n === huMine.length } : null; }).filter(Boolean);
       const P = (Array.isArray(pol) ? pol : []).filter(mine);
       const ep = P.filter(r => ZF12_ELIG_CATS.includes(r.category));
       // 🔵 2026-11-23(실사용 판 A 2 ②) — 행마다 { 행 id · 분류 · 원문 첫 문장 } — 배너 글자는 그 ⚠️ 행 content_raw 첫 문장 그대로(같은 문장은 한 번 · 묶음 형제·정정이 물려받은 행).
@@ -17813,7 +17810,7 @@ async function zf12Load(rows){
       const inqRow = P.find(r => ZF_INQ_CAT.test(String(r.category || '')) && !/^\s*⚠️/.test(String(r.category || '')) && !/문의\s*사항/.test(String(r.category || '')) && String(r.content_raw || '').trim());
       // 🟡 2026-12-07(우편함 「표시층 — B」 3 · 판 F #9 시안 — 병합 전) — 분류 이름에 「동호」가 든 첫 행(⚠️ 머리 제외) → 상세 2층 접힌 한 줄
       const donghoRow = P.find(r => /동호/.test(String(r.category || '')) && !/^\s*⚠️/.test(String(r.category || '')) && String(r.content_raw || '').trim());
-      zf12Info.set(id, { gender, dongho: donghoRow ? { cat: String(donghoRow.category), raw: String(donghoRow.content_raw).trim() } : null, inq: inqRow ? { cat: String(inqRow.category), raw: String(inqRow.content_raw).trim() } : null, ids, heads, res: ep.length ? zf12Res(ep[0].content_raw) : '', sched, dup: dupRow ? { pid: String(dupRow.id || ''), sent: zfDupTypeSentence(dupRow.content_raw) } : null, one: oneRow ? { pid: String(oneRow.id || ''), sent: zfPickOneSentence(oneRow.content_raw) } : null, basis: basisRow ? zfBasisDateSentence(basisRow.content_raw) : '', early: earlyRow ? zfEarlyDrawSentence(earlyRow.content_raw) : '', earlyPid: earlyRow ? String(earlyRow.id || '') : '', dupSel: dupSelRow ? zfDupSelSentence(dupSelRow.content_raw) : '' });
+      zf12Info.set(id, { dongho: donghoRow ? { cat: String(donghoRow.category), raw: String(donghoRow.content_raw).trim() } : null, inq: inqRow ? { cat: String(inqRow.category), raw: String(inqRow.content_raw).trim() } : null, ids, heads, res: ep.length ? zf12Res(ep[0].content_raw) : '', sched, dup: dupRow ? { pid: String(dupRow.id || ''), sent: zfDupTypeSentence(dupRow.content_raw) } : null, one: oneRow ? { pid: String(oneRow.id || ''), sent: zfPickOneSentence(oneRow.content_raw) } : null, basis: basisRow ? zfBasisDateSentence(basisRow.content_raw) : '', early: earlyRow ? zfEarlyDrawSentence(earlyRow.content_raw) : '', earlyPid: earlyRow ? String(earlyRow.id || '') : '', dupSel: dupSelRow ? zfDupSelSentence(dupSelRow.content_raw) : '' });
     });
     // 🔵 판 C 1 (가)(2026-11-23 · 「처음 온 사람」 걷기 두 번 모두 🅰 첫 칸 함정) — 세대 행이 없는 공고(전세임대 등)는 「누가」 재료가 없어 👥 줄이 서지 않았다.
     //    세대 계층도 거주 조각도 없을 때만 자격 행 공급대상 키(분석이 원문 대상 낱말로 쓴 값 — 매칭 판정과 같은 키)의 「대상」을 쓴다 ·
@@ -18078,7 +18075,6 @@ function zf12FillWho(){
     I.dup && zf12DupBadge(card, I.dup);
     I.one && zf12OneBadge(card, I.one);
     I.early && zf12EarlyBadge(card, I.early, I.earlyPid);
-    I.gender && I.gender.length && zf12GenderBadge(card, I.gender);
     I.basis && zf12BasisLine(card, I.basis);
     I.dupSel && !I.dup && zf12DupSelLine(card, I.dupSel);
     I.dongho && zf12DonghoLine(card, I.dongho);
@@ -18149,12 +18145,6 @@ function zf12EarlyBadge(card, sent, pid){
   if(card.querySelector('.zf12-early')) return;
   const b = card.querySelector('.zf12-badges'); if(!b) return;
   b.insertAdjacentHTML('beforeend', `<span class="chip sel zf-chip-warn zf12-dup zf12-early" title="${zfAttr(sent)}" data-zf-tip tabindex="0" role="button" aria-expanded="false"${pid ? ` data-pid="${zfAttr(pid)}"` : ''}>⏰ 시작 전 도착자는 추첨으로 순번</span>`);
-}
-// 🟡 2026-12-07(B 3 #13 시안) — 성별 전용 칩(정보 칩 · 경고 아님)
-function zf12GenderBadge(card, gs){
-  if(card.querySelector('.zf12-gender')) return;
-  const b = card.querySelector('.zf12-badges'); if(!b) return;
-  b.insertAdjacentHTML('beforeend', gs.map(x => `<span class="chip sel zf-chip-info zf12-gender" style="cursor:default;padding:3px 8px;font-size:var(--t-xs)">${x.g === '남성' ? '🚹' : '🚺'} ${x.g} 전용${x.all ? '' : ' 세대 있음'}</span>`).join(''));
 }
 function zfCarNoneSentence(vr){
   const txt = (function walk(v){ return v == null ? '' : typeof v === 'object' ? Object.values(v).map(walk).join(' ') : String(v); })(vr).replace(/\s+/g, ' ');
