@@ -12782,9 +12782,15 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
       // 🔴 2026-10-12(지도 위치 고침 D) — 시·구까지만 아는데 공고가 여러 지역에 걸친 매입은 핀을 꽂지 않는다.
       //    대표 행의 시군구 하나는 그 공고의 위치가 아니다(사하구 공고가 북구 중심에 찍혔다 · 우편함 「지도·일정·이전 회차 조사」 1).
       const multi = (fb && fb.level === 'sigungu') ? zfPlaceNames(zfCardRegionNames(mid)) : [];
-      if(multi.length >= 2) closeMapAsMultiRegion(mid, multi);
-      else if(fb && zfBlkMapOk(id)) initMapForHouse(fb, mid);
-      else mapFail(mid, '위치 정보가 없어요', '세대정보도 폴백 주소도 없다(정밀주소·시군구 모두 비어 있음)');
+      // 🔵 2026-12-07(우편함 「표시층 — A: 지도 칸 4장 문구」) — 원문에 주소 목록이 없는 꼴(보증금 지원 · 예비자 순번 계약)은
+      //    「주소는 원문에서」를 말하지 않는다(원문에도 없다 — 전세임대와 같은 꼴). 가르는 것은 정책 행 원문 문장(zfNoListKind).
+      zfNoListKind(annId).then(k => {
+        if(!zfStillOurs(id, ownerAnn)) return;
+        if(k && !zfMapDrawnHere(mid) && closeMapAsNoList(mid, k, multi)) return;
+        if(multi.length >= 2) closeMapAsMultiRegion(mid, multi);
+        else if(fb && zfBlkMapOk(id)) initMapForHouse(fb, mid);
+        else mapFail(mid, '위치 정보가 없어요', '세대정보도 폴백 주소도 없다(정밀주소·시군구 모두 비어 있음)');
+      });
       // 🔴 한 칸 카드 상세 경로에서만 안내를 넣는다 — 블록 본문에는 이미 .blk-empty가 있다(중복 방지).
       if(!huFetchFailed && !huIsBlock){
         const kind = zfCardEmptyKindFor(annId);
@@ -13798,6 +13804,34 @@ function closeMapAsMultiRegion(id, names){
     '<p class="map-closed"><strong>📍 여러 지역에 걸친 공고라 지도를 표시하지 않았어요</strong>'
     + '<span class="sub">대상 지역: ' + names.map(escapeHtml).join(' · ') + '. 주택마다 위치가 달라요 — '
     + '주소는 아래 「원문 보기」의 공고 원문에서 확인하세요.</span></p>');
+}
+
+// 🔵 2026-12-07(우편함 「표시층 — A: 지도 칸 「주소는 원문에서」 4장 문구」) — 세대 행이 없는 카드 중 원문에 주소 목록이 없는 꼴.
+//    🔴 공고 ID 목록이 아니라 정책 행 원문 문장으로 가른다(⚠️ 머리 행 제외):
+//    'deposit' = 「실주택을 공급하지 않고」(보증금지원형 장기안심 — SH_313843) ·
+//    'seq' = 「주택은 계약체결 당일 정해」(LH 매입 예비) 또는 「순번에 따라 희망하는 주택을 지정」(GH 매입 예비) —
+//    단, 「관리 중인 주택(붙임 참조)」처럼 보유 주택 목록을 붙인 공고(전남광주 …21126·…21127)는 원문에 목록이 있으니 빼고 종전 문구 그대로.
+const zfNoListMemo = new Map();
+function zfNoListKind(annId){
+  const k = String(annId || '');
+  if(!k) return Promise.resolve(null);
+  if(!zfNoListMemo.has(k)) zfNoListMemo.set(k, fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=content_raw&announcement_id=eq.${encodeURIComponent(k)}&category=not.like.${encodeURIComponent('⚠️*')}&or=(content_raw.like.${encodeURIComponent('*실주택을*공급하지*않고*')},content_raw.like.${encodeURIComponent('*계약체결*당일*정해*')},content_raw.like.${encodeURIComponent('*순번에*따라*희망하는*주택을*지정*')},content_raw.like.${encodeURIComponent('*관리*중인*주택*붙임*')})`, { headers: zfAnonHeaders() })
+    .then(r => r.ok ? r.json() : []).catch(() => []).then(rows => {
+      const t = (rows || []).map(r => String(r.content_raw || ''));
+      if(t.some(s => /관리\s*중인\s*주택\s*\(\s*붙임/.test(s))) return null;
+      if(t.some(s => /실주택을\s*공급하지\s*않고/.test(s))) return 'deposit';
+      if(t.some(s => /주택은\s*계약체결\s*당일\s*정해|순번에\s*따라\s*희망하는\s*주택을\s*지정/.test(s))) return 'seq';
+      return null;
+    }));
+  return zfNoListMemo.get(k);
+}
+function closeMapAsNoList(id, kind, names){
+  const where = (names && names.length >= 2) ? '모집 지역: ' + names.map(escapeHtml).join(' · ') + '. ' : '';
+  return kind === 'deposit'
+    ? closeMapBox(id, '<p class="map-closed"><strong>📍 보증금 지원형이라 정해진 집이 없어요</strong>'
+        + '<span class="sub">당첨된 뒤 직접 구한 집에 보증금 일부를 지원받는 유형이라, 공고 단계에서는 위치가 정해지지 않습니다.</span></p>')
+    : closeMapBox(id, '<p class="map-closed"><strong>📍 주택은 예비자 순번에 따라 계약 때 정해져요</strong>'
+        + '<span class="sub">' + where + '지금 공개된 주소 목록은 없어요.</span></p>');
 }
 
 let zfComplexGeoP = null;   // 단지 도로명·좌표 표(complex_geo) — matched_from(원문 주소 그대로) → { lat, lng } · 실패하면 빈 표(종전 지오코딩)
@@ -17704,10 +17738,24 @@ function zf12Heads(vals){
     if(!h || /(^|\s)일반(공급)?$/.test(h)) continue;   // 「일반」·「통합공임 일반」 — 누가를 가르지 않는 말
     if(!out.includes(h)) out.push(h);
   }
-  return out;
+  // 🔵 2026-12-07(우편함 「표시층 — A」 2 ②) — 괄호 떼기 뒤 같은 낱말이 두 번 서는 것을 뺀다(완주 …21128 「대학생, 청년(소득x)」 + 「청년」 → 「대학생, 청년」 하나).
+  //    값 안 쉼표·가운뎃점으로 나눈 낱말이 다른 값의 낱말에 모두 들어 있으면 그 값은 세우지 않는다(글자는 고치지 않음 · 빼기만).
+  const tok = h => h.split(/\s*[,·ㆍ]\s*/).map(x => x.trim()).filter(Boolean);
+  return out.filter((h, i) => {
+    const mine = tok(h);
+    return !out.some((o, j) => j !== i && tok(o).length > mine.length && mine.every(w => tok(o).includes(w)));
+  });
 }
 function zf12FirstSentence(t){ return String(t || '').split(/\n|(?<=다\.)\s/)[0] || ''; }
-function zf12Res(t){ const m = zf12FirstSentence(t).match(/([^\s(]+(?:\([^)]*\))?)에\s*거주하는/); return m ? m[1] + '에 거주하는' : ''; }
+// 🔵 2026-12-07(우편함 「표시층 — A」 2 ③) — 원문 서식 글자(「주택건설지역(주택공급에 관한 규칙 … 기재)」 · 맨 「주택건설지역」)는 지명이 아니라 세우지 않는다.
+//    「주택건설지역(의정부시)」처럼 괄호 안에 지명이 있으면 그대로(원문 글자).
+const ZF12_PLACE_RE = /[가-힣](특별자치도|특별자치시|특별시|광역시|시|군|구|도)(?![가-힣])/;
+function zf12Res(t){
+  const m = zf12FirstSentence(t).match(/([^\s(]+(?:\([^)]*\))?)에\s*거주하는/);
+  if(!m) return '';
+  if(/^주택건설지역/.test(m[1]) && !ZF12_PLACE_RE.test((m[1].match(/\(([^)]*)\)/) || ['', ''])[1])) return '';
+  return m[1] + '에 거주하는';
+}
 async function zf12Load(rows){
   const need = rows.map(n => String(n['announcement_id'] || '')).filter(id => id && !zf12Info.has(id) && !zf12Pend.has(id));
   if(!need.length) return false;
@@ -18007,7 +18055,8 @@ function zf12FillWho(){
     I.sched.length && zf12SchedBadge(card, I.sched);
     zfbArrange(card);   // 🔵 배지 체계 시안(?zfb=) — 늦게 붙은 배지까지 순서·넘침 꼴(스위치 없으면 아무것도 안 함)
     // 🔵 2차 시안 1(claude.ai 의견 2 · 다운님 11-16) — 군·목 꼴(가군·나군 · 가목 …) 카드는 겉에 거주 조각만 · 군 이름은 안 자격 절(원문 괄호 뜻과 함께)
-    let heads = I.heads.some(h => /(^|\s)[가-하](군|목)$/.test(h)) ? [] : I.heads;
+    //    🔵 2026-12-07(A 2 ①) — 「「가」군」처럼 낫표로 감싼 꼴도 같은 군·목으로 본다(영월주천 …21133).
+    let heads = I.heads.some(h => /(^|\s)「?[가-하]」?(군|목)$/.test(h)) ? [] : I.heads;
     // 🔵 2026-12-01(판 U 3 · 다운님 실사용 12-01) — 세대 계층(supply_target)·거주 조각이 없는 카드(SH·GH 매입 등)는 대상 태그(제목·유형에서 뽑은 「청년」 등)가
     //    2층 칩 줄(꼭 볼 것 상자 안)에만 섰다 → LH 카드와 같은 자리(겉 👥 줄)로 올리고 2층에서는 접는다(아래 zf12-demo-dup · 글자 그대로 · 새 낱말 0).
     const byTag = !heads.length && !I.res;
