@@ -275,6 +275,14 @@ details.pol-item>.policy-content{padding:0 12px 10px}
 .pol-raw>summary::after{content:' ▾';margin-left:4px;font-weight:400}
 .pol-raw[open]>summary::after{content:' ▴'}
 .pol-raw>.policy-content{padding:0 0 2px}
+/* 🟡 2026-12-07(① 상세 원문 표 그리기 · 시안) — table_cells 격자. 표만 가로로 밀리고 본문 폭은 넘지 않는다 · 머리 추측 0(첫 행만 글 무게) */
+.policy-content.pol-tbl-c{white-space:normal}
+.pol-tbl-sc{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px 0 6px}
+.pol-tbl-sc:focus-visible{outline:2px solid var(--ink-2);outline-offset:2px}
+.pol-tbl{border-collapse:collapse;font-size:var(--t-xs,12px);line-height:1.5;color:var(--ink);min-width:100%}
+.pol-tbl td{border:1px solid var(--line-2);padding:6px 8px;vertical-align:top;white-space:pre-line;max-width:20em;word-break:keep-all;overflow-wrap:break-word;font-variant-numeric:tabular-nums}
+.pol-tbl td:empty{min-width:0;padding:0 4px}
+.pol-tbl tr.pol-tbl-h td{font-weight:700;background:var(--surface)}
 .pol-plain-off .pol-pl,.pol-plain-off .pol-raw>summary{display:none}
 /* 🔵 2026-11-25(판 I 3 · 다운님 실사용 11-25 10:22) — 끄면 설명 글을 숨기지 않고 글만 바꾼다(스위치가 같은 자리에 남게 · 스위치는 margin-left:auto로 오른쪽 고정) */
 .pol-plain-note .pol-plain-t-off,.pol-plain-off .pol-plain-note .pol-plain-t-on{display:none}
@@ -11511,8 +11519,8 @@ function zfPolItemHtml(p, opts){
   // 🔵 2026-11-21 — 요점 층(zfPolPlainOk): 요점 줄을 먼저 · 원문은 바로 아래 접기(「원문 보기」). 끈 상세(.pol-plain-off)에서는 원문 접기가 펼친 채 원문만 보인다.
   const body = zfPolPlainOk(p)
     ? `<ul class="pol-pl">${zfPolPlainLines(p.content_plain).map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`
-      + `<details class="pol-raw"${o.rawOpen ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary><div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''), p.category)}</div></details>`
-    : `<div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''), p.category)}</div>`;
+      + `<details class="pol-raw"${o.rawOpen ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary>${zfPolRawHtml(p)}</details>`
+    : `${zfPolRawHtml(p)}`;
   return `<details class="policy-item pol-item${o.pinned ? ' pol-pinned' : ''}" data-pid="${zfAttr(p.id)}" data-zf-site="${zfAttr(String(p._zfSite || ''))}"${o.open ? ' open data-zf-auto="1"' : ''}>`
     + `<summary>${site}${escapeHtml(p.category || '')}</summary>` + body + `</details>`;
 }
@@ -11524,6 +11532,41 @@ function zfPolPlainOk(p){
     && /^plain-check v3 요점/.test(String(p.content_plain_check || ''));
 }
 function zfPolPlainLines(s){ return String(s || '').split(/\r?\n/).filter(l => l.trim() !== ''); }
+// 🟡 2026-12-07(우편함 「표시층 — ① 상세 원문 표 그리기」 · 시안 — 병합 전 · 백로그 4298) — 정책 행 원문 자리: table_cells(원문 표 격자 —
+//    {v:1, src, cols, rows, cells:[[행, 열, rowspan, colspan, 글] …]})가 있으면 <table> 로 그린다(합친 칸 그대로 · 머리 추측 0 — 모두 <td> · 첫 행만 글 무게).
+//    🔴 원문 글자 0 바뀜 — 칸 글(공백 뺀 것)이 모두 content_raw 안에 있고, content_raw 에서 칸 글을 다 지우면 이음표(: / · |)만 남을 때만 표로 그린다.
+//    하나라도 어긋나면(표 밖 글이 섞였거나 칸 글이 원문에 없음) 종전 글 그대로(원칙 37). 표만 가로로 밀린다(.pol-tbl-sc).
+function zfPolTableOk(p){
+  const t = p && p.table_cells;
+  if(!t || typeof t !== 'object' || !Array.isArray(t.cells) || !t.cells.length || !(t.rows > 0) || !(t.cols > 0)) return false;
+  const W = s => String(s == null ? '' : s).replace(/\s+/g, '');
+  const raw = W(p.content_raw);
+  if(!raw) return false;
+  const txt = [...new Set(t.cells.map(c => Array.isArray(c) ? W(c[4]) : '').filter(Boolean))].sort((a, b) => b.length - a.length);
+  if(!txt.length || txt.some(s => raw.indexOf(s) === -1)) return false;
+  let rest = raw;
+  txt.forEach(s => { rest = rest.split(s).join('\u0000'); });
+  return rest.replace(/[\u0000:/·|]/g, '') === '';
+}
+function zfPolTableHtml(p){
+  const t = p.table_cells, cat = p.category;
+  const rows = [];
+  t.cells.forEach(c => {
+    if(!Array.isArray(c)) return;
+    const r = Number(c[0]) || 0;
+    (rows[r] = rows[r] || []).push(c);
+  });
+  const body = rows.map((cs, r) => cs ? `<tr${r === 0 ? ' class="pol-tbl-h"' : ''}>` + cs.slice().sort((a, b) => (Number(a[1]) || 0) - (Number(b[1]) || 0)).map(c => {
+    const rs = Number(c[2]) > 1 ? ` rowspan="${Number(c[2])}"` : '', cs2 = Number(c[3]) > 1 ? ` colspan="${Number(c[3])}"` : '';
+    return `<td${rs}${cs2}>${zfWonGloss(escapeHtml(String(c[4] == null ? '' : c[4]).replace(/[ \t]*\n[ \t]*/g, '\n').trim()), cat)}</td>`;
+  }).join('') + `</tr>` : '').join('');
+  return `<div class="pol-tbl-sc" tabindex="0" role="region" aria-label="${zfAttr((cat || '원문') + ' 표')}"><table class="pol-tbl">${body}</table></div>`;
+}
+// 정책 행 원문 한 칸 — 표 격자가 맞으면 표 · 아니면 종전 글(pre-wrap).
+function zfPolRawHtml(p){
+  if(zfPolTableOk(p)) return `<div class="policy-content pol-tbl-c">${zfPolTableHtml(p)}</div>`;
+  return `<div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''), p.category)}</div>`;
+}
 // 절 머리 스위치 — 끄면 그 공고(상세 하나)의 모든 행이 원문만. 🔴 저장하지 않는다(처리방침 3 「브라우저에 저장되는 정보」 밖) — 그 자리 상태뿐.
 const zfPlainOff = {};   // 정책 절 id → 요점 끔(true) · 상세 하나에 한 값 · 메모리에만(저장 안 함 · 처리방침 3 밖)
 function zfPolPlainToggle(btn){
@@ -11597,8 +11640,8 @@ function zfPolBlkHtml(p, opts, skipHead){
     : (p._zfCommon ? `<span class="pol-site pol-common">공통</span>` : '');
   const body = zfPolPlainOk(p)
     ? `<ul class="pol-pl">${zfPolPlainLines(p.content_plain).map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`
-      + `<details class="pol-raw"${o.rawOpen ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary><div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''), p.category)}</div></details>`
-    : `<div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''), p.category)}</div>`;
+      + `<details class="pol-raw"${o.rawOpen ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary>${zfPolRawHtml(p)}</details>`
+    : `${zfPolRawHtml(p)}`;
   return `<div class="policy-item pol-item pol-blk" data-pid="${zfAttr(p.id)}" data-zf-site="${zfAttr(String(p._zfSite || ''))}">`
     + (skipHead && !site ? '' : `<div class="pol-blk-h">${site}${skipHead ? '' : escapeHtml(p.category || '')}</div>`) + body + `</div>`;
 }
@@ -12178,7 +12221,7 @@ function loadAnnouncementPolicies(annId, detailEl, id, useGroup){
     const polItemHtml = p => `
         <div class="policy-item">
           <div class="policy-category">${escapeHtml(p.category || '')}</div>
-          <div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''), p.category)}</div>
+          ${zfPolRawHtml(p)}
         </div>
       `;
     // 다른 회차 행은 회차(출처 공고 apply_end)별로 묶어 소제목을 단다 — 공고일 · 접수기간.
@@ -12256,7 +12299,7 @@ function zfDocsFromPolicies(rows, id){
     docs.map(p => `
         <div class="policy-item">
           <div class="policy-category">${escapeHtml(p.category || '')}${typeof p._zfSite === 'string' && p._zfSite ? ` · ${escapeHtml(p._zfSite)}` : ''}</div>
-          <div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''), p.category)}</div>
+          ${zfPolRawHtml(p)}
         </div>`).join('');
   slot.appendChild(wrap);
 }
