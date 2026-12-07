@@ -1,0 +1,32 @@
+[
+{
+"kind": "wave",
+"announcement_id": "2015122300020737",
+"bbs_sn": "9102432406"
+},
+{
+"kind": "wave",
+"announcement_id": "2015122300020877",
+"bbs_sn": "9102432425"
+},
+{
+"kind": "wave",
+"announcement_id": "2015122300020882",
+"bbs_sn": "9102432471"
+},
+{
+"kind": "cutoff",
+"announcement_id": "2015122300020972",
+"bbs_sn": "9102432518"
+},
+{
+"kind": "cutoff",
+"announcement_id": "2015122300020997",
+"bbs_sn": "9102432570"
+},
+{
+"kind": "cutoff",
+"announcement_id": "2015122300021118",
+"bbs_sn": "9102432600"
+}
+]
