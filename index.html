@@ -1521,6 +1521,25 @@ html.zf12 .zf12-card > [id^="ncard-"] > .detail-grid{order:14;margin-top:10px}
 html.zf12 .zf12-card > [id^="ncard-"] > .zf-places{order:15}
 html.zf12 .zf12-card > [id^="ncard-"] > .zf-nonaffil{order:16}
 html.zf12 .zf12-card > [id^="ncard-"] > .zf3-close{order:17}
+/* 🟡 2026-12-07(우편함 「표시층 — ② 상세 밀도 안 A」 · 시안 — 병합 전 · 백로그 41b8 · 3f88) — 보이는 높이 ↔ 누름 칸 가르기 · 간격은 --sp-1~5(4·8·12·16·24) 다섯 단만.
+   ① 부가 단추 띠(AI 정리 · 원문 보기 · 공유 · 저장)를 한 줄로 — 단추는 보이는 32(--btn-vis-sub) · 누름 칸 44(::before) · 의견(도움됐어요/아쉬워요)은 상세 끝으로.
+   ② 접힌 「꼭 볼 것」 머리 = 분류 한 줄 · 44 고정(미리보기 문장은 펼치면 본문에 그대로 있다 — 글자 0 바뀜).
+   ③ 첫 화면 테두리 상자 = 「꼭 볼 것」 · 일정 경고 둘 — 2층 겉 상자 · 펼친 카드의 얼마 상자는 가는 줄로.
+   ④ 펼친 안쪽 누름 칸 44 미만(지난 회차 줄 · 단지 칩 · 다른 회차 머리 · 창 고르기 · 머리 배지) — 보이는 높이 그대로 · 누름 칸만 44. */
+:root{--btn-vis-sub:32px;--btn-vis-main:36px}
+html.zf12 .zf12-card > [id^="ncard-"] > div.zf-dact{order:1;flex-wrap:nowrap!important;align-items:center;justify-content:flex-end;gap:var(--sp-2)!important;margin:0 0 var(--sp-3)!important;min-height:var(--hit)}
+html.zf12 .zf12-card .zf-dact > .zf-ai-tag{margin-right:auto}
+html.zf12 .zf12-card .zf-dact > .detail-link{position:relative;flex:none!important;min-width:0!important;height:var(--btn-vis-sub);min-height:0;margin:0!important;padding:0 var(--sp-3)!important;display:inline-flex!important;align-items:center;gap:var(--sp-1);border-radius:var(--r-pill,999px)!important;font-size:var(--t-xs,12px)!important;font-weight:600;line-height:1;white-space:nowrap;box-sizing:border-box}
+html.zf12 .zf12-card .zf-dact > .detail-link::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--hit));height:max(100%,var(--hit));transform:translate(-50%,-50%)}
+html.zf12 .zf12-card > [id^="ncard-"] > .zf-fb-react{order:16;margin-top:var(--sp-4)}
+html.zf12 .zf12-card .zf12-must details:not([open]) > summary{display:list-item;height:var(--hit);min-height:0;padding:0;line-height:var(--hit);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html.zf12 .zf12-card .zf12-must details:not([open]) > summary .zf12-pv{display:none}
+html.zf12 .zf12-card .zf12-l2{border:0;background:none;padding:var(--sp-3) 0 0;border-top:1px solid var(--line-2);border-radius:0;gap:var(--sp-3)}
+html.zf12 .zf12-card .zf12-l2 > .zf12-must{border:1px solid var(--line-2);border-radius:var(--r-2);background:var(--surface);padding:var(--sp-2) var(--sp-3)}
+html.zf12 .zf12-card .zf12-l2 > .zf12-basis{border:0;border-top:1px solid var(--line-2);border-radius:0;background:none;padding:0 var(--sp-1)}
+html.zf12 .zf12-card.zf3-open [data-sum-for] > div[data-zf12]{background:none!important;border:0!important;border-left:3px solid var(--line-2)!important;border-radius:0!important;padding-top:0!important;padding-bottom:0!important}
+html.zf12 .zf12-card :is(.zf-cut-line,.zf-site-chip,.zf3-wsw button,.hu-x-chip,.zf12-badges > button.chip,.zf3-ctop button.chip,summary.hu-past-title){position:relative}
+html.zf12 .zf12-card :is(.zf-cut-line,.zf-site-chip,.zf3-wsw button,.hu-x-chip,.zf12-badges > button.chip,.zf3-ctop button.chip,summary.hu-past-title)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--hit));height:max(100%,var(--hit));transform:translate(-50%,-50%)}
 html.zf12 .zf12-card .detail-grid .zf-dcell-apply:not(:has(.zf-win-other)){display:none}   /* 접수기간 = 겉 ⑤와 같은 사실(한 사실 한 층) · 공고일·정정일은 겉 줄에 없다 → 상세 칸에 둔다 · 순위별 「다른 창」 줄이 든 칸도 둔다(2026-11-19 회귀 고침 2) */
 /* 세대 — 1200 이상: 계층 줄을 표처럼(계층 · 보증금·월 · ㎡당 열 맞춤) */
 @media (min-width:1200px){
@@ -7069,7 +7088,7 @@ function zfNoticeCardHtml(n, idx){
     const nRegion = zfCoverPlaceText(n['region_names'], zfComplexCount(n), n['sido_nm'], n['sigungu_nm'], n['지역'], zfUnitPlacesFor(n['announcement_id']));
     const nSaved = isSavedId(n['announcement_id']||String(idx));
     // 🔴 G8(2026-10-18) — 공유·저장 값은 onclick 문자열에 이어 붙이지 않고 data-*(zfAttr)에 담아 누를 때 dataset 으로 읽는다.
-    const shareBtn = `<button class="detail-link" style="border:1px solid var(--line);color:var(--ink-2);background:var(--paper);cursor:pointer;margin-top:10px" ${zfShareAttrs(n['공고명'], nRegion, n['공급유형'], n['공고URL'])} onclick="event.stopPropagation();zfShareFromBtn(this)">🔗 이 공고 공유하기</button>`;
+    const shareBtn = `<button class="detail-link" style="border:1px solid var(--line);color:var(--ink-2);background:var(--paper);cursor:pointer;margin-top:10px" ${zfShareAttrs(n['공고명'], nRegion, n['공급유형'], n['공고URL'])} title="이 공고 공유하기" onclick="event.stopPropagation();zfShareFromBtn(this)">🔗 공유</button>`;
     const saveBtn = `<button data-save-id="${zfAttr(n['announcement_id']||idx)}" class="detail-link" style="border:1px solid ${nSaved?'var(--ink)':'var(--line)'};color:${nSaved?'var(--ink)':'var(--ink-3)'};background:var(--paper);cursor:pointer;margin-top:10px" onclick="event.stopPropagation();toggleSaveNotice(this.dataset.saveId)">${nSaved?'🔖 저장됨':'🔖 저장'}</button>`;
     const detailHTML = detailRows.length
       ? `<div id="${cardId}" data-ann-id="${(n['announcement_id']||'').toString().replace(/"/g,'&quot;')}" style="display:none;margin:12px -1.25rem -1rem;padding:12px 1.25rem 1rem;background:#f8f8f8;border-top:1px solid #e8e8e0;border-radius:0 0 var(--r-l) var(--r-l);transition:all 0.2s" onclick="event.stopPropagation()">
@@ -7077,7 +7096,7 @@ function zfNoticeCardHtml(n, idx){
             ${detailRows.map(([k,v])=>`<div${ZF_DCELL_DATE.test(k)?` class="zf-dcell-date${k==='접수기간'?' zf-dcell-apply':''}"`:''} style="font-size:12px"><span style="color:var(--ink-3)">${k}</span><br><span style="color:#333;font-weight:500">${v}</span></div>`).join('')}
           </div>
           ${zfPlacesLine(n['region_names'], n['announcement_id'])}
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <div class="zf-dact" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             ${zfSafeUrl(n['공고URL'])?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(n['공고URL'])}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block">원문 보기 →</a>`:''}
             ${shareBtn}
             ${saveBtn}
