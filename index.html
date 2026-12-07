@@ -451,6 +451,9 @@ body.theme-dark .zf-rent-line b{color:#7fd8b5}
 .zf-exempt-chip{padding:2px 9px;font-size:var(--t-xs);cursor:default;display:inline-block;margin-left:6px;background:var(--surface-2);color:var(--ink-2);border-color:var(--line);font-weight:600}
 .zf-pol-notes{margin:0 0 8px}
 .hu-list>.zf-weak-head{margin:0 0 8px}
+.hu-list>.zf-fixed-head{margin:0 0 8px}
+.zf-fixed-head .zf-fixed-raw{margin-top:4px;font-weight:400}
+.zf-fixed-head .zf-fixed-raw>summary{cursor:pointer;color:var(--ink-2);font-size:.92em}
 .zf-weak-chip{font-size:var(--t-xs);padding:1px 6px;background:#EEF2FB;border-color:#CFD9F0;color:#2B4C8C}
 .zf-pol-note{font-size:12px;line-height:1.55;margin:0 0 6px;padding:7px 10px;border-radius:var(--r-s);background:#f4f4f2;color:#555}
 .zf-pol-note.warn{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn)}
@@ -11999,6 +12002,45 @@ function zfPlaceWeakHead(id){
   });
   return true;
 }
+// 🔵 2026-12-07(우편함 「표시층 — #1459에 세대 표 머리 한 줄」 · 다운님 승인 13:31 문구 그대로) — 세대 표가 그려지는 카드 중
+//    announcements.unit_fixed_at = '계약' ∧ unit_list_state ∈ (listed · per_wave) 이면 「🏠 세대별 정보」 목록 맨 위에 한 줄.
+//    근거 정책 행(unit_fixed_policy_id)이 있으면 「원문 보기」 접기(펼칠 때 그 행 원문 글자 그대로를 받는다 — 펼치기 전 요청 0).
+//    세대 0 카드(at_contract · reference)는 지도 칸 문구(zfNoListKind)가 말하므로 이 줄을 달지 않는다(겹침 금지).
+const ZF_FIXED_MSG = '동호는 계약 때 순번으로 정해져요';
+const zfFixedMemo = new Map(), zfFixedHeadPending = {};
+function zfFixedAt(annId){
+  const k = String(annId || '');
+  if(!k) return Promise.resolve(null);
+  if(!zfFixedMemo.has(k)) zfFixedMemo.set(k, fetch(`${SUPABASE_URL}/rest/v1/announcements?select=unit_list_state,unit_fixed_at,unit_fixed_policy_id&announcement_id=eq.${encodeURIComponent(k)}`, { headers: zfAnonHeaders() })
+    .then(r => r.ok ? r.json() : null).catch(() => null).then(rows => (Array.isArray(rows) && rows[0]) || null));
+  return zfFixedMemo.get(k);
+}
+function zfFixedHeadHtml(r){
+  if(!r || r.unit_fixed_at !== '계약' || !['listed', 'per_wave'].includes(r.unit_list_state)) return '';
+  const raw = r.unit_fixed_policy_id
+    ? `<details class="zf-fixed-raw" data-pid="${zfAttr(r.unit_fixed_policy_id)}" ontoggle="zfFixedRawLoad(this)" onclick="event.stopPropagation()"><summary>원문 보기</summary><p class="zf12-basis-raw"></p></details>`
+    : '';
+  return `<div class="zf-pol-note zf-fixed-head" data-zf-fixed="1">🔢 ${escapeHtml(ZF_FIXED_MSG)}${raw}</div>`;
+}
+function zfFixedRawLoad(d){
+  if(!d.open || d.dataset.done) return;
+  d.dataset.done = '1';
+  const p = d.querySelector('p');
+  fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=category,content_raw&id=eq.${encodeURIComponent(d.dataset.pid || '')}`, { headers: zfAnonHeaders() })
+    .then(r => r.ok ? r.json() : []).catch(() => []).then(rows => {
+      const r = rows && rows[0];
+      if(!r){ delete d.dataset.done; p.textContent = '원문을 불러오지 못했어요.'; return; }
+      p.innerHTML = `<span class="zf12-inq-cat">${escapeHtml(r.category || '')}</span>${escapeHtml(r.content_raw || '')}`;
+    });
+}
+function zfPlaceFixedHead(id){
+  const html = zfFixedHeadPending[id];
+  const list = document.getElementById('hu-list-' + id);
+  if(!html || !list) return false;
+  list.querySelectorAll(':scope > .zf-fixed-head').forEach(b => b.remove());
+  list.insertAdjacentHTML('afterbegin', html);
+  return true;
+}
 function zfPolicyNotes(curRows, annId, id, ownerAnn, slot, wrap){
   const parts = [];
   const cross = (curRows || []).map(p => zfSentenceAround(p && p.content_raw, ZF_CROSS_APPLY_RE)).find(Boolean);
@@ -12908,6 +12950,13 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     }
     // 🔴 pastOnly 면 행은 이미 접힘 안에 그려져 있다 — 바깥에 또 그리지 않고 지도만 맞춘다.
     renderHousingGroupRows(id, 5, pastOnly);
+    // 🔵 2026-12-07 — 「동호는 계약 때」 머리 한 줄(이번 회차 세대 표가 있을 때만 · zfFixedHeadHtml)
+    if(!pastOnly) zfFixedAt(annId).then(r => {
+      const h = zfFixedHeadHtml(r);
+      if(!h || !zfStillOurs(id, ownerAnn)) return;
+      zfFixedHeadPending[id] = h;
+      zfPlaceFixedHead(id);
+    });
     // 🔵 B28 — 머리를 다 그린 뒤에 키를 넘긴다(칩 자리가 DOM에 있어야 첨부 로더가 채운다).
     zfResolveHuKeys(huKeys, zfHuHeadKeys(groups, units, pastUnits, pastOnly));
   }).catch(err => {
@@ -13039,6 +13088,7 @@ function renderHousingGroupRows(id, visibleCount, mapOnly){
       + `<div class="hu-x-single">${zfUnitChipSlot(g.label)}</div>` + renderHousingUnitList(g.units, zfHuAnnGrouped(id, groups));   // 🔵 판 Y 3 — 블록 하나에 건물 하나
     zfFillUnitChips(id);
     if(zfWeakHeadPending[id]) zfPlaceWeakHead(id);
+    if(zfFixedHeadPending[id]) zfPlaceFixedHead(id);
     const addr = g.address || g.building_name;
     if(addr){
       setActiveHousingGroup(id, 0);
@@ -13068,6 +13118,7 @@ function renderHousingGroupRows(id, visibleCount, mapOnly){
   listEl.innerHTML = html;
   zfFillUnitChips(id);   // 🔵 B28 — 「더 보기」로 새로 그린 머리에도 칩을 단다
   if(zfWeakHeadPending[id]) zfPlaceWeakHead(id);   // 🔵 2026-11-03 A — 세대 목록을 다시 그리면 주거약자 머리 줄을 다시 단다
+  if(zfFixedHeadPending[id]) zfPlaceFixedHead(id);   // 🔵 2026-12-07 — 「동호는 계약 때」 줄도 다시 단다
   // "더보기"로 목록을 다시 그려도 기존에 선택돼있던 건물의 강조 표시는 유지
   const activeIdx = huActiveGroup[id];
   if(activeIdx != null){
