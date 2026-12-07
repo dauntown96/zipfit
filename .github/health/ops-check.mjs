@@ -200,6 +200,7 @@ const add =(id, name, status, value, rule) => checks.push({ id, name, status, va
 const addBlind = (id, name, status, value, rule) => checks.push({ id, name, status, value, rule, blind: true })
 
 const EXPECTED_JOBS = [
+  'zipfit-unit-list-state-fill',  // 2026-12-07 세대 목록 상태 매일 채움 KST 23:43(마이그레이션 2026-12-07_02)
   'zipfit-dictionary-recheck-dispatch', 'zipfit-dict-gap-dispatch', // 2026-12-01 주간 워크플로 pg_cron 발송(마이그레이션 2026-12-01_04 · 서른아홉째 1)
   'zipfit-rent-sqm-quartiles',    // 2026-11-25 ㎡당 월세 시·도×유형 사분위 스냅숏 30분(마이그레이션 2026-11-25_01 · 스무째)
   'zipfit-host-probe',            // 2026-11-21 지방공사 호스트 매일 관측(마이그레이션 2026-11-21_03 · 둘째 묶음 B)
@@ -1991,6 +1992,30 @@ try {
     'ℹ️ 셈만 — 어긋남 = table_cells_problems(table_cells, content_raw) ≠ {} (구멍·겹침·격자 밖 0 · 칸 글자(공백 지움) ⊂ content_raw(공백 지움) · 칸 수 ≤ rows×cols · 모양) · 짝 규칙 = 정책 행 하나 = 원문 표 하나(표 밖 글 섞인 행은 NULL) · 불변식 V28(v3.37)과 같은 정의')
 } catch (e) {
   add('table_cells_fill', '정책 행 원문 표 격자 칸(table_cells) 채움 · 불변식 어긋남(셈)', 'info', '셈 불능: ' + String(e).slice(0, 160), 'announcement_policies.table_cells · table_cells_problems() 를 읽는다(적용 전이면 없음 · 실패면 ℹ️)')
+}
+
+// [unit_policy_dangling] · [unit_state_null_done] 세대 목록 상태(2026-12-07 · 우편함 「코드·운영 — 세대 목록 상태 자동 채움 …」 3) — ℹ️ 셈만(판정 0 · HARD 밖).
+//    dangling = announcements.unit_list_policy_id · unit_fixed_policy_id 가 없는 정책 행을 가리키는 행(외래 키 없음 — 재분석이 정책 행을 지우고 다시 쓰면 생긴다).
+//    null_done = 자기 분석이 완료 계열(analysis_status_done 소급 포함)인데 unit_list_state NULL 인 행(규칙에 안 걸림 또는 채움 전).
+//    둘 다 매일 cron zipfit-unit-list-state-fill(KST 23:43 · zipfit_ops.unit_list_state_fill_pending)이 다시 채운다 — 아침까지 남으면 규칙 밖 공고다. 값에 공고 id(최대 5).
+try {
+  const [x] = await sqlRead(`select
+      (select coalesce(json_agg(a.announcement_id order by a.announcement_id), '[]'::json) from public.announcements a
+        where (a.unit_list_policy_id is not null and not exists (select 1 from public.announcement_policies p where p.id = a.unit_list_policy_id))
+           or (a.unit_fixed_policy_id is not null and not exists (select 1 from public.announcement_policies p where p.id = a.unit_fixed_policy_id))) dangling,
+      (select coalesce(json_agg(a.announcement_id order by a.announcement_id), '[]'::json) from public.announcement_analysis aa join public.announcements a using (announcement_id)
+        where public.analysis_status_done(aa.status, true) and a.unit_list_state is null) null_done,
+      (select count(*)::int from public.announcements where unit_list_state is not null) filled`)
+  const d = x.dangling || [], n = x.null_done || []
+  add('unit_policy_dangling', '세대 목록 상태 근거 id 끊김(셈)', 'info',
+    `끊김 ${d.length}` + (d.length ? ': ' + d.slice(0, 5).join(', ') : '') + ` · 채운 행 ${x.filled}`,
+    'ℹ️ 셈만 — announcements.unit_list_policy_id · unit_fixed_policy_id 가 announcement_policies 에 없는 id 를 가리킴(외래 키 없음) · 매일 KST 23:43 cron zipfit-unit-list-state-fill 이 다시 채운다')
+  add('unit_state_null_done', '분석 완료인데 세대 목록 상태 NULL(셈)', 'info',
+    `${n.length}` + (n.length ? ': ' + n.slice(0, 5).join(', ') : ''),
+    'ℹ️ 셈만 — 자기 분석 완료 계열(analysis_status_done 소급 포함) ∧ unit_list_state NULL · 채움 전(매일 KST 23:43) 또는 기계 규칙 밖 — 아침까지 남으면 규칙 밖 공고(unit_list_state_eval)')
+} catch (e) {
+  add('unit_policy_dangling', '세대 목록 상태 근거 id 끊김(셈)', 'info', '셈 불능: ' + String(e).slice(0, 160), 'announcements.unit_*_policy_id 를 읽는다(실패면 ℹ️)')
+  add('unit_state_null_done', '분석 완료인데 세대 목록 상태 NULL(셈)', 'info', '셈 불능: ' + String(e).slice(0, 160), 'announcements.unit_list_state 를 읽는다(실패면 ℹ️)')
 }
 
 // [round_gap_open] 지난 회차 빈칸(2026-12-02 · 우편함 「코드·운영 — 쉰째」 2) — announcement_round_links 로 열린 카드(뒤 회차 마감 ≥ 오늘 KST ∧ 숨김 아님 —

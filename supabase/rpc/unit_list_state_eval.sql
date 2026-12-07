@@ -1,0 +1,46 @@
+CREATE OR REPLACE FUNCTION public.unit_list_state_eval(p_id text)
+ RETURNS TABLE(ids text[], analyzed boolean, ls text, lp uuid, fa text, fp uuid)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+-- 「세대 목록 상태」 기계 규칙(2026-12-07 · 소급 규칙 그대로 — 우편함 「… 안 B DDL … 소급」 회신 ②) — 셈만, 쓰기 0.
+--   사슬 = get_announcement_round_chain_ids(p_id) · 사실은 사슬 전체에서 본다(세대 행 수 · 일정 「대상주택게시」 · 유형 · 정책 문장 셋).
+--   analyzed = 사슬에 완료 계열 분석(analysis_status_done 소급 포함)이 있나 — 거짓이면 부르는 쪽이 쓰지 않는다.
+--   ls(unit_list_state) 처음 걸리는 것: 전세임대(사슬 행 housing_type) → none · 「실주택을 공급하지 않고」 → none(그 행) ·
+--     세대 행 > 0 ∧ 대상주택게시 → per_wave · 세대 행 > 0 → listed · 「관리 중인 주택(붙임」 → reference(그 행) ·
+--     「주택은 계약체결 당일 정해」/「순번에 따라 희망하는 주택을 지정」 → at_contract(그 행) · 어느 것도 아니면 NULL.
+--   fa(unit_fixed_at): ls 가 none·NULL 이면 NULL · 순번 문장 있으면 계약(그 행) · reference 면 NULL · 나머지 공고.
+--   근거 행 = 그 문장이 든 정책 행 중 seq 앞(NULL 뒤) · id 순 첫 행 · ⚠️ 머리 분류 행은 뺀다.
+with ch as (
+  select array_agg(distinct c.announcement_id order by c.announcement_id) ids from public.get_announcement_round_chain_ids(p_id) c
+),
+pp as (
+  select p.id, p.seq, p.content_raw c from ch join public.announcement_policies p on p.announcement_id = any(ch.ids) and p.category not like '⚠️%'
+),
+f as (
+  select ch.ids,
+    exists (select 1 from public.announcement_analysis a where a.announcement_id = any(ch.ids) and public.analysis_status_done(a.status, true)) ana,
+    exists (select 1 from public.announcements a where a.announcement_id = any(ch.ids) and a.housing_type like '%전세임대%') jeonse,
+    (select count(*) from public.housing_units h where h.announcement_id = any(ch.ids)) hu,
+    exists (select 1 from public.announcement_schedule s where s.announcement_id = any(ch.ids) and s.stage = '대상주택게시') wave,
+    (select pp.id from pp where pp.c ~ '관리\s*중인\s*주택\s*\(\s*붙임' order by pp.seq nulls last, pp.id limit 1) ref,
+    (select pp.id from pp where pp.c ~ '실주택을\s*공급하지\s*않고' order by pp.seq nulls last, pp.id limit 1) dep,
+    (select pp.id from pp where pp.c ~ '(주택은\s*계약체결\s*당일\s*정해|순번에\s*따라\s*희망하는\s*주택을\s*지정)' order by pp.seq nulls last, pp.id limit 1) seq
+  from ch
+),
+v as (
+  select f.*,
+    case when f.jeonse or f.dep is not null then 'none'
+         when f.hu > 0 and f.wave then 'per_wave'
+         when f.hu > 0 then 'listed'
+         when f.ref is not null then 'reference'
+         when f.seq is not null then 'at_contract' end s
+  from f
+)
+select v.ids, v.ana, v.s,
+  case when v.jeonse then null when v.s = 'none' then v.dep when v.s = 'reference' then v.ref when v.s = 'at_contract' then v.seq end,
+  case when v.s is null or v.s = 'none' then null when v.seq is not null then '계약' when v.s = 'reference' then null else '공고' end,
+  case when v.s is null or v.s = 'none' then null when v.seq is not null then v.seq end
+from v
+$function$
