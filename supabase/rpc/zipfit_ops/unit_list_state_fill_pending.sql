@@ -3,7 +3,7 @@ CREATE OR REPLACE FUNCTION zipfit_ops.unit_list_state_fill_pending()
  LANGUAGE plpgsql
  SET search_path TO 'public', 'pg_temp'
 AS $function$
--- 「세대 목록 상태」 매일 채움(2026-12-07) — pg_cron zipfit-unit-list-state-fill(KST 23:43)이 부른다.
+-- 「세대 목록 상태」 매시 채움(2026-12-07) — pg_cron zipfit-unit-list-state-fill(매시 43분 · 2026-12-07_03 에서 매일 KST 23:43 → 매시)이 부른다.
 --   대상(최대 1,000 · 이름 순) = ① 자기 분석이 완료 계열인데 unit_list_state NULL ② 지난 2일 안에 분석(analyzed_at)·정책 행·세대 행·일정 행이 생긴 공고
 --   (재분석·정정 — 하루 한 번이 한 번 빠져도 잡힌다) · 지난 2일 안에 생긴 공고 행·회차 링크 양끝(분석된 사슬에 새로 든 행 — 자기 분석 행이 없어 ①에 안 걸린다) ③ 근거 id(unit_list_policy_id · unit_fixed_policy_id)가 없는 정책 행을 가리키는 공고.
 --   쓰기는 unit_list_state_fill 규칙 그대로(값이 같으면 0). 대상 0 이면 채움을 부르지 않는다.
