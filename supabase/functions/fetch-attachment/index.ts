@@ -30,7 +30,7 @@ const requireEnv = (key: string): string => {
   return v
 }
 
-import { allowedPaths, seoulOnlyHosts, probeHosts, extraCaOf } from '../_shared/board-hosts.ts'
+import { allowedPaths, startPathsOf, startPathReject, seoulOnlyHosts, probeHosts, extraCaOf } from '../_shared/board-hosts.ts'
 import { looksLikeHtml, isContentTypeHtml } from './sniff.ts'
 import { ghImageKey, pickGhImageLabel, ghImageFileName } from './gh-image-name.ts'
 import { findEocd, parseCentralDirectory, refusalOf, dataOffsetFromLocalHeader, baseName, EOCD_TAIL_BYTES, type ZipEntry } from './zip.ts'
@@ -65,6 +65,8 @@ const matchCronSecret = (req: Request): boolean =>
 //   scripts/board-hosts.test.mjs 가 종전 상수와 대조한다. 더한 것: 광주(www.gmcc.co.kr) · 경북(www.gbdc.co.kr) · 경남(www.gndc.co.kr).
 //   🔵 2026-11-04(우편함 「코드·운영 — #732 지방공사 받기 …를 최신 main 위로」 1) — main 이 그사이 더한 GH(apply-cdn.gh.or.kr · #854)도 표의 한 줄이다.
 const ALLOWED: Record<string, string[] | null> = allowedPaths()
+// 🔵 2026-12-07 — 호출자가 준 첫 URL 만 보는 좁은 경로 목록(지금 LH 하나 — board-hosts.ts startPaths). 리다이렉트 홉은 ALLOWED 로 본다.
+const START_PATHS: Record<string, string[]> = startPathsOf()
 
 // 국내 IP만 받는 호스트 — 실행 지역(SB_REGION · Supabase 런타임 변수)이 서울일 때만 연다.
 //   다른 지역에서 불리면 본체 맨 앞에서 서울 지역으로 자신에게 한 번 넘긴다(아래 Deno.serve).
@@ -174,6 +176,12 @@ const rejectReason = (u: URL): string | null => {
   }
   return null
 }
+
+// 첫 URL(호출자가 준 것) 경로 검사 — START_PATHS 에 있는 호스트만(지금 apply.lh.or.kr). 통과하면 null.
+//   🔴 2026-12-07(우편함 「코드·운영 — ① fetch-attachment 문지기 …」 1 · run 614 엉터리 경로 34회 후속) — 종전 LH 허용은 접두 /lhapply/ 라
+//   그 아래 아무 경로(공고 상세 페이지 · 목록 등)나 호출자가 주면 LH 로 나갔다. 받기에 쓰는 길(lhFile.do 두 길 · /upload/Files/)만 남긴다 —
+//   그 밖은 LH 에 요청을 보내기 전에 403 「허용 경로 밖」. 문구 머리 「허용 경로 밖」은 운영 점검 lh_file_mode 「거절(경로)」 셈이 함수 로그에서 403 으로 센다.
+const startReject = (u: URL): string | null => startPathReject(u, START_PATHS)
 
 // 🔴 LH 첨부 경로 쓰임 가름(2026-11-05 · 우편함 「코드·운영 — LH 첨부 경로(lhFile.do) 사용 중단 …」 「🔴 요청 고침」 2장 · 다운님 결정 「문의 답 전까지 중간 길」) —
 //   apply.lh.or.kr/robots.txt 가 Disallow: /lhapply/lhFile.do · /lhapply/apply/csvc/lhFile.do 를 건다. 그 두 경로는 받기 전에 DB 문지기 lh_file_gate(url, 목적)를
@@ -1446,7 +1454,7 @@ const handleRequest = async (req: Request): Promise<Response> => {
     return json({ ok: false, error: 'url을 파싱할 수 없다' }, 400)
   }
 
-  const firstReject = rejectReason(current)
+  const firstReject = rejectReason(current) ?? startReject(current)
   if (firstReject) return json({ ok: false, error: firstReject }, 403)
   if (ROBOTS_DISALLOWED(current)) {
     const g = await lhFileGate(current, 'fetch', announcementId)
