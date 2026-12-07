@@ -2162,6 +2162,10 @@ select json_build_object('n', (select count(*) from hit), 'key_rows', (select co
 //    청년 갈래 = 대상 청년·대학생·사회초년생·취업준비생 ∨ (대상 「계층」 또는 대상 없음 ∧ 계층_중_하나에 그 낱말).
 //    확인필요가 있는 갈래는 화면이 이미 check 라 세지 않는다(SH 청년 창업가·예술인 꼴 · 원문이 혼인을 걸지 않는 대상).
 //    열린 카드 · 키 행 범위는 ㉑ 과 같다 · ⚠️ 경고만(이슈를 열지 않는다 · gate.mjs HARD 밖).
+//    🔵 2026-12-07(우편함 「코드·운영 — 비밀값을 명령줄에 싣지 않는 조회 도구 …」 덧 ②) — 원문이 혼인을 걸지 않는 공고는 ℹ️:
+//       걸린 갈래의 공고 정책 행 중 청년·대학생·사회초년생·취업준비생 낱말이 든 행(정의 행)이 있고 그 행들 어디에도
+//       혼인 낱말(혼인·미혼·기혼·결혼·배우자·신혼)이 없으면 「원문 정의에 혼인 없음」 ℹ️ · 정의 행이 없거나 하나라도 혼인 낱말이 있으면 종전대로 ⚠️.
+//       근거 …21155(영구임대 26.37A형 청년/대학생용 — 정의 「① 청년 : 19세 이상 39세 이하」 · 혼인 조건 없음).
 try {
   const [x] = await sqlRead(`with oc as materialized (select announcement_dedup_key(d.title) k from public.get_announcements_deduped() d
         where d.apply_end >= (now() at time zone 'Asia/Seoul')::date and d.title not like '%조기%마감%'),
@@ -2173,13 +2177,23 @@ try {
         where b->>'대상' in ('청년', '대학생', '사회초년생', '취업준비생')
            or (coalesce(b->>'대상', '계층') = '계층' and jsonb_typeof(b->'조건'->'계층_중_하나') = 'array'
                and (b->'조건'->'계층_중_하나')::text ~ '(청년|대학생|사회초년생|취업준비생)')),
-     hit as (select * from yb where not (jsonb_typeof(b->'조건') = 'object' and (b->'조건') ? '혼인') and not (b ? '확인필요'))
-select json_build_object('n', (select count(*) from hit), 'key_rows', (select count(*) from kr), 'youth', (select count(*) from yb),
-  'ids', (select coalesce(json_agg(distinct announcement_id), '[]'::json) from hit)) j`)
+     hit0 as (select * from yb where not (jsonb_typeof(b->'조건') = 'object' and (b->'조건') ? '혼인') and not (b ? '확인필요')),
+     hit as (select h.*,
+        exists (select 1 from public.announcement_policies p where p.announcement_id = h.announcement_id
+                and p.content_raw ~ '(청년|대학생|사회초년생|취업준비생)') def,
+        exists (select 1 from public.announcement_policies p where p.announcement_id = h.announcement_id
+                and p.content_raw ~ '(청년|대학생|사회초년생|취업준비생)' and p.content_raw ~ '(혼인|미혼|기혼|결혼|배우자|신혼)') mar
+       from hit0 h),
+     warn as (select * from hit where not def or mar)
+select json_build_object('n', (select count(*) from warn), 'info', (select count(*) from hit) - (select count(*) from warn),
+  'key_rows', (select count(*) from kr), 'youth', (select count(*) from yb),
+  'ids', (select coalesce(json_agg(distinct announcement_id), '[]'::json) from warn),
+  'info_ids', (select coalesce(json_agg(distinct announcement_id), '[]'::json) from hit where def and not mar)) j`)
   const c = x.j
-  add('target_youth_marital', '열린 카드 청년·대학생·사회초년생 갈래에 혼인 조건도 확인필요도 없음', c.n === 0 ? 'pass' : 'warn',
-    c.n === 0 ? `0(키 행 ${c.key_rows} · 청년 갈래 ${c.youth})` : `${c.n}갈래: ${c.ids.slice(0, 5).join(', ')}`,
-    '0 — 열린 카드(G2 식) 제목 키 묶음의 공급대상 키 행 중 갈래 대상 청년·대학생·사회초년생·취업준비생(또는 계층_중_하나에 그 낱말) ∧ 조건.혼인 없음 ∧ 확인필요 없음 · 넘으면 ⚠️ 경고만(혼인 조건 채우기는 운영 데이터 쓰기 몫)')
+  const infoTxt = c.info ? ` · 원문 정의에 혼인 없음 ℹ️ ${c.info}갈래: ${c.info_ids.slice(0, 5).join(', ')}` : ''
+  add('target_youth_marital', '열린 카드 청년·대학생·사회초년생 갈래에 혼인 조건도 확인필요도 없음', c.n ? 'warn' : c.info ? 'info' : 'pass',
+    (c.n === 0 ? `0(키 행 ${c.key_rows} · 청년 갈래 ${c.youth})` : `${c.n}갈래: ${c.ids.slice(0, 5).join(', ')}`) + infoTxt,
+    '0 — 열린 카드(G2 식) 제목 키 묶음의 공급대상 키 행 중 갈래 대상 청년·대학생·사회초년생·취업준비생(또는 계층_중_하나에 그 낱말) ∧ 조건.혼인 없음 ∧ 확인필요 없음 · 넘으면 ⚠️ 경고만(혼인 조건 채우기는 운영 데이터 쓰기 몫) · 그 공고 정책 행 중 청년 낱말 든 행이 있고 어디에도 혼인 낱말(혼인·미혼·기혼·결혼·배우자·신혼)이 없으면 ℹ️(원문이 혼인을 걸지 않음)')
 } catch (e) {
   add('target_youth_marital', '열린 카드 청년·대학생·사회초년생 갈래에 혼인 조건도 확인필요도 없음', 'warn', String(e).slice(0, 200), '공고·키 표를 읽는다(못 읽으면 ⚠️)')
 }

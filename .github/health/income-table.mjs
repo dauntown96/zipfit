@@ -7,7 +7,8 @@
 //       표에는 최근 판만 있어 옛 해 표로 셈한 공고가 거짓 걸림(…19307 = 2024 도시근로자 · 2인 80% 4,381,602원) — 한 행 안 자기 대조로 바꿨다.
 //    셈 밖: 「N인 M명」(가구원수 × 출생자녀 조합 표 — 제천 21477_1) · 10만 원 미만 금액(만원 단위 표).
 //    걸린 공고에 「⚠️ … 가구원수 …」 또는 「⚠️ … 소득 …」 정책 행이 이미 있으면 「알고 있음」(ℹ️) · 없고 열린 묶음이면 ⚠️ 후보 · 닫힌 공고는 값만.
-export const LINE = /^\s*(\d)\s*인\s*(?:가구)?\s*(이상)?\s*(?:[:：]\s*|\s+(?=[0-9]))(.+)$/   // 「N인가구 : 금액」 · 「N인 금액 금액 …」(칸 띄움)
+// 🔵 2026-12-07(우편함 「코드·운영 — 비밀값을 명령줄에 싣지 않는 조회 도구 …」 덧 ①) — 가구원수 뒤 괄호 덧말(「1인가구(20%p↑) :」 · 「2인가구 (10%p↑) :」)도 줄로 읽는다.
+export const LINE = /^\s*(\d)\s*인\s*(?:가구)?\s*(이상)?\s*(?:\([^)\n]*\)\s*)?(?:[:：]\s*|\s+(?=[0-9]))(.+)$/   // 「N인가구 : 금액」 · 「N인 금액 금액 …」(칸 띄움)
 const AMT = /([0-9]{1,3}(?:,[0-9]{3}){1,3})(?![0-9,])/g   // 쉼표 든 금액만(「원」 있어도 없어도 · 면적·연도 숫자는 안 셈)
 const COMBO = /^\s*\d+\s*명/                                // 「1인 0명 : …」 조합 표
 
@@ -15,14 +16,21 @@ const COMBO = /^\s*\d+\s*명/                                // 「1인 0명 : �
 //    머리 줄(「가구원수 :」 · 「구분」 · 「가구구성」 — HEAD)에서 새 표로 끊어 센다. 근거 SH_313610 6e98806e(11-22 claude.ai 판정 오경보 —
 //    요약 표 21칸 전부 전체 표와 일치 · 두 표를 한 줄로 이어 세어 9째 줄 「1인」을 겹침으로 셈).
 export const HEAD = /^\s*(가구원\s*수|구\s*분|가구\s*구성)\s*[:：|]/
+// 🔵 2026-12-07(같은 회차 덧 ①) — 근거 GH_864 둘째 표(출생자녀 있는 가구) 1인 줄 칸이 모두 「-」(원문 그대로 · 해당 없음):
+//    ⓒ 금액 없이 「-」 칸만 있는 줄도 줄로 센다(금액 비교는 칸 수가 달라 건너뜀) — 빼면 둘째 표가 2인부터 시작해 거짓 걸림.
+//    ⓓ 표 줄이 아닌 「… 가구원수별 …」 소제목 줄(GH_864 「• 2025년 도시근로자 가구원수별 월평균 소득(… 자녀가 있는 가구)」)에서도 새 표로 끊는다
+//       — 머리 줄(HEAD)과 같은 몫. 소제목도 머리 줄도 없이 두 표가 이어지면 종전대로 걸린다.
+const SUBHEAD = /가구원\s*수\s*별/
+const DASH = /(^|[\s:：/·)])[-–—](?=\s|$|[/·])/        // 값 자리 「-」
 export function parseTables(text) {
   const tables = [[]]
   for (const raw of String(text || '').split('\n')) {
     if (HEAD.test(raw)) { if (tables[tables.length - 1].length) tables.push([]); continue }
     const m = LINE.exec(raw)
+    if (!m && SUBHEAD.test(raw)) { if (tables[tables.length - 1].length) tables.push([]); continue }
     if (!m || COMBO.test(m[3])) continue
     const amts = [...m[3].matchAll(AMT)].map(x => Number(x[1].replace(/,/g, ''))).filter(a => a >= 100000)
-    if (!amts.length) continue
+    if (!amts.length && !DASH.test(m[3])) continue
     tables[tables.length - 1].push({ n: Number(m[1]), open: !!m[2], amts, line: raw.trim().slice(0, 80) })
   }
   return tables.filter(t => t.length)
