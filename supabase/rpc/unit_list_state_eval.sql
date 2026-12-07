@@ -12,6 +12,8 @@ AS $function$
 --     「주택은 계약체결 당일 정해」/「순번에 따라 희망하는 주택을 지정」 → at_contract(그 행) · 어느 것도 아니면 NULL.
 --   fa(unit_fixed_at): ls 가 none·NULL 이면 NULL · 순번 문장 있으면 계약(그 행) · reference 면 NULL · 나머지 공고.
 --   근거 행 = 그 문장이 든 정책 행 중 seq 앞(NULL 뒤) · id 순 첫 행 · ⚠️ 머리 분류 행은 뺀다.
+--   2026-12-07(우편함 「코드·운영 — ① 세대 목록 상태 규칙: 「무작위 추첨으로 선정된 동·호」…」 1): 순번 근거 행에 「무작위 추첨으로 선정된 동·호」가 있으면
+--     fa · fp = NULL(동·호는 계약 때 고르는 것이 아니라 추첨으로 정해진다 — 언제 정해지는지 원문이 말하지 않는다) · ls · lp 는 그대로.
 with ch as (
   select array_agg(distinct c.announcement_id order by c.announcement_id) ids from public.get_announcement_round_chain_ids(p_id) c
 ),
@@ -29,6 +31,9 @@ f as (
     (select pp.id from pp where pp.c ~ '(주택은\s*계약체결\s*당일\s*정해|순번에\s*따라\s*희망하는\s*주택을\s*지정)' order by pp.seq nulls last, pp.id limit 1) seq
   from ch
 ),
+g as (
+  select f.*, coalesce((select pp.c ~ '무작위\s*추첨으로\s*선정된\s*동\s*[·ㆍ.,]?\s*호' from pp where pp.id = f.seq), false) rnd from f
+),
 v as (
   select f.*,
     case when f.jeonse or f.dep is not null then 'none'
@@ -36,11 +41,11 @@ v as (
          when f.hu > 0 then 'listed'
          when f.ref is not null then 'reference'
          when f.seq is not null then 'at_contract' end s
-  from f
+  from g f
 )
 select v.ids, v.ana, v.s,
   case when v.jeonse then null when v.s = 'none' then v.dep when v.s = 'reference' then v.ref when v.s = 'at_contract' then v.seq end,
-  case when v.s is null or v.s = 'none' then null when v.seq is not null then '계약' when v.s = 'reference' then null else '공고' end,
-  case when v.s is null or v.s = 'none' then null when v.seq is not null then v.seq end
+  case when v.s is null or v.s = 'none' then null when v.seq is not null and v.rnd then null when v.seq is not null then '계약' when v.s = 'reference' then null else '공고' end,
+  case when v.s is null or v.s = 'none' then null when v.seq is not null and v.rnd then null when v.seq is not null then v.seq end
 from v
 $function$
