@@ -1506,8 +1506,8 @@ try {
   const [x] = await sqlRead(`with op as materialized (select x.announcement_id rep, public.announcement_dedup_key(a.title) k from public.get_announcements_deduped() x
         join public.announcements a on a.announcement_id = x.announcement_id where x.apply_end >= (now() at time zone 'Asia/Seoul')::date),
       g as materialized (select distinct a.announcement_id aid from op join public.announcements a on public.announcement_dedup_key(a.title) = op.k),
-      t as (select h.announcement_id, regexp_replace(h.extra_note, '확인해\s*주세요', '', 'g') ~ '⚠️|표기\s*주의|확인|추정|임의|반영|유지' hit, h.extra_note ~ '⚠️' warn,
-                h.extra_note ~ '별도\s*존재' byeol, (g.aid is not null) op
+      t as (select h.announcement_id, regexp_replace(h.extra_note, '확인해\\s*주세요', '', 'g') ~ '⚠️|표기\\s*주의|확인|추정|임의|반영|유지' hit, h.extra_note ~ '⚠️' warn,
+                h.extra_note ~ '별도\\s*존재' byeol, (g.aid is not null) op
               from public.housing_units h left join g on g.aid = h.announcement_id where h.extra_note is not null)
     select json_build_object('all', count(*) filter (where hit), 'all_ann', count(distinct announcement_id) filter (where hit), 'warn', count(*) filter (where warn),
       'open', count(*) filter (where hit and op), 'open_ann', count(distinct announcement_id) filter (where hit and op),
