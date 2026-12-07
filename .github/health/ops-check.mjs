@@ -2102,28 +2102,40 @@ try {
 //    열린 카드(목록 RPC · apply_end ≥ 오늘 KST)마다 회차 사슬(get_announcement_round_chain_ids) 안 floorplan 행을 같은 content_sha256 으로 묶어
 //    unit_key 주택형 부분(:: 뒤)이 둘 이상인 묶음을 센다. 단 묶음의 주택형 표기(블록 이름 뒤 마지막 낱말)가 전부 **한** 캡션에 들어 있으면
 //    뺀다(한 장에 여러 형을 그린 합본 — 예 …20958 「평면도(31A형, 31A-1형(주거약자))」 · 「(복층)」 꼴). 형마다 캡션이 따로면(…20198 「(21A)2」·「(26A)1」) 빼지 않는다.
+//    🔵 2026-12-07(우편함 「코드·운영 — #차수·#마감 맞춤 규칙 재생 시험 … floorplan 같은 면적 빼기 …」 2) — 둘을 더 뺀다:
+//      ⓐ 같은 형 다른 표기 — 형 표기에서 공백·괄호·끝 「형」을 뺀 값이 하나뿐(…21055 「26(A)」·「26A형」)
+//      ⓑ 같은 면적 — 묶음 행마다 세대 행(같은 공고 · building_name = unit_key 앞 · unit_type = unit_key 뒤)의 area_sqm 이 다 있고 값이 하나뿐(…21145 14A·14B 14.97㎡)
 //    남는 것 = 면적이 다른 형에 같은 그림이 붙은 의심.
 try {
   const [x] = await sqlRead(`with op as (select d.announcement_id from public.get_announcements_deduped() d
                   where d.apply_end >= (now() at time zone 'Asia/Seoul')::date),
 ch as (select distinct op.announcement_id rep, c.announcement_id aid from op cross join lateral public.get_announcement_round_chain_ids(op.announcement_id) c),
-fp as (select ch.rep, e.content_sha256 sha, substring(nullif(split_part(e.unit_key, '::', 2), '') from '([^ ]+)$') ty, e.building_address cap
+fp as (select ch.rep, e.content_sha256 sha, substring(nullif(split_part(e.unit_key, '::', 2), '') from '([^ ]+)$') ty, e.building_address cap,
+              (select min(h.area_sqm) from public.housing_units h
+                where h.announcement_id = ch.aid and coalesce(h.building_name, '') = split_part(e.unit_key, '::', 1)
+                  and h.unit_type = split_part(e.unit_key, '::', 2)) area
          from ch join public.announcement_extras e on e.announcement_id = ch.aid
         where e.extra_type = 'floorplan' and e.content_sha256 is not null and e.unit_key like '%::%'),
-g as (select rep, sha, array_agg(distinct ty order by ty) tys, array_agg(distinct cap) caps from fp where ty is not null
+g as (select rep, sha, array_agg(distinct ty order by ty) tys, array_agg(distinct cap) caps,
+             count(distinct regexp_replace(ty, '[\\s()（）]|형$', '', 'g')) nty,
+             bool_and(area is not null) and count(distinct area) = 1 same_area
+        from fp where ty is not null
        group by rep, sha having count(distinct ty) >= 2),
 r as (select g.*, exists (select 1 from unnest(g.caps) c
                     where not exists (select 1 from unnest(g.tys) t
-                                       where position(regexp_replace(t, '\\s', '', 'g') in regexp_replace(coalesce(c, ''), '\\s', '', 'g')) = 0)) all_in_cap from g)
+                                       where position(regexp_replace(t, '\\s', '', 'g') in regexp_replace(coalesce(c, ''), '\\s', '', 'g')) = 0)) all_in_cap from g),
+rk as (select r.*, case when all_in_cap then 'cap' when nty < 2 then 'spell' when same_area then 'area' end ex from r)
 select jsonb_build_object(
-  'groups', (select count(*) from r),
-  'excluded', (select count(*) from r where all_in_cap),
-  'hits', (select coalesce(jsonb_agg(jsonb_build_object('rep', rep, 'sha', left(sha, 8), 'types', tys) order by rep, sha), '[]'::jsonb) from r where not all_in_cap)
+  'groups', (select count(*) from rk),
+  'excluded', (select count(*) from rk where ex = 'cap'),
+  'ex_spell', (select count(*) from rk where ex = 'spell'),
+  'ex_area', (select count(*) from rk where ex = 'area'),
+  'hits', (select coalesce(jsonb_agg(jsonb_build_object('rep', rep, 'sha', left(sha, 8), 'types', tys) order by rep, sha), '[]'::jsonb) from rk where ex is null)
 ) as j`)
   const c = x.j
   add('floorplan_multi_type', '같은 평면도 파일이 다른 주택형 둘 이상에(열린 카드 · 정보)', 'info',
-    `${c.hits.length}${c.hits.length ? ': ' + c.hits.slice(0, 5).map(h => `${h.rep}(${h.types.join(' / ')})`).join(', ') : ''} · 캡션에 형이 다 든 합본 제외 ${c.excluded}`,
-    '정보 — 판정하지 않는다(0이 정상 · 같은 content_sha256 floorplan 이 unit_key 주택형 둘 이상 · 한 캡션에 그 형들이 다 있으면 합본으로 뺀다)')
+    `${c.hits.length}${c.hits.length ? ': ' + c.hits.slice(0, 5).map(h => `${h.rep}(${h.types.join(' / ')})`).join(', ') : ''} · 캡션에 형이 다 든 합본 제외 ${c.excluded} · 같은 형 다른 표기 제외 ${c.ex_spell} · 같은 면적 제외 ${c.ex_area}`,
+    '정보 — 판정하지 않는다(0이 정상 · 같은 content_sha256 floorplan 이 unit_key 주택형 둘 이상 · 한 캡션에 그 형들이 다 있으면 합본 · 형 표기가 공백·괄호·「형」만 다르면 같은 형 · 세대 행 면적이 다 같으면 같은 면적으로 뺀다)')
 } catch (e) {
   add('floorplan_multi_type', '같은 평면도 파일이 다른 주택형 둘 이상에(열린 카드 · 정보)', 'info', String(e).slice(0, 200), '목록 RPC·회차 사슬·갤러리를 읽는다(못 읽어도 정보)')
 }
