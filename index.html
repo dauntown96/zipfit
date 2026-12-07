@@ -1395,7 +1395,6 @@ html.zf12 .zf12-cov::before{content:"· ";color:var(--ink-3)}
 html.zf12 .zf12-card .hname{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* 겉 ③ 누가(원문 칸 글자) */
 html.zf12 .zf12-who{margin:var(--sp-1) 0 var(--sp-2);font-size:var(--t-s);font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.zf12 .zf12-schedline{margin:2px 0 0;font-size:var(--t-xs);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 🟡 2026-12-07(B 3 #24 시안) */
 .zf-wgl{color:var(--ink-2);font-weight:400;margin-left:1px}   /* 🟡 2026-12-07(B 1 ① 시안) — 원문 금액 옆 꼭집 꼴 괄호 */
 html.zf12 .zf12-who .zf12-res{font-weight:600;color:var(--ink)}   /* 🟡 2026-12-07(B 2 시안) — 거주 조각 글꼴을 계층과 같게(종전 400 · ink-2 — 까닭 기록 없음) */
 html.zf12 .zf12-wi{margin-right:4px}
@@ -18208,8 +18207,6 @@ function zf12SchedBadge(card, rows){
   // 🔵 2026-11-23(우편함 「표시층 — 실사용 판 B 시안」 ⑤ · 판 A ⑦1) — 배지를 누르면 상세를 열고 첫 배너 줄과 같은 동작(zf12SchedGo) — 목록에서 한 번에 근거 행까지.
   const word = zf12SchedWord(rows);   // 🔵 판 U 1
   b.insertAdjacentHTML('beforeend', `<button type="button" class="chip sel zf-chip-warn zf12-sched" aria-label="${word} — 근거 행 보기" onclick="event.stopPropagation();zf12SchedBadgeGo(this)"><span class="zfb-t">⚠️ ${word}</span></button>`);   // 🔵 배지 체계 — 말줄임 자리(.zfb-t · 단추 안 글자가 두 줄로 꺾이지 않게)
-  // 🟡 2026-12-07(우편함 「표시층 — B」 3 · 판 F #24 시안 — 병합 전) — 1층 배지 줄 바로 아래 상시 한 줄: 첫 ⚠️ 행 원문 첫 문장(2층 배너와 같은 글자) · 한 줄 말줄임 · 새 낱말 0.
-  if(rows[0] && rows[0].first && !card.querySelector('.zf12-schedline')) b.insertAdjacentHTML('afterend', `<p class="zf12-schedline" title="${zfAttr(rows[0].first)}">${escapeHtml(rows[0].first)}</p>`);
   const l2 = card.querySelector('.zf12-l2');
   // 🔴 2026-11-23(우편함 「표시층 — 실사용 판 A」 2 ②③ · 다운님 승인 13:06 「배너 문구 = ⚠️ 행 첫 문장 그대로」) — 종전 일괄 문장 「원문에 같은 단계 날짜가 둘 적혀 있어요」는
   //    요일만 다름 · 날짜 하나가 깨짐 · 시각만 다름(수원당수 …21119 현장접수 16시 ↔ 17시)에서 틀린 말이었다. 이제 행마다 그 ⚠️ 행 원문 첫 문장 한 줄(글자 그대로) ·
