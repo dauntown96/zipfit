@@ -1351,8 +1351,23 @@ try {
                  and public.analysis_lh_file_hold(q.announcement_id, q.group_key))) j`)
   const c = x.j
   const rs = c.reasons.slice(0, 4).map(r => `${String(r.r).replace(/^\w+ — /, '')} ${r.n}`).join(' · ')
+  // 🔵 2026-12-07(우편함 「코드·운영 — ① fetch-attachment 문지기 …」 1) — 「거절(경로)」: fetch-attachment 가 LH 호스트 URL 을 받았는데 첫 경로가
+  //    허용(lhFile.do 두 길 · /upload/Files/) 밖이라 LH 로 보내기 전에 403 으로 돌려준 수(함수 로그 24시간 — 문지기 DB 기록 밖이라 로그에서 센다).
+  //    셈 = 로그 줄 중 fetch-attachment · apply.lh.or.kr · 상태 403 · lhFile.do·upload/Files 낱말 없음. 로그를 못 읽으면 「?」.
+  let pathRej = '?'
+  try {
+    const token = process.env.SUPABASE_ACCESS_TOKEN
+    if (!token) throw new Error('토큰 없음')
+    const lsql = `select count() n from logs where source = 'function_edge_logs' and event_message like '%fetch-attachment%' and event_message like '%apply.lh.or.kr%'
+      and toInt32OrZero(log_attributes['response.status_code']) = 403 and event_message not like '%lhFile.do%' and event_message not like '%upload%Files%'`
+    const iso = d => d.toISOString().replace(/\.\d+Z$/, '.000Z')
+    const q = new URLSearchParams({ sql: lsql, iso_timestamp_start: iso(new Date(now.getTime() - 24 * 3600e3)), iso_timestamp_end: iso(now) })
+    const res = await fetch(`https://api.supabase.com/v1/projects/${PROJECT_REF}/analytics/endpoints/logs?${q}`, { headers: { Authorization: `Bearer ${token}` } })
+    const body = await res.json()
+    if (res.ok && !body.error && body.result?.[0]) pathRej = String(body.result[0].n)
+  } catch { /* 「?」 그대로 */ }
   add('lh_file_mode', 'LH 첨부 경로(lhFile.do) 쓰임 가름 · 24시간 받기 시도(정보)', 'info',
-    `모드 ${c.mode} — 허락 ${c.allowed}(받음 ${c.ok}) · 막음 ${c.denied}${rs ? '(' + rs + ')' : ''} · 발송 대기 몫 ${c.held}`,
+    `모드 ${c.mode} — 허락 ${c.allowed}(받음 ${c.ok}) · 막음 ${c.denied}${rs ? '(' + rs + ')' : ''} · 거절(경로) ${pathRej} · 발송 대기 몫 ${c.held}`,
     '정보 — 판정하지 않는다 · 모드 essential = 열린 공고 첨부만 파일당 한 번(+재시도 한 번) · #차수 몫은 발송(공지 첨부는 막고 본문으로) · paused = 전부 막음(LH 원문 몫 · #차수 몫 발송 대기 — 「발송 대기 몫」이 그 수) · normal = 종전(2026-11-10 복원 · 몰림 막기 · 차단 감지 — ㉞ lh_file_block) · 셈 = lh_file_fetch_log 24시간')
 } catch (e) {
   add('lh_file_mode', 'LH 첨부 경로(lhFile.do) 쓰임 가름 · 24시간 받기 시도(정보)', 'info', String(e).slice(0, 200), '설정 · 받기 기록 · 대기열 표를 읽는다(못 읽어도 정보)')
@@ -1483,22 +1498,29 @@ try {
 }
 
 // ㊵ 세대 비고 속 우리 문장(2026-11-12 · 우편함 「코드·운영 — Visual 갱신 뒤 승인 멈춤 안 C 시험 + …」 3 · 역전파 12회차 ⑦) — ℹ️ 셈만(판정하지 않는다 · HARD 밖).
-//    housing_units.extra_note 에 「⚠️」 또는 낱말 「확인 · 추정 · 임의 · 별도 존재 · 반영 · 유지」가 든 행 — 원문 문장이 아니라 분석이 덧붙인 꼴일 수 있는 줄(역전파가 원문으로 고치면 줄어든다).
+//    housing_units.extra_note 에 「⚠️」 또는 낱말 「표기 주의 · 확인 · 추정 · 임의 · 반영 · 유지」가 든 행 — 원문 문장이 아니라 분석이 덧붙인 꼴일 수 있는 줄(역전파가 원문으로 고치면 줄어든다).
+//    🔵 2026-12-07(우편함 「코드·운영 — ① fetch-attachment 문지기 … ③ unit_note_ours ↔ V29 셈 맞춤」 3) — 불변식 V29(v3.38)와 같은 셈: 「확인해 주세요」를 먼저 지우고 「표기 주의」를 더하고 「별도 존재」를 뺀다(전 39 → 후 0).
+//      「별도 존재」는 따로 ℹ️ unit_note_waitlist 로 센다(스킬 v11.15 전까지 보이게).
 //    열린 카드(목록 RPC 열린 대표 → 같은 제목 키 공고 전부) / 전체 따로. 첫 값 2026-11-12 전체 874행 · 51공고(그중 ⚠️ 815) · 열린 카드 1행 · 1공고.
 try {
   const [x] = await sqlRead(`with op as materialized (select x.announcement_id rep, public.announcement_dedup_key(a.title) k from public.get_announcements_deduped() x
         join public.announcements a on a.announcement_id = x.announcement_id where x.apply_end >= (now() at time zone 'Asia/Seoul')::date),
       g as materialized (select distinct a.announcement_id aid from op join public.announcements a on public.announcement_dedup_key(a.title) = op.k),
-      t as (select h.announcement_id, h.extra_note ~ '⚠️|확인|추정|임의|별도 존재|반영|유지' hit, h.extra_note ~ '⚠️' warn, (g.aid is not null) op
+      t as (select h.announcement_id, regexp_replace(h.extra_note, '확인해\\s*주세요', '', 'g') ~ '⚠️|표기\\s*주의|확인|추정|임의|반영|유지' hit, h.extra_note ~ '⚠️' warn,
+                h.extra_note ~ '별도\\s*존재' byeol, (g.aid is not null) op
               from public.housing_units h left join g on g.aid = h.announcement_id where h.extra_note is not null)
     select json_build_object('all', count(*) filter (where hit), 'all_ann', count(distinct announcement_id) filter (where hit), 'warn', count(*) filter (where warn),
-      'open', count(*) filter (where hit and op), 'open_ann', count(distinct announcement_id) filter (where hit and op)) j from t`)
+      'open', count(*) filter (where hit and op), 'open_ann', count(distinct announcement_id) filter (where hit and op),
+      'byeol', count(*) filter (where byeol), 'byeol_ann', count(distinct announcement_id) filter (where byeol)) j from t`)
   const c = x.j
-  add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 확인·추정·임의·별도 존재·반영·유지) — 정보', 'info',
+  add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 표기 주의·확인·추정·임의·반영·유지 — V29 와 같은 셈) — 정보', 'info',
     `열린 카드 ${c.open}행 · ${c.open_ann}공고 / 전체 ${c.all}행 · ${c.all_ann}공고(⚠️ ${c.warn})`,
-    '정보 — 판정하지 않는다 · extra_note 낱말 셈 · 열린 카드 = 목록 RPC 열린 대표의 같은 제목 키 공고 · 첫 값 2026-11-12 1 · 1 / 874 · 51')
+    '정보 — 판정하지 않는다 · extra_note 낱말 셈(「확인해 주세요」는 빼고 봄 · 「별도 존재」는 아래 unit_note_waitlist 로 따로) · 열린 카드 = 목록 RPC 열린 대표의 같은 제목 키 공고 · 첫 값 2026-11-12 1 · 1 / 874 · 51 · V29 맞춤 2026-12-07 전 39 → 후 0')
+  add('unit_note_waitlist', '세대 비고 속 「별도 존재」(예비 순번 문장 꼴 — V29 밖) — 정보', 'info',
+    `${c.byeol}행 · ${c.byeol_ann}공고`,
+    '정보 — 판정하지 않는다 · V29(우리 문장 불변식)가 빼는 낱말이라 여기서만 보인다 · 스킬 v11.15 가 문장을 정하면 걷는다 · 첫 값 2026-12-07 31 · 11')
 } catch (e) {
-  add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 확인·추정·임의·별도 존재·반영·유지) — 정보', 'info', String(e).slice(0, 200), '세대 표를 읽는다(실패면 ℹ️)')
+  add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 표기 주의·확인·추정·임의·반영·유지 — V29 와 같은 셈) — 정보', 'info', String(e).slice(0, 200), '세대 표를 읽는다(실패면 ℹ️)')
 }
 
 // ㊶ 단지 잇기 안전망 하루 변경 수(2026-11-12 · 우편함 「코드·운영 — 0장 일곱 …」 5 · #1006 ⑦ 1) — ℹ️ 셈만(판정하지 않는다 · HARD 밖).

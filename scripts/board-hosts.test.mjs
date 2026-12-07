@@ -2,7 +2,7 @@
 // 2026-10-26(우편함 「코드·운영 — 지방공사 받기 …」 ⓐ) — 네 곳으로 갈려 있던 상수를 표 하나로 묶었다. 「지금 아는 호스트의 동작은 전후 같다」를
 //   종전 상수(🔵 2026-11-04 기준을 main 08867fd 로 옮김 — fetch-attachment ALLOWED(#854 GH 줄 포함) · SEOUL_ONLY · PROBE_HOSTS ·
 //   collect-announcements BOARD_SOURCES 를 그대로 옮김 · 처음 기준은 2026-10-26 d582ed0)와 표에서 뽑은 값으로 대조한다. 더한 것(광주 · 경북 · 경남)은 따로 적어 그것만 다르게 허용한다.
-import { allowedPaths, seoulOnlyHosts, probeHosts, extraCaOf, boardSourceList, HOSTS } from '../supabase/functions/_shared/board-hosts.ts'
+import { allowedPaths, startPathsOf, startPathReject, seoulOnlyHosts, probeHosts, extraCaOf, boardSourceList, HOSTS } from '../supabase/functions/_shared/board-hosts.ts'
 
 const OLD = {
   ALLOWED: {
@@ -56,6 +56,16 @@ const cases = [
   ['게시판 파서가 있으면 받기 경로에 상세 경로가 든다', boardSourceList().every(s => {
     const p = allowedPaths()[s.host]; return p === null || (Array.isArray(p) && p.some(x => s.viewPath.startsWith(x)))
   }), true],
+  // 🔵 2026-12-07(우편함 「코드·운영 — ① fetch-attachment 문지기 …」 1) — 호출자 첫 URL 경로(startPaths · startPathReject). 통과 3 · 거절 3.
+  //   거절 사유 머리 「허용 경로 밖」(운영 점검 lh_file_mode 「거절(경로)」 셈이 이 낱말을 본다). LH 로 요청을 보내지 않는다(순수 함수).
+  ['첫 URL 통과 — lhFile.do', startPathReject(new URL('https://apply.lh.or.kr/lhapply/lhFile.do?fileid=1')), null],
+  ['첫 URL 통과 — csvc lhFile.do', startPathReject(new URL('https://apply.lh.or.kr/lhapply/apply/csvc/lhFile.do?fileid=1')), null],
+  ['첫 URL 통과 — 단지 이미지', startPathReject(new URL('https://apply.lh.or.kr/upload/Files/a/b.jpg')), null],
+  ['첫 URL 거절 — /lhapplyFIX(run 614)', /^허용 경로 밖/.test(startPathReject(new URL('https://apply.lh.or.kr/lhapplyFIX')) ?? ''), true],
+  ['첫 URL 거절 — 공고 상세 페이지', /^허용 경로 밖/.test(startPathReject(new URL('https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=1')) ?? ''), true],
+  ['첫 URL 거절 — 경로 없음', /^허용 경로 밖/.test(startPathReject(new URL('https://apply.lh.or.kr/')) ?? ''), true],
+  ['첫 URL 목록 없는 호스트는 그대로(GH)', startPathReject(new URL('https://apply-cdn.gh.or.kr/sr/sr7150/selectFileDown.do')), null],
+  ['첫 URL 목록 ⊂ 홉 허용 접두', Object.entries(startPathsOf()).every(([h, sp]) => sp.every(p => (allowedPaths()[h] ?? []).some(x => p.startsWith(x)))), true],
 ]
 let bad = 0
 for (const [name, got, want] of cases) {
