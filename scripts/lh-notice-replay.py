@@ -23,8 +23,11 @@
 출력: 표준 출력에 표(마크다운) · --out 에 JSON(요약 · 맞음 · 공지별 판정). 종료 코드 = 헛맞음 또는 놓침이 있으면 1.
 DB 호출은 scripts/zf-call.py 의 관리 API 경로(프록시 주입 인증 · 하위 프로세스 0)를 그대로 쓴다.
 
+  --def-from supabase/rpc              DB 현행 대신 사본 폴더의 정의로 맞춘다(pg_temp 함수 · DO 블록 끝 예외로 되돌림 · DB 쓰기 0)
+
 시험: python3 scripts/lh-notice-replay.test.py          (네트워크 0 — 판정 함수 · 정규식이 DB 정의 사본과 같은가)
-      python3 scripts/lh-notice-replay.test.py --live   (관리 API — 2026-12-07 재생 6/6 · 헛맞음 0 재현)
+      python3 scripts/lh-notice-replay.test.py --live   (관리 API — 2026-12-07 재생 6/6 · 헛맞음 0 재현 · DB 현행 정의)
+      python3 scripts/lh-notice-replay.test.py --live --def-from supabase/rpc   (사본 정의로 — db-migrations.yml check 가 맞춤 SQL·이 도구를 바꾼 PR 에서 부른다)
 """
 import argparse
 import collections
@@ -206,11 +209,42 @@ def merge_targets(*lists):
 
 
 # ── 맞춤(DB 순수 함수) · 판정 ──────────────────────────────────────────
-def run_picks(targets, notices):
-    r = sql(f"""select json_build_object(
+PICKS = ('lh_notice_pick', 'lh_cutoff_notice_pick')
+
+
+def run_picks(targets, notices, def_from=None):
+    """def_from 이 없으면 DB 현행 정의(public.*)를 부른다.
+    def_from = 사본 폴더(supabase/rpc) — 그 사본 정의를 pg_temp 함수로 만들어 부르고, DO 블록 끝 예외로 요청 전체를 되돌린다(만든 함수도 사라짐 · DB 쓰기 0).
+    맞춤 SQL 을 바꾸는 PR 의 check 가 「병합 뒤 적용될 정의」로 고정 자료를 재생하는 길(2026-12-07 · 우편함 「… 재생 --live 를 맞춤 SQL PR check 로 …」 3)."""
+    if not def_from:
+        r = sql(f"""select json_build_object(
  'wave', (select coalesce(json_agg(p), '[]') from public.lh_notice_pick({lit(targets)}, {lit(notices)}) p),
  'cutoff', (select coalesce(json_agg(p), '[]') from public.lh_cutoff_notice_pick({lit(targets)}, {lit(notices)}) p)) r""")
-    return r[0]['r']
+        return r[0]['r']
+    defs = []
+    for f in PICKS:
+        body = open(os.path.join(def_from, f + '.sql'), encoding='utf-8').read()
+        head = f'CREATE OR REPLACE FUNCTION public.{f}('
+        if head not in body or '$zfdef$' in body:
+            raise SystemExit(f'{f}.sql 사본 머리를 못 찾음(또는 $zfdef$ 글자) — 재생 정의를 만들 수 없다')
+        defs.append(body.replace(head, f'CREATE OR REPLACE FUNCTION pg_temp.zf_replay_{f}(', 1))
+    q = 'do $zfdo$ declare r text; begin\n' + ''.join(f'execute $zfdef${d}$zfdef$;\n' for d in defs) + f"""
+select json_build_object(
+ 'wave', (select coalesce(json_agg(p), '[]') from pg_temp.zf_replay_lh_notice_pick({lit(targets)}, {lit(notices)}) p),
+ 'cutoff', (select coalesce(json_agg(p), '[]') from pg_temp.zf_replay_lh_cutoff_notice_pick({lit(targets)}, {lit(notices)}) p))::text into r;
+raise exception 'ZF_REPLAY %', r;
+end $zfdo$;"""
+    st, b = zf_call().mgmt_sql(q)
+    msg = b.decode('utf-8', 'replace')
+    try:
+        msg = json.loads(msg).get('message', msg)
+    except Exception:
+        pass
+    i = msg.find('ZF_REPLAY ')
+    if st < 400 or i < 0:
+        raise SystemExit(f'재생 정의 실행이 예상과 다름(HTTP {st}): {msg[:400]}')
+    obj, _ = json.JSONDecoder().raw_decode(msg[i + len('ZF_REPLAY '):])
+    return obj
 
 
 def pd_of(n):
@@ -305,6 +339,7 @@ def main(argv=None):
     ap.add_argument('--dump', action='append', default=[], help='덤프 경로(여럿이면 --ids 와 짝 순서대로)')
     ap.add_argument('--ids', action='append', default=[], help='쉼표로 이은 공고 id — --dump 하나마다 하나')
     ap.add_argument('--expect')
+    ap.add_argument('--def-from', help='맞춤 함수 사본 폴더(supabase/rpc) — DB 현행 대신 그 사본 정의로(되돌리기 전용)')
     ap.add_argument('--out')
     a = ap.parse_args(argv)
 
@@ -329,7 +364,7 @@ def main(argv=None):
     if not targets:
         ap.error('대상 0 — --targets · --targets-db · --dump 중 하나')
     expect = json.load(open(a.expect, encoding='utf-8')) if a.expect else None
-    res = judge(notices, targets, run_picks(targets, notices), expect)
+    res = judge(notices, targets, run_picks(targets, notices, a.def_from), expect)
     print(render(res))
     if a.out:
         json.dump(res, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
