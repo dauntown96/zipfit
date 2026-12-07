@@ -14,6 +14,9 @@ export type HostConf = {
   host: string
   // fetch-attachment 받기 허용. null = 호스트 단위 · 배열 = 경로 접두 · 키 없음 = 받기 닫힘(관측만).
   paths?: string[] | null
+  // 🔵 2026-12-07(우편함 「코드·운영 — ① fetch-attachment 문지기: LH 호스트 허용 경로 밖 요청을 LH 에 보내기 전 거절 …」 1) — 호출자가 준 **첫 URL** 만 이 좁은 목록으로 본다
+  //   (경로 접두 · 리다이렉트 홉은 위 paths 로 본다 — 그 호스트가 스스로 넘기는 길은 막지 않는다). 키 없음 = paths 와 같다.
+  startPaths?: string[]
   // 국내 IP 만 받는 호스트 — 서울 지역(ap-northeast-2) 실행에서만 연다.
   seoulOnly?: boolean
   // mode=host_probe 관측 대상(읽기만).
@@ -62,7 +65,10 @@ aVB22PDvfoNyGZyClRtNt4KKg8dGJlYEhc3D
 
 export const HOSTS: HostConf[] = [
   // ── LH · SH(공공 API·목록 수집과 함께 쓰는 받기) ──
-  { host: 'apply.lh.or.kr', paths: ['/lhapply/', '/upload/Files/'] },
+  // LH — 호출자가 줄 수 있는 첫 경로 = 첨부 받기(lhFile.do 두 길 · robots 문지기 lh_file_gate 를 탄다) · 단지 이미지(/upload/Files/).
+  //   2026-12-07 실측(함수 로그 24시간 · LH 호스트 607건): /lhapply/lhFile.do 572 · 그 밖은 잘못 만든 /lhapplyFIX 35(종전에도 접두에 안 맞아 403) — 그 밖 경로 0.
+  //   리다이렉트 홉은 종전 넓은 접두(/lhapply/ · /upload/Files/) 그대로.
+  { host: 'apply.lh.or.kr', paths: ['/lhapply/', '/upload/Files/'], startPaths: ['/lhapply/lhFile.do', '/lhapply/apply/csvc/lhFile.do', '/upload/Files/'] },
   { host: 'www.i-sh.co.kr', paths: null },
   { host: 'i-sh.co.kr', paths: null },
   { host: 'housing.seoul.go.kr', paths: null },
@@ -105,6 +111,15 @@ export const HOSTS: HostConf[] = [
 // ── 표에서 뽑는 꼴(두 함수가 종전 상수 대신 쓴다) ──
 export const allowedPaths = (): Record<string, string[] | null> =>
   Object.fromEntries(HOSTS.filter(h => h.paths !== undefined).map(h => [h.host, h.paths ?? null]))
+// 호출자가 준 첫 URL 의 경로 허용(startPaths 가 있는 호스트만 · 없으면 allowedPaths 와 같게 본다).
+export const startPathsOf = (): Record<string, string[]> =>
+  Object.fromEntries(HOSTS.filter(h => h.startPaths).map(h => [h.host, h.startPaths as string[]]))
+// 첫 URL 경로 검사(순수 함수 — fetch-attachment 와 scripts/board-hosts.test.mjs 가 같이 쓴다). 통과 null · 거절이면 사유(머리 「허용 경로 밖」).
+export const startPathReject = (u: URL, table: Record<string, string[]> = startPathsOf()): string | null => {
+  const sp = table[u.hostname]
+  if (!sp || sp.some((p) => u.pathname.startsWith(p))) return null
+  return `허용 경로 밖(호출자 URL): ${u.hostname}${u.pathname} — 받는 길은 ${sp.join(' · ')} 뿐 · LH 로 보내지 않았다`
+}
 export const seoulOnlyHosts = (): Set<string> => new Set(HOSTS.filter(h => h.seoulOnly).map(h => h.host))
 export const probeHosts = (): Set<string> => new Set(HOSTS.filter(h => h.probe).map(h => h.host))
 export const extraCaOf = (host: string): string | null => HOSTS.find(h => h.host === host)?.extraCaPem ?? null
