@@ -275,14 +275,14 @@ details.pol-item>.policy-content{padding:0 12px 10px}
 .pol-raw>summary::after{content:' ▾';margin-left:4px;font-weight:400}
 .pol-raw[open]>summary::after{content:' ▴'}
 .pol-raw>.policy-content{padding:0 0 2px}
-/* 🟡 2026-12-07(① 상세 원문 표 그리기 · 시안) — table_cells 격자. 표만 가로로 밀리고 본문 폭은 넘지 않는다 · 머리 추측 0(첫 행만 글 무게) */
+/* 🟡 2026-12-07(① 상세 원문 표 그리기 · 시안) — table_cells 격자. 표만 가로로 밀리고 본문 폭은 넘지 않는다 · 머리 추측 0(머리 행 수 = 첫 칸 rowspan) */
 .policy-content.pol-tbl-c{white-space:normal}
 .pol-tbl-sc{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px 0 6px}
 .pol-tbl-sc:focus-visible{outline:2px solid var(--ink-2);outline-offset:2px}
 .pol-tbl{border-collapse:collapse;font-size:var(--t-xs,12px);line-height:1.5;color:var(--ink);min-width:100%}
-.pol-tbl td{border:1px solid var(--line-2);padding:6px 8px;vertical-align:top;white-space:pre-line;max-width:20em;word-break:keep-all;overflow-wrap:break-word;font-variant-numeric:tabular-nums}
-.pol-tbl td:empty{min-width:0;padding:0 4px}
-.pol-tbl tr.pol-tbl-h td{font-weight:700;background:var(--surface)}
+.pol-tbl :is(td,th){border:1px solid var(--line-2);padding:6px 8px;vertical-align:top;text-align:left;white-space:pre-line;max-width:20em;word-break:keep-all;overflow-wrap:break-word;font-variant-numeric:tabular-nums}
+.pol-tbl :is(td,th):empty{min-width:0;padding:0 4px}
+.pol-tbl th{font-weight:700;background:var(--surface)}   /* 머리 행 = 첫 칸 rowspan만큼(<thead> · th scope) */
 .pol-plain-off .pol-pl,.pol-plain-off .pol-raw>summary{display:none}
 /* 🔵 2026-11-25(판 I 3 · 다운님 실사용 11-25 10:22) — 끄면 설명 글을 숨기지 않고 글만 바꾼다(스위치가 같은 자리에 남게 · 스위치는 margin-left:auto로 오른쪽 고정) */
 .pol-plain-note .pol-plain-t-off,.pol-plain-off .pol-plain-note .pol-plain-t-on{display:none}
@@ -1533,7 +1533,7 @@ html.zf12 .zf12-card .zf-dact > .detail-link{position:relative;flex:none!importa
 html.zf12 .zf12-card .zf-dact > .detail-link::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--hit));height:max(100%,var(--hit));transform:translate(-50%,-50%)}
 html.zf12 .zf12-card > [id^="ncard-"] > .zf-fb-react{order:16;margin-top:var(--sp-4)}
 html.zf12 .zf12-card .zf12-must details:not([open]) > summary{display:list-item;height:var(--hit);min-height:0;padding:0;line-height:var(--hit);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-html.zf12 .zf12-card .zf12-must details:not([open]) > summary .zf12-pv{display:none}
+html.zf12 .zf12-card .zf12-must details:not([open]) > summary .zf12-pv{font-weight:400}   /* 검증 고칠 것 1 — 접힌 머리 = 분류 + 미리보기 한 줄(말줄임 · 44 고정) */
 html.zf12 .zf12-card .zf12-l2{border:0;background:none;padding:var(--sp-3) 0 0;border-top:1px solid var(--line-2);border-radius:0;gap:var(--sp-3)}
 html.zf12 .zf12-card .zf12-l2 > .zf12-must{border:1px solid var(--line-2);border-radius:var(--r-2);background:var(--surface);padding:var(--sp-2) var(--sp-3)}
 html.zf12 .zf12-card .zf12-l2 > .zf12-basis{border:0;border-top:1px solid var(--line-2);border-radius:0;background:none;padding:0 var(--sp-1)}
@@ -11575,11 +11575,16 @@ function zfPolTableHtml(p){
     const r = Number(c[0]) || 0;
     (rows[r] = rows[r] || []).push(c);
   });
-  const body = rows.map((cs, r) => cs ? `<tr${r === 0 ? ' class="pol-tbl-h"' : ''}>` + cs.slice().sort((a, b) => (Number(a[1]) || 0) - (Number(b[1]) || 0)).map(c => {
+  // 머리 행 수 = 첫 칸 [0,0]의 rowspan(없으면 1) — 칸 글로 추측하지 않고 격자 구조로 정한다(검증 고칠 것 2 · 원칙 37 안) · 본문 행이 하나는 남게.
+  const c00 = (rows[0] || []).find(c => (Number(c[1]) || 0) === 0);
+  const nH = Math.max(1, Math.min(Number(c00 && c00[2]) || 1, rows.length > 1 ? rows.length - 1 : 1));
+  const tr = (cs, r) => cs ? `<tr>` + cs.slice().sort((a, b) => (Number(a[1]) || 0) - (Number(b[1]) || 0)).map(c => {
     const rs = Number(c[2]) > 1 ? ` rowspan="${Number(c[2])}"` : '', cs2 = Number(c[3]) > 1 ? ` colspan="${Number(c[3])}"` : '';
-    return `<td${rs}${cs2}>${zfWonGloss(escapeHtml(String(c[4] == null ? '' : c[4]).replace(/[ \t]*\n[ \t]*/g, '\n').trim()), cat)}</td>`;
-  }).join('') + `</tr>` : '').join('');
-  return `<div class="pol-tbl-sc" tabindex="0" role="region" aria-label="${zfAttr((cat || '원문') + ' 표')}"><table class="pol-tbl">${body}</table></div>`;
+    const tag = r < nH ? 'th' : 'td', sc = r < nH ? ` scope="${Number(c[3]) > 1 ? 'colgroup' : 'col'}"` : '';
+    return `<${tag}${sc}${rs}${cs2}>${zfWonGloss(escapeHtml(String(c[4] == null ? '' : c[4]).replace(/[ \t]*\n[ \t]*/g, '\n').trim()), cat)}</${tag}>`;
+  }).join('') + `</tr>` : '';
+  const head = rows.slice(0, nH).map((cs, r) => tr(cs, r)).join(''), body = rows.slice(nH).map((cs, i) => tr(cs, i + nH)).join('');
+  return `<div class="pol-tbl-sc" tabindex="0" role="region" aria-label="${zfAttr((cat || '원문') + ' 표')}"><table class="pol-tbl"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 // 정책 행 원문 한 칸 — 표 격자가 맞으면 표 · 아니면 종전 글(pre-wrap).
 function zfPolRawHtml(p){

@@ -400,6 +400,27 @@
      "ratio": null,
      "bg": null,
      "why": "pseudoContent"
+    },
+    "span.zfb-t|#b3261e": {
+     "nodes": 8,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 5.74(바탕 #fcedeb) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zfb-t|#ffffff": {
+     "nodes": 6,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 17.94(바탕 #15171b) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zf12-wp|#15171b": {
+     "nodes": 67,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 16.59(바탕 #f7f6f2) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
     }
    }
   },
@@ -1101,6 +1122,34 @@
      "ratio": null,
      "bg": null,
      "why": "pseudoContent"
+    },
+    "span.zfb-t|#b3261e": {
+     "nodes": 8,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 5.74(바탕 #fcedeb) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zfb-t|#ffffff": {
+     "nodes": 6,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 17.94(바탕 #15171b) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zf12-wp|#15171b": {
+     "nodes": 67,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 16.59(바탕 #f7f6f2) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zf12-ln|#15171b": {
+     "nodes": 2,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 16.59(바탕 #f7f6f2) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
     }
    }
   },
@@ -1412,6 +1461,27 @@
      "ratio": null,
      "bg": null,
      "why": "pseudoContent"
+    },
+    "span.zfb-t|#b3261e": {
+     "nodes": 8,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 5.74(바탕 #fcedeb) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zfb-t|#ffffff": {
+     "nodes": 6,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 17.94(바탕 #15171b) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zf12-wp|#15171b": {
+     "nodes": 67,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 16.59(바탕 #f7f6f2) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
     }
    }
   },
@@ -1771,6 +1841,27 @@
      "ratio": null,
      "bg": null,
      "why": "pseudoContent"
+    },
+    "span.zfb-t|#ff8a80": {
+     "nodes": 8,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 6.86(바탕 #3a1a18) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zf12-wp|#ecedef": {
+     "nodes": 67,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 14.23(바탕 #1c1e23) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zfb-t|#16171b": {
+     "nodes": 5,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 15.29(바탕 #ecedef) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
     }
    }
   },
@@ -2100,6 +2191,27 @@
      "ratio": null,
      "bg": null,
      "why": "nonBmp"
+    },
+    "span.zfb-t|#b3261e": {
+     "nodes": 1,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 5.74(바탕 #fcedeb) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zf12-wp|#15171b": {
+     "nodes": 10,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 16.59(바탕 #f7f6f2) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zf12-ln|#15171b": {
+     "nodes": 4,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-07 손 측정 최소 16.59(바탕 #f7f6f2) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
     }
    }
   }
