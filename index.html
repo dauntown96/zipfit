@@ -17824,6 +17824,17 @@ function zf12Heads(vals){
     return !out.some((o, j) => j !== i && tok(o).length > mine.length && mine.every(w => tok(o).includes(w)));
   });
 }
+// 세대 칸 이름마다 핵심 낱말(계층·소득 갈래·(예비)·우선 같은 갈래 말을 뺀 것)이 자격 행 이름 어딘가에 들어 있는가
+function zf12Covers(oldH, newH){
+  const all = newH.join(' ');
+  return oldH.every(h => h.split(/[\s,·ㆍ()]+/).filter(w => w && !/^(계층|예비|우선|있는|없는)$/.test(w) && !/^소득/.test(w)).every(w => all.includes(w)));
+}
+// 자격 행 이름을 세대 칸 차례(seq)대로 — 핵심 낱말이 처음 나오는 세대 칸 자리 · 못 찾은 이름은 끝(글자는 그대로 · 차례만)
+function zf12OrderLike(newH, oldH){
+  const core = h => h.split(/[\s,·ㆍ()]+/).filter(w => w && !/^(계층|예비|우선|있는|없는)$/.test(w) && !/^소득/.test(w));
+  const at = n => { const ws = core(n); const i = oldH.findIndex(o => ws.some(w => o.includes(w))); return i < 0 ? oldH.length : i; };
+  return newH.map((n, k) => [at(n), k, n]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
+}
 function zf12FirstSentence(t){ return String(t || '').split(/\n|(?<=다\.)\s/)[0] || ''; }
 // 🔵 2026-12-07(우편함 「표시층 — A」 2 ③) — 원문 서식 글자(「주택건설지역(주택공급에 관한 규칙 … 기재)」 · 맨 「주택건설지역」)는 지명이 아니라 세우지 않는다.
 //    「주택건설지역(의정부시)」처럼 괄호 안에 지명이 있으면 그대로(원문 글자).
@@ -17846,13 +17857,21 @@ async function zf12Load(rows){
       .then(a => [id, [id, ...(Array.isArray(a) ? a.map(x => String((x && x.announcement_id) || '')) : [])].filter((x, i, s) => x && s.indexOf(x) === i)])));
     const all = [...new Set(grp.flatMap(g => g[1]))];
     const cats = ZF12_ELIG_CATS.map(c => `"${c}"`).join(',');
-    const [hu, pol] = await Promise.all([
+    const [hu, ef, pol] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,supply_target,seq&${idFilterFor(all)}&order=seq`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : []),
+      fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?select=id,announcement_id,supply_form&${idFilterFor(all)}&order=id`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : []).catch(() => []),
       fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=id,announcement_id,category,seq,content_raw&${idFilterFor(all)}&or=(category.in.(${encodeURIComponent(cats)}),category.like.${encodeURIComponent('⚠️*')},content_raw.like.${encodeURIComponent('*동일*유형*매입임대*')},content_raw.like.${encodeURIComponent('*1개*단지*')},content_raw.like.${encodeURIComponent('*1건에*한하여*')},content_raw.like.${encodeURIComponent('*조사*기준일*')},content_raw.like.${encodeURIComponent('*도착*추첨*')},content_raw.like.${encodeURIComponent('*동일*유형*중복*선정*')},category.like.${encodeURIComponent('*문의*')},category.like.${encodeURIComponent('*동호*')})&order=seq`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : [])
     ]);
     grp.forEach(([id, ids]) => {
       const set = new Set(ids), mine = r => set.has(String(r.announcement_id));
-      const heads = zf12Heads((Array.isArray(hu) ? hu : []).filter(mine).map(r => r.supply_target));
+      let heads = zf12Heads((Array.isArray(hu) ? hu : []).filter(mine).map(r => r.supply_target));
+      // 🟡 2026-12-07(우편함 「표시층 — #1459 카드 겉 「누가」 줄 = 자격 행 계층 이름」 · 병합 전) — 세대 칸으로 「누가」가 서는 카드만
+      //    자격 행 공급 형태(원문 자격 절 이름 · 괄호 꼬리 떼기·같은 이름 한 번은 zf12Heads 그대로)로 바꾼다. 세대 표 갈래(소득有/無 등)는 상세 세대 표에만.
+      //    세대 칸 이름의 핵심 낱말이 자격 행 이름에 다 있어야만 바꾼다(자격 행이 세대 표보다 덜 말하면 세대 칸 그대로).
+      if(heads.length){
+        const eh = zf12Heads((Array.isArray(ef) ? ef : []).filter(mine).map(r => r.supply_form));
+        if(eh.length && zf12Covers(heads, eh)) heads = zf12OrderLike(eh, heads);
+      }
       const P = (Array.isArray(pol) ? pol : []).filter(mine);
       const ep = P.filter(r => ZF12_ELIG_CATS.includes(r.category));
       // 🔵 2026-11-23(실사용 판 A 2 ②) — 행마다 { 행 id · 분류 · 원문 첫 문장 } — 배너 글자는 그 ⚠️ 행 content_raw 첫 문장 그대로(같은 문장은 한 번 · 묶음 형제·정정이 물려받은 행).
@@ -18393,28 +18412,39 @@ function zfbFit(bw, k){
   const pool = closed ? items.filter(x => zfbRank(x) <= 5 || !soft(x)) : items;
   const lead = (!closed && !risk.length) ? items.filter(soft).sort((a, b) => soft(a) - soft(b)).slice(0, 1) : [];
   const open = !!bw.dataset.zfbOpen;
-  const draw = k => {
-    const show = open ? pool : risk.length ? risk.slice(0, k) : lead;
+  // 🟡 2026-12-07(우편함 「표시층 — #1459 … 배지 +N 접기 · 숨길 것 하나면 +1 없이」 · 병합 전)
+  //    ① 펼친 뒤 같은 자리(끝 칸)에 「접기」 칩(span · role=button · 누름·Enter·Space) — 누르면 펼치기 전 그대로
+  //    ② all = 숨길 배지가 하나뿐일 때 그 배지를 그대로 겉에(「+1」 대신) — 잰 뒤 들어갈 때만(아래)
+  const draw = (k, all) => {
+    const show = (open || all) ? pool : risk.length ? risk.slice(0, k) : lead;
     items.forEach(x => x.classList.toggle('zfb-hide', !show.includes(x)));
     const n = pool.length - show.length;
     let more = bw.querySelector(':scope > .zfb-more');
-    if(n > 0){
+    if(n > 0 || (open && pool.length)){
       if(!more){
         more = document.createElement('span'); more.className = 'chip zfb-more'; more.setAttribute('role', 'button'); more.tabIndex = 0;   // 다른 배지와 같은 꼴(span · role=button)
-        const open = e => { e.stopPropagation(); e.preventDefault(); bw.dataset.zfbOpen = '1'; zfbFit(bw); };
-        more.addEventListener('click', open);
-        more.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') open(e); });
+        const tog = e => { e.stopPropagation(); e.preventDefault(); if(bw.dataset.zfbOpen) delete bw.dataset.zfbOpen; else bw.dataset.zfbOpen = '1'; zfbFit(bw); more.focus(); };
+        more.addEventListener('click', tog);
+        more.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') tog(e); });
       }
-      more.textContent = '+' + n; more.setAttribute('aria-label', `배지 ${n}개 더 보기`);
+      if(open){ more.textContent = '접기'; more.setAttribute('aria-label', '배지 접기'); more.setAttribute('aria-expanded', 'true'); }
+      else { more.textContent = '+' + n; more.setAttribute('aria-label', `배지 ${n}개 더 보기`); more.setAttribute('aria-expanded', 'false'); }
       bw.appendChild(more);
     } else if(more) more.remove();
     bw.classList.toggle('zfb-none', !show.length && !n);
+    return n;
   };
-  if(k != null || open) return draw(open ? 0 : k);
-  draw(2);
+  if(open) return draw(0);
+  if(k != null) return draw(k);
+  let kk = 2, n = draw(kk);
   if(!bw.offsetWidth) return;   // 안 그려진 카드(숨긴 목록 등)는 다음에 잰다
   const tight = () => [...bw.querySelectorAll(':scope > .chip:not(.zfb-hide) > .zfb-t')].some(t => t.scrollWidth > t.clientWidth + 1);   // 둘 중 하나라도 말줄임이면(말줄임표가 글자 둘을 먹는다 — 320 「⚠️ 접수일…」) 겉 하나 + 「+N」 · 하나도 모자라면 그 하나를 말줄임
-  if(risk.length > 1 && tight()) draw(1);
+  if(risk.length > 1 && tight()){ kk = 1; n = draw(kk); }
+  if(n === 1 && !tight()){   // 숨길 것이 하나 — 「+1」 대신 그 배지를 놓아 보고, 말줄임이 생기거나 배지 줄이 아랫줄로 내려가면 되돌린다
+    const top = bw.offsetTop;
+    draw(kk, true);
+    if(tight() || bw.offsetTop > top) draw(kk);
+  }
 }
 (() => { let t = 0, w = innerWidth; window.addEventListener('resize', () => { if(innerWidth === w) return; w = innerWidth; clearTimeout(t); t = setTimeout(() => document.querySelectorAll('.zf12-badges').forEach(b => zfbFit(b)), 150); }); })();
 // ④ 얼마 — 겉은 「보증금 · 월」 한 줄(조건이 갈리면 「두 조건」·「가·나군별」·「소득 구간별」) · 전용 · 합친 범위 설명 · ㎡당 비교는 2층으로
