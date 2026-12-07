@@ -1395,6 +1395,7 @@ html.zf12 .zf12-cov::before{content:"· ";color:var(--ink-3)}
 html.zf12 .zf12-card .hname{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* 겉 ③ 누가(원문 칸 글자) */
 html.zf12 .zf12-who{margin:var(--sp-1) 0 var(--sp-2);font-size:var(--t-s);font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zf-wgl{color:var(--ink-2);font-weight:400;margin-left:1px}   /* 🟡 2026-12-07(B 1 ① 시안) — 원문 금액 옆 꼭집 꼴 괄호 */
 html.zf12 .zf12-who .zf12-res{font-weight:600;color:var(--ink)}   /* 🟡 2026-12-07(B 2 시안) — 거주 조각 글꼴을 계층과 같게(종전 400 · ink-2 — 까닭 기록 없음) */
 html.zf12 .zf12-wi{margin-right:4px}
 /* 겉 ④ 얼마 — 한 줄 */
@@ -7294,6 +7295,16 @@ let matchNoTypeFilter=false;
 
 // 🔵 2026-12-02(우편함 「표시층 — 다음 판」 4 · 한글 맞춤법 단위 명사 띄어쓰기) — 금액 글자 「N만 원」·「N억 원」(숫자 바로 뒤 「2,250원」은 그대로).
 function fmt(n){return Math.abs(n) >= 1e8 ? fmtEok(n) : Math.round(n/10000).toLocaleString()+'만 원';}   // 🔵 2026-12-03(표기 둘) — 1억 이상은 억 접기(fmtEok)
+// 🟡 2026-12-07(우편함 「표시층 — B」 1 ① · 시안 — 병합 전 · 백로그 4138) — 원문 인용 안 「34,500만원」 꼴(1억 이상 · 만 단위)에 꼭집 꼴을 괄호로 붙인다:
+//    「34,500만원(3억 4,500만 원)」. 원문 글자는 그대로 두고 덧붙이기만(원칙 37 — 단위 접기 = 표현) · 덧붙인 괄호는 흐린 글자(.zf-wgl).
+//    이미 escapeHtml 을 거친 글자에만 쓴다(숫자·쉼표·「만」·「원」만 건드림).
+function zfWonGloss(html){
+  return String(html).replace(/(^|[^0-9,])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{5,})(\s*만\s*원)(?!\s*\()/g, (m, pre, num, unit) => {
+    const man = Number(num.replace(/,/g, ''));
+    if(!(man >= 10000)) return m;
+    return pre + num + unit + '<span class="zf-wgl">(' + fmtEok(man * 10000) + ')</span>';
+  });
+}
 // 「3억 4,500만원」 꼴. 자산 한도처럼 억 단위가 넘어가는 금액에 쓴다.
 function fmtEok(n){
   const man = Math.round(n/10000);
@@ -11494,8 +11505,8 @@ function zfPolItemHtml(p, opts){
   // 🔵 2026-11-21 — 요점 층(zfPolPlainOk): 요점 줄을 먼저 · 원문은 바로 아래 접기(「원문 보기」). 끈 상세(.pol-plain-off)에서는 원문 접기가 펼친 채 원문만 보인다.
   const body = zfPolPlainOk(p)
     ? `<ul class="pol-pl">${zfPolPlainLines(p.content_plain).map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`
-      + `<details class="pol-raw"${o.rawOpen ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary><div class="policy-content">${escapeHtml(p.content_raw || '')}</div></details>`
-    : `<div class="policy-content">${escapeHtml(p.content_raw || '')}</div>`;
+      + `<details class="pol-raw"${o.rawOpen ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary><div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''))}</div></details>`
+    : `<div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''))}</div>`;
   return `<details class="policy-item pol-item${o.pinned ? ' pol-pinned' : ''}" data-pid="${zfAttr(p.id)}" data-zf-site="${zfAttr(String(p._zfSite || ''))}"${o.open ? ' open data-zf-auto="1"' : ''}>`
     + `<summary>${site}${escapeHtml(p.category || '')}</summary>` + body + `</details>`;
 }
@@ -11580,8 +11591,8 @@ function zfPolBlkHtml(p, opts, skipHead){
     : (p._zfCommon ? `<span class="pol-site pol-common">공통</span>` : '');
   const body = zfPolPlainOk(p)
     ? `<ul class="pol-pl">${zfPolPlainLines(p.content_plain).map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`
-      + `<details class="pol-raw"${o.rawOpen ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary><div class="policy-content">${escapeHtml(p.content_raw || '')}</div></details>`
-    : `<div class="policy-content">${escapeHtml(p.content_raw || '')}</div>`;
+      + `<details class="pol-raw"${o.rawOpen ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary><div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''))}</div></details>`
+    : `<div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''))}</div>`;
   return `<div class="policy-item pol-item pol-blk" data-pid="${zfAttr(p.id)}" data-zf-site="${zfAttr(String(p._zfSite || ''))}">`
     + (skipHead && !site ? '' : `<div class="pol-blk-h">${site}${skipHead ? '' : escapeHtml(p.category || '')}</div>`) + body + `</div>`;
 }
@@ -12122,7 +12133,7 @@ function loadAnnouncementPolicies(annId, detailEl, id, useGroup){
     const polItemHtml = p => `
         <div class="policy-item">
           <div class="policy-category">${escapeHtml(p.category || '')}</div>
-          <div class="policy-content">${escapeHtml(p.content_raw || '')}</div>
+          <div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''))}</div>
         </div>
       `;
     // 다른 회차 행은 회차(출처 공고 apply_end)별로 묶어 소제목을 단다 — 공고일 · 접수기간.
@@ -12200,7 +12211,7 @@ function zfDocsFromPolicies(rows, id){
     docs.map(p => `
         <div class="policy-item">
           <div class="policy-category">${escapeHtml(p.category || '')}${typeof p._zfSite === 'string' && p._zfSite ? ` · ${escapeHtml(p._zfSite)}` : ''}</div>
-          <div class="policy-content">${escapeHtml(p.content_raw || '')}</div>
+          <div class="policy-content">${zfWonGloss(escapeHtml(p.content_raw || ''))}</div>
         </div>`).join('');
   slot.appendChild(wrap);
 }
@@ -18406,11 +18417,11 @@ function zf12Must(card, n){
       const f = rawFirst(r);
       // 🔵 2026-11-17(우편함 「표시층 — 작은 판 3」 2) — 접힌 머리 = 분류 + 첫 문장 전체(종전 88자에서 「…」로 문장 중간을 잘랐다 · 첫 문장 최대 166자) ·
       //    펼치면 머리의 첫 문장(.zf12-pv)은 숨긴다 — 본문(원문 전체)이 같은 문장으로 시작해 두 번 보이던 자리(…21100 「모집 신청과 관련하여 매우 중요한 사항」).
-      if(!zfPolPlainOk(r)) return `<li><details><summary><b>${escapeHtml(r.category || '')}</b> <span class="zf12-pv">${escapeHtml(f)}</span></summary><p class="zf12-raw">${escapeHtml(r.content_raw)}</p></details></li>`;
+      if(!zfPolPlainOk(r)) return `<li><details><summary><b>${escapeHtml(r.category || '')}</b> <span class="zf12-pv">${escapeHtml(f)}</span></summary><p class="zf12-raw">${zfWonGloss(escapeHtml(r.content_raw))}</p></details></li>`;
       const pl = zfPolPlainLines(r.content_plain);
       return `<li class="zf12-plr"><details><summary><b>${escapeHtml(r.category || '')}</b> <span class="zf12-pv zf12-pvp">${escapeHtml(pl[0] || '')}</span><span class="zf12-pv zf12-pvr">${escapeHtml(f)}</span></summary>`
         + `<ul class="pol-pl zf12-pl">${pl.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`
-        + `<details class="pol-raw zf12-rawd"${off ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary><p class="zf12-raw">${escapeHtml(r.content_raw)}</p></details></details></li>`;
+        + `<details class="pol-raw zf12-rawd"${off ? ' open' : ''} onclick="event.stopPropagation()"><summary>원문 보기</summary><p class="zf12-raw">${zfWonGloss(escapeHtml(r.content_raw))}</p></details></details></li>`;
     }).join('')}</ol>`;
     const why = l2.querySelector('.zf12-schedwhy');
     why ? why.after(sec) : l2.prepend(sec);
