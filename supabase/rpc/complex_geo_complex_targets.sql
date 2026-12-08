@@ -6,6 +6,7 @@ CREATE OR REPLACE FUNCTION public.complex_geo_complex_targets(p_limit integer DE
 AS $function$
   -- 단지 좌표 전 단지 채움 대상(2026-11-22 · 우편함 「코드·운영 — 셋째 묶음」 A) — EF complex-geo-fill ?mode=complex 가 런마다 부른다.
   -- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 다섯째」 1·2) — 반환에 rule_ver(규칙 판 · complex_geo_rule_ver()) · 세대 주소 비교는 btrim(세대 주소) = matched_from(저장 키는 다듬어 둔다).
+  -- 🔵 2026-12-08(여덟째 ①) — juso 먼저: lh_page 행(LH 공고 지도 좌표)만 있는 단지도 대상으로 둔다 · refill 은 도로명 칸이 있는 lh_page 행(juso 행이 좌표 빈 값이라 LH 로 채운 것)도 본다.
   -- 반환 {mem_ok, mem_available_mb, refill[{id, adm_cd, rn_mgt_sn, udrt_yn, buld_mnnm, buld_slno}], complexes[{complex_id, address, sido_nm, sigungu_nm, road_key, names}]}.
   --   mem_ok false(최근 2시간 안 메모리 가용 < 300MB)면 두 목록 모두 빈다 · refill 이 먼저 · 합쳐 p_limit(1~40).
   with m as (select (select l.mem_available from zipfit_ops.instance_metrics_log l where l.at > now() - interval '2 hours' order by l.at desc limit 1) as avail),
@@ -13,7 +14,8 @@ AS $function$
   lim as (select greatest(1, least(coalesce(p_limit, 20), 40)) as n),
   rf as (select g.id, g.adm_cd, g.rn_mgt_sn, g.udrt_yn, g.buld_mnnm, g.buld_slno
            from public.complex_geo g, ok
-          where ok.mem_ok and g.source = 'juso' and g.lat is null and g.adm_cd ~ '^[0-9]{10}$' and g.rn_mgt_sn is not null and g.buld_mnnm is not null
+          where ok.mem_ok and ((g.source = 'juso' and g.lat is null) or g.source = 'lh_page')
+            and g.adm_cd ~ '^[0-9]{10}$' and g.rn_mgt_sn is not null and g.buld_mnnm is not null
             and (g.note !~ '좌표 다시 채움' or g.checked_at < now() - interval '7 days')
           order by g.id limit (select n from lim)),
   -- 🔵 2026-11-25(우편함 「코드·운영 — 스물다섯째」 덧 1 · 할 일 6) — 차례 = 열린 카드 단지 먼저(그 단지 세대 행의 공고 마감 ≥ 오늘 KST) → 새 단지(id 큰 것) 먼저.
@@ -30,7 +32,7 @@ AS $function$
             -- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 둘째 묶음」 3 A) — 시군구가 빈 단지는 미룬다(키워드에 시군구가 없으면 logic.ts isExact 가 정확 0 → 'none' 30일 막힘 · 12-08 갈래 A 10).
             --    complex_sigungu_fill 이 채운 뒤 대상이 된다.
             and nullif(btrim(c.sigungu_nm), '') is not null
-            and not exists (select 1 from public.complex_geo g where g.complex_id = c.id)
+            and not exists (select 1 from public.complex_geo g where g.complex_id = c.id and g.source <> 'lh_page')
             and not exists (select 1 from public.complex_geo_attempts t where t.matched_from = btrim(a.address)
                               and (t.outcome in ('picked', 'multi')
                                    -- 🔵 2026-12-08(다섯째 1) — 'none' 은 기록 키워드·규칙 판이 지금과 같을 때만 30일 막는다(칸 NULL 인 옛 행은 종전대로).
