@@ -1665,9 +1665,9 @@ html[data-ui="d3"] #zf3NoticeHead .zf3-stats{margin-bottom:4px}
 html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-tq-mine{font-weight:700}
 html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-tq-mine span{font-size:var(--t-body);line-height:1}
 /* 🔵 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 ① · 다운님 판정 14:07 안 2) — 기관 바로가기: 유형 줄 끝에 가름 줄 + 기관 칩 다섯 · 칩 꼴은 유형 칩 그대로
-   칩마다 누르면 나오는 수(「SH 3」) · 0이면 흐리게(누를 수는 있다 — 0건 화면이 「빼면 n건」을 안내) */
-html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-oq-b b{margin-left:3px;font-weight:600;color:var(--ink-3)}
-html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-oq-b.zf3-oq-0:not([aria-pressed="true"]){opacity:.45}
+   칩마다 누르면 나오는 수(「SH 3」 · 숫자는 칩 글자색 그대로 — 새 글자색 0) · 0이면 흐리게 + disabled(누를 것이 없다 · 이미 걸린 칩은 풀 수 있게 그대로) */
+html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-oq-b b{margin-left:3px;font-weight:600;color:inherit}
+html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-oq-b:disabled{opacity:.45;cursor:default}
 .zf3-oq-sep{flex:none;align-self:center;width:1px;height:18px;margin:0 var(--sp-1);background:var(--line)}
 /* 🔵 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 ② 밀도 안 C · 다운님 판정 14:07) — 1200+ 상세 패널: 부가 단추(원문 보기 · 공유 · 저장)를 패널 아래에 붙은 바로 · 바 위 경계선 + 옅은 그림자
    「AI 정리」 표지는 바에 두지 않고 위 머리(종전 단추 줄 자리 order 1)에 따로 남긴다(.zf-ai-top) · 390은 아래 탭과 두 겹이라 그대로 */
@@ -17310,7 +17310,7 @@ function zf3OrgCounts(){
 }
 function zf3OrgBtns(sep){
   const c = zf3OrgCounts();
-  return (sep ? '<span class="zf3-oq-sep" aria-hidden="true"></span>' : '') + ZF_ORG_CHIPS.map(v => `<button type="button" class="zf3-oq-b${c[v] ? '' : ' zf3-oq-0'}" data-act="org" data-v="${zfAttr(v)}" aria-pressed="${activeNoticeOrg === v}" aria-label="기관 ${zfAttr(v)} ${c[v]}건">${escapeHtml(v)}<b>${c[v].toLocaleString()}</b></button>`).join('');
+  return (sep ? '<span class="zf3-oq-sep" aria-hidden="true"></span>' : '') + ZF_ORG_CHIPS.map(v => `<button type="button" class="zf3-oq-b" data-act="org" data-v="${zfAttr(v)}" aria-pressed="${activeNoticeOrg === v}"${c[v] || activeNoticeOrg === v ? '' : ' disabled'} aria-label="기관 ${zfAttr(v)} ${c[v]}건">${escapeHtml(v)}<b>${c[v].toLocaleString()}</b></button>`).join('');
 }
 function zf3StLink(label, st, n){ return `<button type="button" class="zf3-stl${activeNoticeStatus === st ? ' on' : ''}" data-act="st" data-v="${zfAttr(st)}" aria-pressed="${activeNoticeStatus === st}">${label} <b>${Number(n || 0).toLocaleString()}</b></button>`; }
 // 🔵 2026-10-19(우편함 「표시층 — 덧 셋」 ②) — 셈의 모수는 지금 목록(걸린 지역·유형·상태·대상·검색·숨기기·지도 고른 곳을 다 건 뒤 · zf3RenderNoticeHead 의 filtered)이다.
