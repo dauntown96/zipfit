@@ -1937,9 +1937,26 @@ k as (select m.a, (select min(z.announcement_id) from public.get_announcement_gr
 select json_build_object('pr', (select count(*) from pr), 'groups', (select count(distinct gk) from k),
   'list', (select coalesce(json_agg(a order by a), '[]'::json) from k)) j`)
   const c = x.j
+  // 🔵 2026-12-08(우편함 「코드·운영 — 12-08 둘째 묶음」 덧 ① · 백로그 「자리 어긋남」 11-25 판정) — 값 끝에 「대표 축 n(같은 회차 · 열린 m)」:
+  //    목록 대표(get_announcements_deduped) 중 대표 id 에 분석 행 없음 ∧ 같은 묶음(get_announcement_group_ids)의 다른 id 가 같은 apply_end 이고 분석 행 있음.
+  //    첫 실측 8 · 열린 0(11-25 스물두째 셈과 같음 · 약 8초). 이 셈만 실패하면 「대표 축 못 셈」 — ㊸ 본 값은 그대로.
+  let repAxis = ''
+  try {
+    const [y] = await sqlRead(`with rp as (select d.announcement_id, d.apply_end from public.get_announcements_deduped() d
+             where not exists (select 1 from public.announcement_analysis aa where aa.announcement_id = d.announcement_id)
+               and exists (select 1 from public.announcements b join public.announcement_analysis ab on ab.announcement_id = b.announcement_id
+                            where b.announcement_id <> d.announcement_id and b.apply_end is not distinct from d.apply_end)),
+hit as (select rp.announcement_id, rp.apply_end from rp
+         where exists (select 1 from public.get_announcement_group_ids(rp.announcement_id) g join public.announcements b on b.announcement_id = g.announcement_id
+                        where g.announcement_id <> rp.announcement_id and b.apply_end is not distinct from rp.apply_end
+                          and exists (select 1 from public.announcement_analysis aa where aa.announcement_id = g.announcement_id)))
+select json_build_object('n', (select count(distinct announcement_id) from hit),
+  'open', (select count(distinct announcement_id) from hit where apply_end >= (now() at time zone 'Asia/Seoul')::date)) j`)
+    repAxis = ` · 대표 축 ${y.j.n}(같은 회차 · 열린 ${y.j.open})`
+  } catch (e) { repAxis = ` · 대표 축 못 셈(${String(e).slice(0, 60)})` }
   add('analysis_row_misplaced', '분석 행 자리 어긋남 — 산물 있는 공고는 미분석 ∧ 같은 그룹 산물 0 블록에 분석 행(셈)', 'info',
-    `${c.groups}그룹${c.list.length ? ': ' + c.list.slice(0, 5).join(', ') + (c.list.length > 5 ? ` 외 ${c.list.length - 5}` : '') : ''}(산물 있고 분석 행 없는 공고 ${c.pr})`,
-    'ℹ️ 숫자만(판정 0 · 안 멈춤) — 기준선 2026-11-24 2(…20365 · …20331) → 같은 날 …20365 풀림')
+    `${c.groups}그룹${c.list.length ? ': ' + c.list.slice(0, 5).join(', ') + (c.list.length > 5 ? ` 외 ${c.list.length - 5}` : '') : ''}(산물 있고 분석 행 없는 공고 ${c.pr})${repAxis}`,
+    'ℹ️ 숫자만(판정 0 · 안 멈춤) — 기준선 2026-11-24 2(…20365 · …20331) → 같은 날 …20365 풀림 · 대표 축 = 목록 대표가 미분석인데 같은 묶음 같은 접수 끝 다른 id 에 분석 행')
 } catch (e) {
   add('analysis_row_misplaced', '분석 행 자리 어긋남(셈)', 'info', String(e).slice(0, 200), '공고·분석·세대·정책 표를 읽는다(실패면 ℹ️)')
 }

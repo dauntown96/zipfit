@@ -34,9 +34,18 @@ AS $function$
   sd as (select (select n.sido from n where n.sido is not null order by n.k limit 1) as sido),
   -- 🔵 2026-11-11(단지 키 2차 1) — 띄어 쓴 꼴(종전 규칙 · 그대로 먼저)이 안 맞을 때만 붙여 쓴 꼴(「주공길24」·「올림픽로79길36」)을 본다.
   --    붙여 쓴 꼴은 번호 뒤에 한글이 오면 받지 않는다(「을지로3가」 같은 동 이름을 번호로 읽지 않게). 종전 키는 한 행도 바뀌지 않는다(hu·공고·홍보물 주소 11,890 대조).
-  rd as (select coalesce(regexp_match((select s from a), '([가-힣A-Za-z0-9]+(?:로|길))\s?((?:[0-9]+번?(?:길|로))?)\s([0-9]+(?:-[0-9]+)?)(?:[^0-9-]|$)'),
-                        regexp_match((select s from a), '([가-힣A-Za-z0-9]+(?:로|길))((?:[0-9]+번?(?:길|로))?)([0-9]+(?:-[0-9]+)?)(?:[^0-9가-힣-]|$)')) as m)
-  select case when rd.m is null or sd.sido is null then null
-              else sd.sido || ' ' || rd.m[1] || rd.m[2] || ' ' || rd.m[3] end
-    from sd, rd
+  -- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 둘째 묶음」 3 C) — 원문 띄어쓰기 두 꼴을 바로 읽는다(원문 글자는 그대로 · 키만):
+  --    ㉠ 「개포로 109길5」(도로명 뒤 띄우고 번길에 건물번호를 붙임) — 종전엔 「개포로 109」로 읽었다 → 맨 앞에 본다(번길 뒤 숫자 · 그 뒤 숫자·한글·- 아님).
+  --    ㉡ 「인동 16길 48-1」(도로명을 「인동」·「16길」로 띄움) — 종전엔 도로명이 「16길」만 남았다 → 도로명이 숫자+길·로뿐이면 바로 앞 한글 낱말을 붙인다.
+  --    hu·공고 주소 5,135 대조: 바뀐 키 5(모두 위 두 꼴) · 나머지 그대로.
+  rd as (select coalesce(regexp_match((select s from a), '([가-힣A-Za-z0-9]*[가-힣A-Za-z](?:로|길))\s([0-9]+번?(?:길|로))([0-9]+(?:-[0-9]+)?)(?:[^0-9가-힣-]|$)'),
+                        regexp_match((select s from a), '([가-힣A-Za-z0-9]+(?:로|길))\s?((?:[0-9]+번?(?:길|로))?)\s([0-9]+(?:-[0-9]+)?)(?:[^0-9-]|$)'),
+                        regexp_match((select s from a), '([가-힣A-Za-z0-9]+(?:로|길))((?:[0-9]+번?(?:길|로))?)([0-9]+(?:-[0-9]+)?)(?:[^0-9가-힣-]|$)')) as m0),
+  rf as (select case when rd.m0 is not null and rd.m0[1] ~ '^[0-9]+번?(?:길|로)$' and rd.m0[2] = ''
+                     then coalesce(regexp_match((select s from a), '(?:^|\s)([가-힣]+)\s(' || rd.m0[1] || ')\s(' || replace(rd.m0[3], '-', '\-') || ')(?:[^0-9-]|$)'), rd.m0)
+                     else rd.m0 end as m0 from rd),
+  m as (select case when rf.m0[1] !~ '(?:로|길)$' then array[rf.m0[1] || rf.m0[2], '', rf.m0[3]] else rf.m0 end as m from rf)
+  select case when m.m is null or sd.sido is null then null
+              else sd.sido || ' ' || m.m[1] || m.m[2] || ' ' || m.m[3] end
+    from sd, m
 $function$

@@ -52,7 +52,11 @@ const normDong = (s: string) => s.replace(/[0-9]+/g, '').replace(/제(?=동$)/, 
 
 export const isExact = (addr: string, kw: string, j: JusoRow): boolean => {
   const sgg = (j.sggNm ?? '').trim()
-  if (sgg && !sgg.split(/\s+/).every(w => addr.includes(w))) return false
+  // 🔵 2026-12-08(우편함 「코드·운영 — 12-08 둘째 묶음」 3 B) — 시군구 층: juso 「천안시 서북구」 ↔ 원 주소 「천안시」(구 없음)도 받는다 —
+  //    첫 낱말(시)이 원 주소에 있고 원 주소에 「…구」 낱말이 없을 때만(다른 구를 적은 주소는 그대로 거른다). 도로명·번호 일치는 아래에서 그대로 본다.
+  const sw = sgg.split(/\s+/).filter(Boolean)
+  const sggOk = sw.every(w => addr.includes(w)) || (sw.length === 2 && addr.split(/\s+/).includes(sw[0]) && !addr.split(/\s+/).some(t => /[가-힣]구$/.test(t)))
+  if (sgg && !sggOk) return false
   const p = parseAddr(kw)
   if (p.dong != null) {
     const d = normDong(p.dong)

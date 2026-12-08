@@ -58,3 +58,11 @@ assert.equal(keywordOf('서울특별시 강남구 일원동 711'), '서울특별
 assert.equal(keywordOfComplex('경기도', '화성시 동탄구', '경기 동탄기흥로277번길 12'), '경기도 화성시 동탄구 동탄기흥로277번길 12')
 assert.equal(keywordOfComplex('세종특별자치시', null, '세종 시청대로 643'), '세종특별자치시 시청대로 643')
 assert.equal(keywordOfComplex('전남광주통합특별시', '북구', '전남광주 일곡마을로 129-14'), '전남광주통합특별시 북구 일곡마을로 129-14')
+
+// 시군구 층(2026-12-08 · 우편함 「코드·운영 — 12-08 둘째 묶음」 3 B) — 「천안시」 ↔ juso 「천안시 서북구」
+const kB = '충청남도 천안시 불당대로 100'
+const jB = { sggNm: '천안시 서북구', rn: '불당대로', buldMnnm: '100', buldSlno: '0' }
+assert.ok(isExact(kB, kB, jB))
+assert.ok(!isExact('충청남도 천안시 동남구 불당대로 100', '충청남도 천안시 동남구 불당대로 100', jB))   // 다른 구를 적은 주소는 거름
+assert.ok(!isExact('충청남도 아산시 불당대로 100', '충청남도 아산시 불당대로 100', jB))               // 시가 다르면 거름
+assert.ok(!isExact(kB, kB, { ...jB, buldMnnm: '101' }))                                              // 번호는 그대로 봄
