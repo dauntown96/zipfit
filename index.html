@@ -2477,7 +2477,7 @@ function classifyDemographics(typeText, nameText){
   const t = (typeText||'') + ' ' + (nameText||'');
   const tags = [];
   if(t.includes('신혼')||t.includes('신생아')) tags.push({label:'신혼·신생아', color:null});
-  // 🟡 2026-11-12(우편함 「표시층 — 토큰 3차 시안」 ① · 시안 — 병합 전) — 대상 태그 넷도 신혼·장애인과 같은 중립 정보 칩(.zf-chip-info · 설계 14절 칩 1계 「정보」).
+  // 🔵 2026-11-12(우편함 「표시층 — 토큰 3차 시안」 ① · 병합 #1002(2026-11-12)) — 대상 태그 넷도 신혼·장애인과 같은 중립 정보 칩(.zf-chip-info · 설계 14절 칩 1계 「정보」).
   //    종전 날값 넷(#378ADD · #7F77DD · #EF9F27 · #D85A30)은 유형 띠(국민 파랑 · 매입 보라 · 전세 주황 · 옛 영구 빨강)와 색상이 겹쳤다 — 대상은 유형이 아니다(10절).
   if(t.includes('청년')) tags.push({label:'청년', color:null});
   if(t.includes('대학생')) tags.push({label:'대학생', color:null});
@@ -7340,7 +7340,7 @@ let matchNoTypeFilter=false;
 
 // 🔵 2026-12-02(우편함 「표시층 — 다음 판」 4 · 한글 맞춤법 단위 명사 띄어쓰기) — 금액 글자 「N만 원」·「N억 원」(숫자 바로 뒤 「2,250원」은 그대로).
 function fmt(n){return Math.abs(n) >= 1e8 ? fmtEok(n) : Math.round(n/10000).toLocaleString()+'만 원';}   // 🔵 2026-12-03(표기 둘) — 1억 이상은 억 접기(fmtEok)
-// 🟡 2026-12-07(우편함 「표시층 — B」 1 ① · 시안 — 병합 전 · 백로그 4138) — 원문 인용 안 「34,500만원」 꼴(1억 이상 · 만 단위)에 꼭집 꼴을 괄호로 붙인다:
+// 🔵 2026-12-07(우편함 「표시층 — B」 1 ① · 병합 #1459(2026-12-07) · 백로그 4138) — 원문 인용 안 「34,500만원」 꼴(1억 이상 · 만 단위)에 꼭집 꼴을 괄호로 붙인다:
 //    「34,500만원(3억 4,500만 원)」. 원문 글자는 그대로 두고 덧붙이기만(원칙 37 — 단위 접기 = 표현) · 덧붙인 괄호는 흐린 글자(.zf-wgl).
 //    이미 escapeHtml 을 거친 글자에만 쓴다(숫자·쉼표·「만」·「원」만 건드림).
 // 🔵 2026-12-07(B 판정 반영 2 · 다운님 승인 11:31 — 안 ②) — 자격(자산·소득) 문단에만: 정책 행 분류 이름(category)에 「자산」 또는 「소득」이 든 행. 그 밖 문단(산정 예시 · 지원한도액 등)은 원문 그대로.
@@ -17989,7 +17989,7 @@ async function zf12Load(rows){
       const dupSelRow = P.find(r => zfDupSelSentence(r.content_raw));
       // 🔵 2026-11-24(판 G O3 ① · 💡 40d8aaa7e15581b6b27a) — 원문 문의 절(분류 이름에 「문의처」·「신청문의」·「임대문의」 · ⚠️ 주의 행 · 「주요 문의사항」(물음 모음) 밖) 그대로
       const inqRow = P.find(r => ZF_INQ_CAT.test(String(r.category || '')) && !/^\s*⚠️/.test(String(r.category || '')) && !/문의\s*사항/.test(String(r.category || '')) && String(r.content_raw || '').trim());
-      // 🟡 2026-12-07(우편함 「표시층 — B」 3 · 판 F #9 시안 — 병합 전) — 분류 이름에 「동호」가 든 첫 행(⚠️ 머리 제외) → 상세 2층 접힌 한 줄
+      // 🔵 2026-12-07(우편함 「표시층 — B」 3 · 판 F #9 · 병합 #1459(2026-12-07)) — 분류 이름에 「동호」가 든 첫 행(⚠️ 머리 제외) → 상세 2층 접힌 한 줄
       const donghoRow = P.find(r => /동호/.test(String(r.category || '')) && !/^\s*⚠️/.test(String(r.category || '')) && String(r.content_raw || '').trim());
       zf12Info.set(id, { dongho: donghoRow ? { cat: String(donghoRow.category), raw: String(donghoRow.content_raw).trim() } : null, inq: inqRow ? { cat: String(inqRow.category), raw: String(inqRow.content_raw).trim() } : null, ids, heads, res: ep.length ? zf12Res(ep[0].content_raw) : '', sched, dup: dupRow ? { pid: String(dupRow.id || ''), sent: zfDupTypeSentence(dupRow.content_raw) } : null, one: oneRow ? { pid: String(oneRow.id || ''), sent: zfPickOneSentence(oneRow.content_raw) } : null, basis: basisRow ? zfBasisDateSentence(basisRow.content_raw) : '', early: earlyRow ? zfEarlyDrawSentence(earlyRow.content_raw) : '', earlyPid: earlyRow ? String(earlyRow.id || '') : '', dupSel: dupSelRow ? zfDupSelSentence(dupSelRow.content_raw) : '' });
     });
