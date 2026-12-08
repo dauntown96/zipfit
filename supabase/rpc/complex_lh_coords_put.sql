@@ -17,7 +17,7 @@ AS $function$
 -- 반환 {tabs, xy, matched{lh_code,road_key,unit_address}, skipped{…}, code_filled, code_conflict, pin_new, pin_fill, pin_update, pin_kept} — 좌표 값 0.
 declare
   t jsonb; v_sido text; v_n int; v_c1 bigint[]; v_c2 bigint[]; v_c3 bigint[]; v_cid bigint; v_by text; v_note text; v_key text;
-  v_sbd text; v_addr text; v_lat double precision; v_lng double precision; v_cx record; g record; n int;
+  v_sbd text; v_addr text; v_lat double precision; v_lng double precision; v_cx record; v_cx_sbd text; g record; n int;
   r jsonb := jsonb_build_object('tabs', 0, 'xy', 0, 'lh_code', 0, 'road_key', 0, 'unit_address', 0, 'none', 0, 'ambiguous', 0, 'rule_conflict', 0,
                                 'not_build', 0, 'code_differs', 0, 'code_filled', 0, 'code_conflict', 0, 'pin_new', 0, 'pin_fill', 0, 'pin_update', 0, 'pin_kept', 0);
   bump text;
@@ -45,7 +45,7 @@ begin
               select distinct h.complex_id from public.housing_units h
                where h.announcement_id = p_aid and h.complex_id is not null
                  and regexp_replace(coalesce(h.address, ''), '\s', '', 'g') = regexp_replace(v_addr, '\s', '', 'g')) end;
-    v_cid := null; v_by := null; v_note := null;
+    v_cid := null; v_by := null; v_note := null; v_cx_sbd := null;  -- 🔴 v_cx 는 짝 선 탭에서만 채워진다 — 아래 번호 채움은 v_cx_sbd 로 읽는다(2026-12-08 덧)
     if cardinality(v_c1) > 1 or cardinality(v_c2) > 1 or cardinality(v_c3) > 1 then
       v_note := 'ambiguous';
     elsif cardinality(v_c1) = 1 then v_cid := v_c1[1]; v_by := 'lh_code';
@@ -58,12 +58,13 @@ begin
     end if;
     if v_cid is not null then
       select c.id, c.kind, c.lh_sbd_lgo_no into v_cx from public.complexes c where c.id = v_cid;
+      v_cx_sbd := v_cx.lh_sbd_lgo_no;
       if v_cx.kind <> 'build' then v_note := 'not_build'; v_cid := null; v_by := null;
       elsif v_sbd is not null and v_cx.lh_sbd_lgo_no is not null and v_cx.lh_sbd_lgo_no <> v_sbd then v_note := 'code_differs'; v_cid := null; v_by := null;
       end if;
     end if;
     -- 번호 채움(②③으로 짝이 선 경우)
-    if v_cid is not null and v_by in ('road_key', 'unit_address') and v_sbd ~ '^[A-Z][0-9]{5}$' and v_cx.lh_sbd_lgo_no is null then
+    if v_cid is not null and v_by in ('road_key', 'unit_address') and v_sbd ~ '^[A-Z][0-9]{5}$' and v_cx_sbd is null then
       if exists (select 1 from public.complexes c where c.lh_sbd_lgo_no = v_sbd)
          or exists (select 1 from public.complex_aliases a where a.alias_type = 'lh_code' and a.alias_value = v_sbd) then
         v_note := 'code_conflict'; r := jsonb_set(r, '{code_conflict}', to_jsonb((r->>'code_conflict')::int + 1));
