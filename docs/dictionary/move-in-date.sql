@@ -10,6 +10,8 @@
 --   ② 「사용승인일」만 적은 공고(…20453 꼴)는 공고문에 없음으로 떨어진다(10-20 은 사용승인 연월 = LH 값을 「공고문에 없음」으로 둔 것과 같다) ③ 표 꼴 「최초입주」 열이 정책 행에서 줄바꿈으로 갈리면 놓친다.
 -- 확인 2026-11-02 14:5x KST · 실행 2초 상한 안(statement_timeout 2s 통과) · 결과:
 -- {"cards": 35, "with_doc": 25, "match": 14, "differ": 11, "no_doc": 10} — 10-20 손 대조(38장 · 공고문 값 27 · 일치 17 · 다름 10)와 모수가 다르다(그 뒤 열린 카드가 바뀜 · …20977~…20981 영구임대 다섯이 새로 들어와 다름에 셈).
+-- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 다섯째」 2 · 둘째 회신 ⑤ 후보) — dict_n = 📚 사전 「근거 공고 수」 칸 값 = 안쪽 결과의 with_doc 잎 · 바깥 한 겹이 안쪽 결과 j 잎을 다시 쓸 뿐(셈 다시 0).
+select (z.j::jsonb || jsonb_build_object('dict_n', z.j->'with_doc'))::json as j from (
 with c as (select d.announcement_id, d.move_in_date mv,
              regexp_replace(substring(d.move_in_date from '([0-9]{4})'), '\s', '') || '-' ||
              lpad(substring(d.move_in_date from '[0-9]{4}\D+([0-9]{1,2})'), 2, '0') ym
@@ -36,4 +38,5 @@ select json_build_object(
   'match', (select count(*) from k where cat = '일치'),
   'differ', (select count(*) from k where cat = '다름'),
   'no_doc', (select count(*) from k where cat = '공고문에 없음'),
-  'differ_ex', (select json_agg(json_build_object('id', announcement_id, 'card', mv, 'doc', doc) order by announcement_id) from k where cat = '다름')) j;
+  'differ_ex', (select json_agg(json_build_object('id', announcement_id, 'card', mv, 'doc', doc) order by announcement_id) from k where cat = '다름')) j
+) z;
