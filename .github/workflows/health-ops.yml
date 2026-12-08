@@ -29,6 +29,7 @@ permissions:
   contents: read
   issues: write
   actions: read   # 관문이 이 워크플로의 최근 실행을 읽는다
+  pull-requests: read   # 낡은 트리거 셈이 백로그 글 속 PR 번호의 병합 여부를 읽는다(2026-12-08 셋째 묶음 2)
 
 concurrency:
   group: health-ops
@@ -73,6 +74,9 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SIMULATE: ${{ inputs.simulate || 'none' }}
+          # 🔵 2026-12-08(셋째 묶음 2·3) — Notion 읽기만(낡은 트리거 · 문서 날짜 절 ℹ️). 비밀이 없으면 「못 셈」 ℹ️ 한 줄. GH_TOKEN = PR 병합 여부 읽기.
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: node .github/health/ops-check.mjs
       - name: 결과 올리기
         if: always()
