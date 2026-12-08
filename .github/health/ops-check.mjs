@@ -1501,6 +1501,8 @@ try {
 //    housing_units.extra_note 에 「⚠️」 또는 낱말 「표기 주의 · 확인 · 추정 · 임의 · 반영 · 유지」가 든 행 — 원문 문장이 아니라 분석이 덧붙인 꼴일 수 있는 줄(역전파가 원문으로 고치면 줄어든다).
 //    🔵 2026-12-07(우편함 「코드·운영 — ① fetch-attachment 문지기 … ③ unit_note_ours ↔ V29 셈 맞춤」 3) — 불변식 V29(v3.38)와 같은 셈: 「확인해 주세요」를 먼저 지우고 「표기 주의」를 더하고 「별도 존재」를 뺀다(전 39 → 후 0).
 //      「별도 존재」는 따로 ℹ️ unit_note_waitlist 로 센다(스킬 v11.15 전까지 보이게).
+//    🔵 2026-12-08(우편함 「코드·운영 — 12-08 묶음」 ② 5) — unit_note_waitlist 행을 걷었다: 스킬 v11.15 설치(세션 준비 로그 「설치본 v11.15」) ·
+//      분석 묶음 「세대 비고 정리 6회차」(#1480)가 31→0. 되살아남은 이 줄 값 끝 「별도 존재 N행」으로만 본다(같은 질의 · 0이 정상).
 //    열린 카드(목록 RPC 열린 대표 → 같은 제목 키 공고 전부) / 전체 따로. 첫 값 2026-11-12 전체 874행 · 51공고(그중 ⚠️ 815) · 열린 카드 1행 · 1공고.
 try {
   const [x] = await sqlRead(`with op as materialized (select x.announcement_id rep, public.announcement_dedup_key(a.title) k from public.get_announcements_deduped() x
@@ -1514,13 +1516,60 @@ try {
       'byeol', count(*) filter (where byeol), 'byeol_ann', count(distinct announcement_id) filter (where byeol)) j from t`)
   const c = x.j
   add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 표기 주의·확인·추정·임의·반영·유지 — V29 와 같은 셈) — 정보', 'info',
-    `열린 카드 ${c.open}행 · ${c.open_ann}공고 / 전체 ${c.all}행 · ${c.all_ann}공고(⚠️ ${c.warn})`,
-    '정보 — 판정하지 않는다 · extra_note 낱말 셈(「확인해 주세요」는 빼고 봄 · 「별도 존재」는 아래 unit_note_waitlist 로 따로) · 열린 카드 = 목록 RPC 열린 대표의 같은 제목 키 공고 · 첫 값 2026-11-12 1 · 1 / 874 · 51 · V29 맞춤 2026-12-07 전 39 → 후 0')
-  add('unit_note_waitlist', '세대 비고 속 「별도 존재」(예비 순번 문장 꼴 — V29 밖) — 정보', 'info',
-    `${c.byeol}행 · ${c.byeol_ann}공고`,
-    '정보 — 판정하지 않는다 · V29(우리 문장 불변식)가 빼는 낱말이라 여기서만 보인다 · 스킬 v11.15 가 문장을 정하면 걷는다 · 첫 값 2026-12-07 31 · 11')
+    `열린 카드 ${c.open}행 · ${c.open_ann}공고 / 전체 ${c.all}행 · ${c.all_ann}공고(⚠️ ${c.warn}) · 별도 존재 ${c.byeol}행${c.byeol ? ' · ' + c.byeol_ann + '공고' : ''}`,
+    '정보 — 판정하지 않는다 · extra_note 낱말 셈(「확인해 주세요」는 빼고 봄 · 「별도 존재」는 V29 밖이라 끝에 따로 — 0이 정상 · 2026-12-07 31·11 → #1480 0 · 옛 unit_note_waitlist 행 2026-12-08 걷음) · 열린 카드 = 목록 RPC 열린 대표의 같은 제목 키 공고 · 첫 값 2026-11-12 1 · 1 / 874 · 51 · V29 맞춤 2026-12-07 전 39 → 후 0')
 } catch (e) {
   add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 표기 주의·확인·추정·임의·반영·유지 — V29 와 같은 셈) — 정보', 'info', String(e).slice(0, 200), '세대 표를 읽는다(실패면 ℹ️)')
+}
+
+// [unit_facts_note] 세대 행 extracted_facts 글자 ⊄ extra_note(2026-12-08 · 우편함 「코드·운영 — 12-08 묶음」 ② 2 · 분석 7회차 ⑦) — ℹ️ 셈만(판정 0 · HARD 밖).
+//    스킬 규칙 「facts 의 text 는 extra_note 안 글자」(facts ⊂ extra_note)를 장치로 센다. 키별 — 원소(jsonb 배열) 중 text 가 extra_note 에 그대로 없는 것이 하나라도 있는 행.
+//    열린 카드 = 목록 RPC 열린 대표의 같은 제목 키 공고(unit_note_ours 와 같은 정의). 첫 값 2026-12-08 열린 카드 모집예비자수 44/183(10공고) · 대기예비자수 0/59 · 다른 키 0.
+try {
+  const [x] = await sqlRead(`with op as materialized (select x.announcement_id rep, public.announcement_dedup_key(a.title) k from public.get_announcements_deduped() x
+        join public.announcements a on a.announcement_id = x.announcement_id where x.apply_end >= (now() at time zone 'Asia/Seoul')::date),
+      g as materialized (select distinct a.announcement_id aid from op join public.announcements a on public.announcement_dedup_key(a.title) = op.k),
+      f as (select h.id, h.announcement_id, e.k, (g.aid is not null) op, bool_or(position(el->>'text' in coalesce(h.extra_note, '')) = 0) miss
+              from public.housing_units h left join g on g.aid = h.announcement_id
+              cross join lateral jsonb_each(h.extracted_facts) e(k, v)
+              cross join lateral jsonb_array_elements(case jsonb_typeof(e.v) when 'array' then e.v else '[]'::jsonb end) el
+             where h.extracted_facts is not null and el ? 'text' group by 1, 2, 3, 4)
+    select coalesce(json_agg(json_build_object('k', k, 'om', om, 'o', o, 'oa', oa, 'am', am, 'a', a) order by om desc, am desc, k), '[]'::json) j from (
+      select k, count(*) filter (where op and miss) om, count(*) filter (where op) o, count(distinct announcement_id) filter (where op and miss) oa,
+             count(*) filter (where miss) am, count(*) a from f group by k) y`)
+  const r = x.j
+  const miss = r.filter(z => z.om || z.am)
+  add('unit_facts_note', '세대 행 extracted_facts 글자 ⊄ extra_note(키별 셈) — 정보', 'info',
+    miss.length ? miss.map(z => `${z.k} 열린 ${z.om}/${z.o}${z.oa ? '(' + z.oa + '공고)' : ''} · 전체 ${z.am}/${z.a}`).join(' / ') : `0(키 ${r.length})`,
+    'ℹ️ 셈만(판정 0 · 안 멈춤) — facts 원소 text 가 extra_note 에 그대로 없는 행 · 열린 카드 = 목록 RPC 열린 대표의 같은 제목 키 공고 · 첫 값 2026-12-08 모집예비자수 열린 44/183(10공고)')
+} catch (e) {
+  add('unit_facts_note', '세대 행 extracted_facts 글자 ⊄ extra_note(키별 셈) — 정보', 'info', String(e).slice(0, 200), '세대 표를 읽는다(실패면 ℹ️)')
+}
+
+// [complex_round_unlinked] 같은 단지 · 회차 링크 없는 열린·닫힌 쌍(2026-12-08 · 우편함 「코드·운영 — 12-08 묶음」 ② 3 · 근거 …19924↔…21159 complex_id 9066 링크 0줄이던 것 · 분석 6회차 ⑦)
+//    — ℹ️ 셈만(판정 0 · HARD 밖). 세대 행 complex_id 가 같은 「열린 공고(마감 ≥ 오늘 KST ∧ 숨김 아님)」와 「닫힌 공고(마감 < 오늘)」의 제목 키 쌍 중
+//    announcement_round_links(어느 방향이든 · 제목 키 단위)가 없는 쌍. MYHOME 행은 url panId 가 가리키는 LH 행의 제목 키로 본다(같은 공고 두 원천을 쌍으로 세지 않음).
+//    목록 함수를 부르지 않는다(round_gap_open 과 같은 축). 첫 값 2026-12-08 같은 단지 쌍 29 · 링크 없음 21(열린 키 12).
+try {
+  const [x] = await sqlRead(`with d as (select (now() at time zone 'Asia/Seoul')::date as today),
+    a0 as (select a.announcement_id id, public.announcement_dedup_key(a.title) k, a.apply_end e, a.hidden_from_listing hid,
+                  case when a.source = 'MYHOME' then substring(a.url from '[?&]panId=([0-9]+)') end pan from public.announcements a),
+    ak as (select a0.id, coalesce(l.k, a0.k) k, a0.e, a0.hid from a0 left join a0 l on l.id = a0.pan and a0.pan is not null),
+    uc as (select distinct h.announcement_id id, h.complex_id c from public.housing_units h where h.complex_id is not null),
+    op as (select ak.k, uc.c, min(ak.id) rid from ak join uc on uc.id = ak.id, d where ak.e >= d.today and ak.hid is not true group by 1, 2),
+    cl as (select ak.k, uc.c, max(ak.id) rid from ak join uc on uc.id = ak.id, d where ak.e < d.today group by 1, 2),
+    pr as (select op.k ok, cl.k ck, min(op.rid) o, max(cl.rid) c from op join cl on cl.c = op.c where cl.k <> op.k group by 1, 2),
+    lk as (select distinct ea.k ek, la.k lk from public.announcement_round_links r join ak ea on ea.id = r.earlier_announcement_id join ak la on la.id = r.later_announcement_id),
+    nl as (select * from pr where not exists (select 1 from lk where (lk.ek = pr.ck and lk.lk = pr.ok) or (lk.ek = pr.ok and lk.lk = pr.ck)))
+    select json_build_object('pairs', (select count(*) from pr), 'nolink', (select count(*) from nl), 'open_keys', (select count(distinct ok) from nl),
+      'ex', (select coalesce(json_agg(json_build_object('o', o, 'c', c) order by o, c), '[]'::json) from nl)) j`)
+  const c = x.j
+  const tail = i => '…' + String(i).slice(-5)
+  add('complex_round_unlinked', '같은 단지 · 회차 링크 없는 열린·닫힌 공고 쌍(셈)', 'info',
+    `링크 없는 쌍 ${c.nolink}/${c.pairs}(열린 카드 ${c.open_keys})${c.ex.length ? ': ' + c.ex.slice(0, 6).map(z => `${tail(z.c)}→${tail(z.o)}`).join(' · ') + (c.ex.length > 6 ? ` 외 ${c.ex.length - 6}` : '') : ''}`,
+    'ℹ️ 셈만(판정 0 · 안 멈춤) — 세대 행 complex_id 가 같은 열린(마감 ≥ 오늘 ∧ 숨김 아님)·닫힌 공고 제목 키 쌍 중 announcement_round_links(양방향 · 제목 키) 0 · MYHOME 은 panId 의 LH 키 · 잇기는 분석 묶음(원문 대조 뒤) · 첫 값 2026-12-08 21/29(열린 12)')
+} catch (e) {
+  add('complex_round_unlinked', '같은 단지 · 회차 링크 없는 열린·닫힌 공고 쌍(셈)', 'info', String(e).slice(0, 200), '공고·세대·회차 링크 표를 읽는다(실패면 ℹ️)')
 }
 
 // ㊶ 단지 잇기 안전망 하루 변경 수(2026-11-12 · 우편함 「코드·운영 — 0장 일곱 …」 5 · #1006 ⑦ 1) — ℹ️ 셈만(판정하지 않는다 · HARD 밖).
