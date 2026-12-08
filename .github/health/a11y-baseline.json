@@ -1862,6 +1862,13 @@
      "bg": null,
      "why": "pseudoContent",
      "measured": "2026-12-07 손 측정 최소 15.29(바탕 #ecedef) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zf12-ln|#ecedef": {
+     "nodes": 16,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-08 손 셈 14.23(#ecedef on 바탕 #1c1e23 — span.zf12-wp|#ecedef 와 같은 글자색·바탕) ≥ 4.5 — PR #1491 판 B ④-b 금액 → 세대 줄이 기본이 되며 금액 상자(role=button)가 axe 미완으로 잡힘(색 바뀜 0)"
     }
    }
   },
