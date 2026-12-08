@@ -522,6 +522,15 @@ try {
               and not bool_or(exists (select 1 from announcement_apply_routes r where r.announcement_id = g.gid))
               and bool_or(exists (select 1 from announcement_policies p where p.announcement_id = g.gid and p.category ~ '모집일정'
                                     and p.content_raw ~ '(인터넷|모바일|현장|방문|우편|이메일)'))) z),
+      -- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 넷째(목록 RPC 단독 · 원칙 29)」 ④ · 백로그 3ff8aaa7e155811a8ee6) — LH 대표의 빈 발표일을 목록 RPC 가 같은 회차 형제(MYHOME) 값으로 채운 카드.
+      --    규칙(2026-10-14 · RPC winner_announce_date CASE): LH 대표 ∧ schedule_varies = false ∧ 자기 발표일 NULL 이면 채우지 않는다 — 어긋남(viol)은 0 이 정상.
+      --    나머지(schedule_varies true·NULL)는 채움이 규칙대로 일어난 것 — 열린 카드 수만 센다(화면 zfWinnerTrusted 가 따로 거른다).
+      'winner_fill', (with f as materialized (select d.announcement_id, d.status, a.schedule_varies sv from get_announcements_deduped() d
+             join announcements a using (announcement_id)
+            where d.source = 'LH' and a.winner_announce_date is null and d.winner_announce_date is not null)
+         select json_build_object('all', count(*), 'open', count(*) filter (where f.status <> '접수마감'),
+           'open_true', count(*) filter (where f.status <> '접수마감' and f.sv is true), 'open_null', count(*) filter (where f.status <> '접수마감' and f.sv is null),
+           'viol', coalesce(json_agg(f.announcement_id order by f.announcement_id) filter (where f.sv is false), '[]'::json)) from f),
       -- 🔵 2026-10-28(우편함 「코드·운영 — 런칭 뒤 첫 주 DB 쪽 묶음」 2 · 백로그 「첨부를 못 받는 공고는 …」) — 첨부 0 · 미분석 열린 대표.
       --    발송기 후보(analysis_dispatch_tick cand)와 dispatch_orphan 이 같은 「묶음 첨부 > 0」 조건이라, 첨부를 못 받는 호스트의 공고는 어디에도 안 잡힌다.
       --    열린 대표(apply_end ≥ 오늘) ∧ 같은 묶음(링크 키 포함) 첨부 0 ∧ 완료 계열 분석 0 ∧ 접수 시작이 오늘+14일 안(이미 시작 포함 · NULL 은 빼지 않고 센다).
@@ -750,6 +759,16 @@ try {
     add('route0_done', '분석 완료인데 접수 경로 표 0(원문 모집일정에 경로 낱말) — 열린 대표 카드 묶음', xs.length === 0 ? 'pass' : 'warn',
       xs.length ? `${xs.length}: ${xs.slice(0, 6).join(', ')}` : 0,
       '0 — get_announcements_deduped 대표(공고중·접수중) × get_announcement_group_ids 묶음 · 완료 계열 분석 ∧ 경로 행 0 ∧ 「모집일정」 정책 행에 인터넷·모바일·현장·방문·우편·이메일 · 넘으면 ⚠️(경고만 — 분석 묶음 몫)')
+  }
+  // ⑧-2a⁗″ 빈 발표일 형제 채움(2026-12-08 · 12-08 넷째 ④ · 백로그 3ff8aaa7e155811a8ee6) — ℹ️(판정 0 · 이슈 0 · HARD 밖). 값 = 규칙 어긋남(0 이 정상 · LH ∧ schedule_varies false 인데 채움) ·
+  //    규칙대로 채운 카드(열린 · schedule_varies true/NULL 갈래 · 마감 포함 전체). SIMULATE=winner_fill 면 가짜 어긋남 한 줄(시험).
+  {
+    const w = d.winner_fill || {}
+    const viol = [...(w.viol || [])]
+    if (process.env.SIMULATE === 'winner_fill') viol.push('SIMULATE_WINNER_FILL')
+    add('winner_fill', 'LH 대표 빈 발표일 — 목록 RPC 형제(MYHOME) 채움', 'info',
+      `규칙 어긋남 ${viol.length}${viol.length ? ': ' + viol.slice(0, 6).join(', ') : ''} · 채운 카드 열린 ${w.open ?? '?'}(schedule_varies 참 ${w.open_true ?? '?'} · NULL ${w.open_null ?? '?'}) · 전체 ${w.all ?? '?'}`,
+      'ℹ️ 기록 — 어긋남 0 이 정상(get_announcements_deduped winner_announce_date: LH 대표 ∧ schedule_varies = false ∧ 자기 발표일 NULL → NULL) · 어긋나면 RPC CASE 가 빠진 회귀')
   }
   // ⑧-2a″ 분석 뒤 첨부 변경 대기열 빈틈(2026-11-21 · 우편함 「코드·운영 — 첫 묶음」 A (나) · 백로그 「분석 뒤 LH가 공고문을 조용히 바꿔도 …」).
   //    🔴 ⚠️ 경고만이다(이슈를 열지 않는다 · gate.mjs HARD 밖) — 고치는 길이 재확인 회차(루틴 reverify 「첨부 변경」)라 루틴 착수를 막으면 스스로 풀리지 않는다.
