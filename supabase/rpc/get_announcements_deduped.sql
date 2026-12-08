@@ -1,8 +1,12 @@
 CREATE OR REPLACE FUNCTION public.get_announcements_deduped(p_region text DEFAULT NULL::text, p_type text DEFAULT NULL::text, p_status text DEFAULT NULL::text)
- RETURNS TABLE(source text, announcement_id text, title text, region text, region_top text, sido_nm text, sigungu_nm text, housing_type text, supply_org text, announcement_date date, apply_start date, apply_end date, status text, url text, is_revised boolean, area_min numeric, area_max numeric, rent_min integer, deposit_min bigint, total_units integer, move_in_date text, created_at timestamp with time zone, mymy_applicable boolean, supply_form text, application_method text, recruit_multiplier text, pair_announcement_key text, precise_address text, is_relaxed_recruitment boolean, relaxation_detail text, selection_method text, contract_before_verification boolean, rent_exemption_until date, rent_exemption_note text, revision_note text, revised_at timestamp with time zone, special_notes jsonb, revised_at_source text, first_seen_at timestamp with time zone, doc_submit_announce_date date, doc_submit_start date, doc_submit_end date, winner_announce_date date, contract_start date, contract_end date, building_name text, attachment_urls jsonb, has_cancel_notice boolean, region_names text[], block_count integer, first_announcement_date date, schedule_varies boolean, apply_end_confirmed date, apply_period_check boolean, revision_seen_date date, recheck_pending text)
+ RETURNS TABLE(source text, announcement_id text, title text, region text, region_top text, sido_nm text, sigungu_nm text, housing_type text, supply_org text, announcement_date date, apply_start date, apply_end date, status text, url text, is_revised boolean, area_min numeric, area_max numeric, rent_min integer, deposit_min bigint, total_units integer, move_in_date text, created_at timestamp with time zone, mymy_applicable boolean, supply_form text, application_method text, recruit_multiplier text, pair_announcement_key text, precise_address text, is_relaxed_recruitment boolean, relaxation_detail text, selection_method text, contract_before_verification boolean, rent_exemption_until date, rent_exemption_note text, revision_note text, revised_at timestamp with time zone, special_notes jsonb, revised_at_source text, first_seen_at timestamp with time zone, doc_submit_announce_date date, doc_submit_start date, doc_submit_end date, winner_announce_date date, contract_start date, contract_end date, building_name text, attachment_urls jsonb, has_cancel_notice boolean, region_names text[], block_count integer, first_announcement_date date, schedule_varies boolean, apply_end_confirmed date, apply_period_check boolean, revision_seen_date date, recheck_pending text, analysis_done boolean)
  LANGUAGE sql
  STABLE
 AS $function$
+-- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 넷째(목록 RPC 단독 · 원칙 29)」 ② · 백로그 41d8 판 F #16 · 4218 analysis_pending) — 칸 analysis_done 하나를 끝에 더한다(행 집합·다른 칸은 그대로).
+--   뜻은 get_announcement_price_summary 의 analysis_done 과 글자 그대로 같다 — 카드 묶음(dedup_key) 구성원 중 대표와 **같은 apply_end** 이거나 같은 게시물로 붙은(linked_in)
+--   행에 완료 계열 분석(analysis_status_done)이 있으면 참 · 아니면 거짓(대표 apply_end NULL 이면 붙은 행만 셈). 분석 표는 anon GRANT 0 — 완료 공고 id 만 내는
+--   SECURITY DEFINER listing_analysis_done_ids() 를 한 번(MATERIALIZED) 부른다. 화면 정렬이 이 칸을 읽는 것은 다운님 판정 뒤 표시층 판(이 회차는 칸만).
 -- 🔵 2026-11-23(우편함 「코드·운영 — 열넷째 묶음(단독 · 원칙 29)」) — 칸 recheck_pending 하나를 끝에 더한다(행 집합·다른 칸은 그대로).
 --   카드 묶음(dedup_key)의 어느 구성원이든 분석 대기열(analysis_dispatch_queue)에 **끝나지 않은**(state ∉ done·dropped) 재확인 몫이 있으면
 --   그 갈래 글자('정정' · '첨부' · '차수' — 둘 이상이면 쉼표 · 가나다 순), 없으면 NULL. 「정정본이 반영되기 전 카드가 아무 표시 없이 정정 전 내용을 보인다」의 재료.
@@ -371,6 +375,16 @@ complex_name AS MATERIALIZED (
          -- 🔵 2026-09-29(매입 홍보물 회차 3) — 수가 같아도 대표 이름이 같은 회차 단지 키에 없으면 고른다(군산 …0663).
          OR NOT lead_found)
 ),
+analysis_done_ids AS MATERIALIZED (
+  SELECT d.announcement_id FROM public.listing_analysis_done_ids() d
+),
+analysis_done_set AS (
+  SELECT DISTINCT b.dedup_key
+  FROM base b
+  JOIN winner w ON w.dedup_key = b.dedup_key
+  JOIN analysis_done_ids d ON d.announcement_id = b.announcement_id
+  WHERE b.apply_end = w.apply_end OR b.linked_in
+),
 recheck_pending AS MATERIALIZED (
   SELECT b.dedup_key, string_agg(DISTINCT p.branch, ',' ORDER BY p.branch) AS branches
   FROM public.listing_pending_rechecks() p
@@ -456,7 +470,8 @@ SELECT
                        AND o.first_announcement_date = w.first_announcement_date
                        AND o.created_at < w.created_at - interval '5 minutes')
        THEN (w.created_at AT TIME ZONE 'Asia/Seoul')::date END AS revision_seen_date,
-  rp.branches AS recheck_pending
+  rp.branches AS recheck_pending,
+  (ad.dedup_key IS NOT NULL) AS analysis_done
 FROM winner w
 JOIN best_location bl ON bl.dedup_key = w.dedup_key
 JOIN best_schedule bs ON bs.dedup_key = w.dedup_key
@@ -468,6 +483,7 @@ LEFT JOIN block_count bc ON bc.dedup_key = w.dedup_key
 LEFT JOIN complex_name cn ON cn.dedup_key = w.dedup_key
 LEFT JOIN public.supply_org_period_trust pt ON pt.supply_org = w.supply_org
 LEFT JOIN recheck_pending rp ON rp.dedup_key = w.dedup_key
+LEFT JOIN analysis_done_set ad ON ad.dedup_key = w.dedup_key
 -- 🔵 2026-12-02(쉰한째 2) — p_type 거름이 잴 글자: 공급유형 마지막 「 - 」 뒤 하위 유형이 유형 낱말을 품으면 그 글자만(화면 classifyNoticeType — 하위 유형 먼저) ·
 --   아니면 공급유형 + 제목 전체(종전). 출력 칸 아님(거름에만 쓴다).
 CROSS JOIN LATERAL (SELECT CASE
