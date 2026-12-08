@@ -6,7 +6,9 @@
 //    「늘었다」 = 그 상태에 기준선에 없던 규칙 id 가 생겼거나 · 같은 규칙의 위반 요소 수가 기준선 + max(3, 기준선의 20%)를 넘음
 //    (요소 수는 그날 카드 수에 따라 흔들리므로 여유를 둔다).
 // 쓰는 법(컨테이너 · D-3 단계 PR 을 잴 때):
-//   mkdir -p /tmp/ax && cd /tmp/ax && npm i playwright@1.56.1 @axe-core/playwright@4.13.0 axe-core@4.13.0
+//   🔴 playwright 판은 컨테이너에 깔린 Chromium(/opt/pw-browsers)과 맞는 판을 쓴다 — `node -e "console.log(require('playwright/package.json').version)"`(전역)로 본 판을
+//      아래 npm i 에 그대로 적는다(다른 판이면 브라우저를 못 찾는다 · `playwright install` 은 하지 않는다 · 2026-12-08 #1477 회신 2 ⑦ 1). 러너는 health-screen.yml 이 고정한 판.
+//   mkdir -p /tmp/ax && cd /tmp/ax && npm i playwright@<위 판> @axe-core/playwright@4.13.0 axe-core@4.13.0
 //   ln -sfn /tmp/ax/node_modules /home/user/zipfit/.github/health/node_modules     # ESM 은 NODE_PATH 를 안 본다 — 잰 뒤 지운다
 //   node /home/user/zipfit/.github/health/a11y.mjs                    # 배포본(kkokzip.com)
 //   node /home/user/zipfit/.github/health/a11y.mjs --local            # 저장소 index.html(127.0.0.1 임시 서버 · ?ui=d3 같은 쿼리는 --query)
@@ -82,7 +84,12 @@ export const STATES = [
 //    초록 글자 #1D9E75 — 둘 다 violations 가 아니라 incomplete 에 있었다).
 //    판정 단위는 노드 수가 아니라 「갈래」 = 요소 꼴(태그.첫 클래스) · 글자색 — 노드 수는 그날 카드 수에 따라 흔들린다. 기준선에 없는 갈래가 생기면 실패(compare).
 //    고치는 것은 설계 ④ 색 뜻 표 뒤 표시층 — 그때 갈래가 줄면 기준선을 다시 쓴다.
-export function contrastKinds (incomplete, colors = {}) {
+//    🔵 2026-12-08(우편함 「코드·운영 — 12-08 묶음」 ② 4 · #1477 회신 2 ⑦ 1) — 손 측정(handContrast): axe 가 「미완」으로 둔 노드의 글자색(계산된 color)과
+//      조상 바탕(처음 만나는 불투명 background-color · 반투명은 그 위에 겹쳐 셈)으로 대비를 직접 셈한다. 바탕 그림(background-image)·반투명 글자·
+//      바탕 있는 ::before/::after 를 만나면 「못 셈」(null). 누름 칸을 넓히는 빈 ::before/::after(content 만 있고 바탕 투명)는 글자 대비와 무관해 건너뛴다.
+//      갈래의 hand = 'ok'(노드 전부 기준 이상 — 4.5:1 · 큰 글자 3:1) · 'low'(하나라도 밑) · null(못 셈 섞임).
+//      compare: 「처음 보는 요소 꼴」 중 hand 'ok' 는 ⚠️ 대신 값 줄 「손 측정 통과」 셈으로만(기준선 파일·색 회귀 ❌ 규칙은 그대로).
+export function contrastKinds (incomplete, colors = {}, hand = {}) {
   const v = (incomplete || []).find(x => x.id === 'color-contrast')
   const kinds = {}
   for (const n of (v && v.nodes) || []) {
@@ -94,8 +101,44 @@ export function contrastKinds (incomplete, colors = {}) {
     const k = `${tag}${cls ? '.' + cls : ''}|${String(fg).toLowerCase()}`
     const e = kinds[k] || (kinds[k] = { nodes: 0, ratio: d.contrastRatio ?? null, bg: d.bgColor || null, why: d.messageKey || null })
     e.nodes++
+    const h = hand[(n.target || [])[0]]
+    const hv = !h || h.ratio == null ? null : h.ratio >= h.need ? 'ok' : 'low'
+    e.hand = e.nodes === 1 ? hv : (e.hand === 'low' || hv === 'low') ? 'low' : (e.hand === 'ok' && hv === 'ok') ? 'ok' : null
+    if (h && h.ratio != null) e.hand_min = Math.min(e.hand_min ?? Infinity, Math.round(h.ratio * 100) / 100)
   }
   return kinds
+}
+
+// 손 측정 — 페이지 안에서 돈다(page.evaluate 에 넘긴다). 선택자 → { ratio, need } · 못 셈이면 ratio null.
+export function handContrastInPage (sels) {
+  const parse = c => { const m = String(c).match(/[\d.]+/g) || []; return m.length >= 3 ? [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1] : null }
+  const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+  const over = (top, under) => { const a = top[3]; return [0, 1, 2].map(i => top[i] * a + under[i] * (1 - a)).concat(1) }
+  const pseudoBg = e => [':before', ':after'].some(ps => { const st = getComputedStyle(e, ps); if (!st.content || st.content === 'none') return false
+    const b = parse(st.backgroundColor); return (b && b[3] > 0) || (st.backgroundImage && st.backgroundImage !== 'none') })
+  const one = s => {
+    let e = null; try { e = document.querySelector(s) } catch (_) {}
+    if (!e) return { ratio: null, need: 4.5, why: '없음' }
+    const cs = getComputedStyle(e), fg = parse(cs.color)
+    if (!fg || fg[3] < 1) return { ratio: null, need: 4.5, why: '반투명 글자' }
+    const px = parseFloat(cs.fontSize) || 16, bold = (parseInt(cs.fontWeight) || 400) >= 700
+    const need = (px >= 24 || (bold && px >= 18.66)) ? 3 : 4.5
+    const layers = []
+    for (let x = e; x; x = x.parentElement) {
+      const st = getComputedStyle(x)
+      if (st.backgroundImage && st.backgroundImage !== 'none') return { ratio: null, need, why: '바탕 그림' }
+      if (pseudoBg(x)) return { ratio: null, need, why: '바탕 있는 ::before/::after' }
+      if (parseFloat(st.opacity) < 1) return { ratio: null, need, why: '투명도' }
+      const b = parse(st.backgroundColor)
+      if (b && b[3] > 0) { layers.push(b); if (b[3] >= 1) break }
+    }
+    let bg = [255, 255, 255, 1]
+    if (layers.length && layers[layers.length - 1][3] >= 1) bg = layers.pop()
+    for (let i = layers.length - 1; i >= 0; i--) bg = over(layers[i], bg)
+    const L1 = lum(fg), L2 = lum(bg)
+    return { ratio: (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05), need }
+  }
+  return Object.fromEntries(sels.map(s => [s, one(s)]))
 }
 
 // 🔵 2026-11-23(우편함 「표시층 — 기술 판 …」 4) — 흐르는 요소(전광판)를 멈춘 꼴로 잰다. 전광판 띠가 흐르는 동안 재면 그 순간 화면 안에 든 항목만
@@ -128,7 +171,8 @@ async function axeState (page, AxeBuilder) {
     try { const e = document.querySelector(s); if (e) { const m = getComputedStyle(e).color.match(/\d+(\.\d+)?/g) || []; c = '#' + m.slice(0, 3).map(x => Math.round(+x).toString(16).padStart(2, '0')).join('') } } catch (_) {}
     return [s, c]
   })), sels) : {}
-  return { rules, contrast_incomplete: contrastKinds(res.incomplete, colors) }
+  const hand = sels.length ? await page.evaluate(handContrastInPage, sels).catch(() => ({})) : {}
+  return { rules, contrast_incomplete: contrastKinds(res.incomplete, colors, hand) }
 }
 
 // 🔵 2026-11-22(우편함 「표시층 — 화면 점검 가볍게」 2) — 여섯 상태를 쪽 둘에서 잰다(종전 상태마다 새 문맥 · 쪽 여섯).
@@ -213,7 +257,7 @@ export function compare (got, baseline) {
   // 대비 「미완」 갈래 — 기준선(states[st].contrast_incomplete)에 없는 갈래 = 실패 · 기준선에 그 칸 자체가 없으면 경고(아직 안 잼)
   //    · 기준선에 있는 요소 꼴(태그.클래스)인데 글자색이 새로우면 = 색 회귀 → 실패(그 요소의 색이 바뀌었다 — 데이터와 무관하게 정해진다)
   //    · 요소 꼴 자체가 처음이면 → 경고(그날 카드 구성에 따라 처음 나타날 수 있다 — 새 화면이면 기준선을 다시 쓴다)
-  const newKinds = [], newTags = [], noBase = []
+  const newKinds = [], newTags = [], noBase = [], handOk = []
   let ciTotal = 0
   const allBase = Object.values(baseline.states || {}).map(x => x.contrast_incomplete || {})
   const baseTags = new Set(allBase.flatMap(x => Object.keys(x).map(k => k.split('|')[0])))
@@ -225,7 +269,9 @@ export function compare (got, baseline) {
       ciTotal += v.nodes
       if (!bk) { noBase.push(st); continue }
       if (baseKeys.has(k)) continue   // 다른 상태에서라도 아는 갈래면 같은 것
-      ;(baseTags.has(k.split('|')[0]) ? newKinds : newTags).push(`${st} ${k}(${v.nodes})`)
+      if (baseTags.has(k.split('|')[0])) newKinds.push(`${st} ${k}(${v.nodes})`)
+      else if (v.hand === 'ok') handOk.push(`${st} ${k}(${v.nodes} · 손 ${v.hand_min})`)
+      else newTags.push(`${st} ${k}(${v.nodes}${v.hand === 'low' ? ' · 손 측정 미달 ' + v.hand_min : ''})`)
     }
   }
   const rulesNow = new Set(Object.values(got).flatMap(r => Object.keys(r.rules || {})))
@@ -233,6 +279,7 @@ export function compare (got, baseline) {
   const crit = Object.entries(got).flatMap(([st, r]) => Object.entries(r.rules || {}).filter(([, v]) => v.impact === 'critical').map(([id, v]) => `${id} ${v.nodes}(${st})`))
   const kindsNow = new Set(Object.values(got).flatMap(r => Object.keys(r.contrast_incomplete || {})))
   const head = `위반 규칙 ${rulesNow.size}종 · 요소 ${total} · critical ${crit.length ? crit.join(', ') : '0'} · 대비 미완 갈래 ${kindsNow.size}(요소 ${ciTotal})`
+    + (handOk.length ? ` · 처음 보는 꼴 손 측정 통과 ${handOk.length}(${handOk.slice(0, 2).join(' / ')})` : '')
   if (crit.length) return { status: 'fail', value: `${head} · critical 은 실패`, increased: inc }
   if (newKinds.length) return { status: 'fail', value: `${head} · 대비 미완 색 회귀(아는 요소에 새 글자색) ${newKinds.length}: ${newKinds.slice(0, 4).join(' / ')}`, increased: inc.concat(newKinds) }
   if (noBase.length) inc.push(`대비 미완 기준선 없음(${[...new Set(noBase)].join(', ')})`)
