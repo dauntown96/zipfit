@@ -1688,7 +1688,10 @@ try {
         const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue
         let hid = false; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') { hid = true; break } } if (hid) continue
         all++
-        if (r.width < 44 || r.height < 44) { n++; const k = el.tagName.toLowerCase() + ((el.getAttribute('class') || '').split(/\s+/).filter(Boolean)[0] ? '.' + el.getAttribute('class').split(/\s+/).filter(Boolean)[0] : ''); kinds[k] = (kinds[k] || 0) + 1 }
+        // 2026-12-07(우편함 「표시층 — ② 상세 밀도 안 A」 5) — 보이는 높이가 아니라 누름 칸으로 잰다: 겹친 ::before/::after(position:absolute)가 더 크면 그 크기.
+        let hw = r.width, hh = r.height
+        for (const pe of ['::before', '::after']) { const ps = getComputedStyle(el, pe); if (ps.content && ps.content !== 'none' && ps.position === 'absolute') { const pw = parseFloat(ps.width), ph = parseFloat(ps.height); if (pw > hw) hw = pw; if (ph > hh) hh = ph } }
+        if (hw < 44 || hh < 44) { n++; const k = el.tagName.toLowerCase() + ((el.getAttribute('class') || '').split(/\s+/).filter(Boolean)[0] ? '.' + el.getAttribute('class').split(/\s+/).filter(Boolean)[0] : ''); kinds[k] = (kinds[k] || 0) + 1 }
       }
       return { n, all, top: Object.entries(kinds).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v}`), titles: document.querySelectorAll('[title]').length }
     }
@@ -1769,7 +1772,7 @@ try {
       '정보 — 판정하지 않는다 · 줄어드는 쪽이 목표(설계 11절 「title 기대지 않기」) · 결과 표로 추이를 본다')
     add('watch_target44', '누르는 자리 44px 미만 수(390 공고 탭 · 카드 펼침) — 정보', 'info',
       `공고 탭 ${listS.n}/${listS.all}(${listS.top.join(' · ')}) · 카드 펼침 ${detS.n}/${detS.all}(${detS.top.join(' · ')})`,
-      '정보 — 판정하지 않는다 · axe target-size(24px) 밖이라 직접 셈 · 보이는 a·button·summary·input·select·[role=button]·[onclick] 중 너비나 높이 < 44')
+      '정보 — 판정하지 않는다 · axe target-size(24px) 밖이라 직접 셈 · 보이는 a·button·summary·input·select·[role=button]·[onclick] 중 누름 칸(겹친 ::before/::after 포함 · 2026-12-07~) 너비나 높이 < 44')
     extra.watch_overlap = { list: listO, detail: detO }
     add('watch_overlap', '누르는 자리 겹침 쌍 수(390 공고 탭 · 카드 펼침) — 정보', 'info',
       `공고 탭 ${listO.n}쌍/${listO.all}개${listO.top.length ? '(' + listO.top.join(' · ') + ')' : ''} · 카드 펼침 ${detO.n}쌍/${detO.all}개${detO.top.length ? '(' + detO.top.join(' · ') + ')' : ''}`,
