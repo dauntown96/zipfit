@@ -29,13 +29,14 @@ import { judgeWideFetch, SPOTS as WIDE_SPOTS } from './wide-fetch.mjs'
 import { judgeUnitUnknown, sidoAliasesOf } from './unit-sigungu.mjs'
 import { NEG_TAIL_SQL, judgeNegTail, inSlot as negTailSlot } from './neg-tail.mjs'
 import { ELIG_FORM_NULL_SQL, RENT_NULL_SQL, ROUND_MIX_SQL, LH_CLOSED_WIN_SQL, DEDUP_KEY_PAREN_SQL, UNIT_AREA_ROUND_SQL, judgeEligFormNull, judgeRentNull, judgeRoundMix, judgeLhClosedWin, judgeDedupKeyParen, judgeUnitAreaRound, BLOCK_ADDR_SWAP_SQL, judgeBlockAddrSwap, RESERVE_TEXT_SHAPE_SQL, judgeReserveTextShape, KNOWN_SUPPLY_ORGS, NEW_SUPPLY_ORG_SQL, judgeNewSupplyOrg } from './open-gaps.mjs'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, appendFileSync } from 'node:fs'
 import { ROUND_GAP_SQL, judgeRoundGap } from './round-gap.mjs'
 import { thisRoundSql, judgeThisRound } from './this-round.mjs'
 import { URBAN_TOP_SQL, judgeIncomeYear } from './income-year.mjs'
 import { GROUP_MEMBER_GAP_SQL, judgeGroupMemberGap } from './group-member-gap.mjs'
 import { createHash } from 'node:crypto'
 import { TRIGGER_COPY_SQL, parseTriggerCopy, judgeTriggerCopy } from './trigger-copy.mjs'
+import { BACKLOG_DB, MAILBOX_DB, DOC_PAGES, KIND_NAME, notionClient, judgeStale, staleValue, mergedSet, prsIn, docFindings } from './notion-stale.mjs'
 
 const now = new Date()
 const hourUtc = now.getUTCHours()
@@ -2545,6 +2546,59 @@ try {
 
 if (process.env.SIMULATE === 'fail') add('simulate', '실패 흉내(수동 입력 simulate=fail) — 안 멈추는 실패', 'fail', '시험', '알림 경로 확인용 — 평소에는 없다 · 라벨 health-ops-soft')
 // 🔵 2026-10-15(관문 항목별 4) — 멈추는 실패 흉내: gate.mjs HARD 의 simulate_hard → 라벨 health-ops.
+// [stale_trigger · notion_doc_dates] 낡은 트리거 · 현행 문서 날짜 절(2026-12-08 · 우편함 「코드·운영 — 12-08 셋째 묶음」 2·3) — notion-stale.mjs.
+//    ℹ️ 셈만(판정 0 · HARD 밖) · Notion 은 읽기만 · 하루 한 번(KST 09:2x 실행 — UTC 0시 30분 전) · 문서 날짜 절은 그중 월요일만(블록 약 260번 · 약 100초).
+//    NOTION_FORCE=1 이면 시각과 무관하게 둘 다(가지 시험). 토큰 NOTION_TOKEN(Actions Secret)이 없으면 「못 셈」 ℹ️ 한 줄.
+//    전체 목록은 실행 요약(GITHUB_STEP_SUMMARY)에만 — 값에는 수와 앞 10개.
+{
+  const force = process.env.NOTION_FORCE === '1'
+  const daily = force || (hourUtc === 0 && minuteUtc < 30)
+  const weekly = force || (daily && now.getUTCDay() === 1)
+  const tok = process.env.NOTION_TOKEN
+  const today = new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 10)
+  const summary = lines => { if (process.env.GITHUB_STEP_SUMMARY) try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n') } catch {} }
+  if (daily && !tok) add('stale_trigger', '낡은 트리거(백로그 — 우편 검증 완료 · PR 병합 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만)', 'info', '못 셈 — NOTION_TOKEN 없음(Actions Secret 추가는 다운님 손)', 'ℹ️ 셈만 — 토큰이 생기면 다음 날 09:2x 실행부터')
+  else if (daily) {
+    const nc = notionClient(tok)
+    try {
+      const b = await nc.queryAll(BACKLOG_DB)
+      if (b.status !== 200) throw new Error(`백로그 질의 ${b.status}`)
+      const m = await nc.queryAll(MAILBOX_DB)
+      const mail = m.status === 200 ? new Map(m.rows.map(r => [r.id.replace(/-/g, '').slice(0, 20), r.properties?.['상태']?.select?.name || ''])) : null
+      const plain = p => (p?.rich_text || []).map(t => t.plain_text).join('')
+      const live = b.rows.filter(r => r.properties?.['상태']?.select?.name !== '종결')
+      const nums = [...new Set(live.flatMap(r => prsIn(plain(r.properties['재검토 트리거']) + '\n' + plain(r.properties['다음 행동']))))]
+      const gh = process.env.GH_TOKEN ? await mergedSet(nums, process.env.GH_TOKEN, process.env.GITHUB_REPOSITORY || 'dauntown96/zipfit') : { merged: new Set(), fail: nums.length }
+      const j = judgeStale(b.rows, { today, mail, merged: gh.merged })
+      add('stale_trigger', '낡은 트리거(백로그 — 우편 검증 완료 · PR 병합 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만)', 'info',
+        staleValue(j, !!mail, live.length) + (gh.fail ? ` · PR 못 읽음 ${gh.fail}` : ''),
+        'ℹ️ 셈만(판정 0 · Notion 쓰기 0) — 종결 아닌 행 · 우편 id = 글 속 20자 hex(우편함 DB 상태 「검증 완료」) · PR = 「#」 세 자리 이상 · 날짜 = 「트리거 날짜」 또는 「재검토 트리거」 글 날짜가 모두 오늘(KST) 앞 · 런칭 뒤만 = 「런칭 직후/뒤」 ∧ 날짜·PR·우편 id 없음 · 전체 목록 = 실행 요약 · 첫 값 2026-12-08')
+      summary(['### 낡은 트리거 — 전체 목록', '', '| 항목 | 상태 | 걸린 꼴 | 근거 |', '|---|---|---|---|',
+        ...j.items.map(o => `| [${o.title.replace(/\|/g, '/')}](${o.url}) | ${o.state} | ${o.kinds.map(k => KIND_NAME[k]).join(' + ')} | ${o.why.replace(/\|/g, '/')} |`), ''])
+    } catch (e) {
+      add('stale_trigger', '낡은 트리거(백로그 — 우편 검증 완료 · PR 병합 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만)', 'info', `못 셈(${String(e).slice(0, 160)})`, 'ℹ️ 셈만 — 못 세도 판정 0')
+    }
+    if (weekly) try {
+      const base = JSON.parse(readFileSync(new URL('./notion-doc-size.json', import.meta.url), 'utf8')).chars || {}
+      const res = [], unread = []
+      for (const [name, id] of DOC_PAGES) {
+        const a = await nc.blocksOf(id)
+        if (a.status !== 200) { unread.push(`${name}(${a.status})`); continue }
+        res.push(docFindings(name, a.blocks, base[name]))
+        if (name === '⑩') for (const [t, cid] of a.childPages) { const c = await nc.blocksOf(cid); if (c.status === 200) res.push(docFindings(t.split(' ')[0], c.blocks, base[t.split(' ')[0]])) }
+      }
+      const dated = res.filter(r => r.dated.length), rev = res.filter(r => r.rev.length), jump = res.filter(r => r.jump)
+      add('notion_doc_dates', '현행 문서 날짜 절(L0·L1·매뉴얼 ②~⑦⑨⑩⑪ — 「YYYY-MM-DD」 제목 · 개정 이력 · 글자 수 급증)', 'info',
+        `날짜 제목 ${dated.reduce((a, r) => a + r.dated.length, 0)}(${dated.map(r => r.name).join('·') || '없음'}) · 개정 이력 ${rev.length}(${rev.map(r => r.name).join('·') || '없음'}) · 급증 ${jump.length}(${jump.map(r => `${r.name} ${r.base}→${r.chars}`).join('·') || '없음'}) · 읽은 문서 ${res.length}${unread.length ? ` · 못 읽음 ${unread.join('·')}(통합 연결 밖)` : ''}`,
+        'ℹ️ 셈만(판정 0 · Notion 쓰기 0 · 월요일 09:2x만) — 제목 블록이 날짜로 시작 · 제목에 「개정 이력」 · 글자 수 > 기준(.github/health/notion-doc-size.json) × 1.3 · 백로그 3f38aaa7e15581979f5d · 첫 값 2026-12-08')
+      summary(['### 현행 문서 날짜 절', '', '| 문서 | 글자 | 기준 | 날짜 제목 | 개정 이력 |', '|---|---|---|---|---|',
+        ...res.map(r => `| ${r.name} | ${r.chars} | ${r.base ?? '-'} | ${r.dated.join(' / ').replace(/\|/g, '/') || 0} | ${r.rev.length} |`), ''])
+    } catch (e) {
+      add('notion_doc_dates', '현행 문서 날짜 절(L0·L1·매뉴얼 ②~⑦⑨⑩⑪ — 「YYYY-MM-DD」 제목 · 개정 이력 · 글자 수 급증)', 'info', `못 셈(${String(e).slice(0, 160)})`, 'ℹ️ 셈만 — 못 세도 판정 0')
+    }
+  }
+}
+
 if (process.env.SIMULATE === 'fail_hard') add('simulate_hard', '실패 흉내(수동 입력 simulate=fail_hard) — 멈추는 실패', 'fail', '시험', '관문 시험용 — 평소에는 없다 · 라벨 health-ops')
 // 🔵 2026-10-08(우편함 「운영 기반 묶음」 4) — notify: 실제 장치와 같은 경로(github-actions 봇 · 라벨 health-ops)로 시험 이슈를 연다 · 다음 통과 실행이 닫는다.
 if (process.env.SIMULATE === 'notify') add('simulate', '시험 — 알림 확인(수동 입력 simulate=notify)', 'fail', '다운님 휴대폰 알림 확인용', '알림 경로 확인용 — 다음 통과 실행이 이 이슈를 닫는다')
