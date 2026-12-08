@@ -18,6 +18,7 @@
 //   응답 200 {ok, api, region, status, content_type, body(글 · 최대 MAX_BODY), truncated, elapsed_ms} · 바깥 응답 코드는 status 칸에(200 밖도 그대로).
 //   400 표 밖 api · 표 밖 인자 · 키 인자 / 401 인증 / 429 레이트 / 503 비밀값 없음 · 서울 아님.
 // 🔴 쓰기 0 — DB·Drive 를 건드리지 않는다. 부른 쪽(분석·점검 회차)이 결과를 읽고 정한다.
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 // 코딩원칙 16번: Deno.env.get('X')! 금지.
 const requireEnv = (key: string): string => {
@@ -91,7 +92,7 @@ export const buildTarget = (q: URLSearchParams): { api: string; spec: Api; url: 
 }
 
 const handle = async (req: Request): Promise<Response> => {
-  if (req.headers.get('x-cron-secret') !== CRON_SECRET) return json({ ok: false, error: 'unauthorized' }, 401)
+  if (!secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)) return json({ ok: false, error: 'unauthorized' }, 401)
   if (!['GET', 'POST'].includes(req.method)) return json({ ok: false, error: 'GET·POST 만' }, 405)
   const reqUrl = new URL(req.url)
   const t = buildTarget(reqUrl.searchParams)
