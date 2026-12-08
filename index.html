@@ -1683,6 +1683,24 @@ html[data-ui="d3"] #zf3NoticeHead .zf3-oq{margin-top:0}
 .zf-relax-re-lead{flex:1;min-width:0;font-size:var(--t-sub);font-weight:600;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 🧪 덧 ⑤ (가′) */
 .zf-relax-re-i .pol-raw{margin-top:4px}
 .zf-relax-re-i{padding:0 12px 10px}
+.zf-post{margin:2px 0 0;font-size:var(--t-xs);color:var(--ink-3)}   /* 🧪 판 B ⑤ */
+.zf3-chip-more{margin-left:4px;font-size:var(--t-xs);font-weight:600;opacity:.75}   /* 🧪 판 B #20 */
+.zf-amt-go{cursor:pointer}   /* 🧪 판 B #25 */
+.zf-amt-go .zf12-wp{text-decoration:underline dotted;text-underline-offset:3px}
+.zf-amt-flash{outline:2px solid var(--focus);outline-offset:4px;border-radius:var(--r-s);transition:outline-color 1.2s}
+.zf-cv{margin:10px 0;border:1px solid var(--line);border-radius:var(--r-s);background:var(--paper)}   /* 🧪 판 B ⑥ */
+.zf-cv>summary{min-height:var(--hit);display:flex;align-items:center;gap:8px;padding:0 12px;cursor:pointer;font-weight:700;font-size:var(--t-body)}
+.zf-cv-tag{font-size:var(--t-xs);font-weight:600;color:var(--ink-3);border:1px solid var(--line);border-radius:var(--r-pill);padding:1px 6px}
+.zf-cv-b{padding:0 12px 12px}
+.zf-cv-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.zf-cv-row input{width:6.5em;min-height:40px;font-size:var(--t-body)}
+.zf-cv-dir{display:inline-flex;gap:4px}
+.zf-cv-dir button{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:transparent;color:var(--ink);font-size:var(--t-body)}
+.zf-cv-dir button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.zf-cv-out{margin:10px 0 4px;font-size:var(--t-body);line-height:1.6}
+.zf-cv-f{color:var(--ink-3);font-size:var(--t-xs)}
+.zf-cv-note{margin:0;color:var(--ink-3);font-size:var(--t-xs);line-height:1.5}
+.zf-cv-src{font-size:var(--t-xs);color:var(--ink-2);margin:6px 0;line-height:1.5}
 .zf-relax-re-i + .zf-relax-re-i{border-top:1px solid var(--line-2);padding-top:10px}
 .zf-relax-re-c{margin:0 0 4px;font-size:var(--t-sub);font-weight:700;color:var(--ink-2)}
 .zf-relax-re .policy-content{font-size:var(--t-body);color:var(--ink);line-height:1.6}
@@ -2237,6 +2255,7 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
           <button class="btn btn-sec" style="margin-top:8px"
                   onclick="zfSaveAlertEmail('zfSettingsAlertEmail','zfSettingsAlertEmailMsg')">알림 이메일 저장</button>
           <p id="zfSettingsAlertEmailMsg" style="font-size:var(--t-body);margin:6px 0 0;color:var(--ink-3)"></p>
+          <div id="zfAlertDelZone" hidden></div>
         </div>
 
         <div class="setting-row">
@@ -2259,7 +2278,7 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
         </div>
       </div>
 
-      <div class="panel" style="margin-bottom:1rem">
+      <div class="panel" id="zfDispPanel" style="margin-bottom:1rem">
         <p class="slabel" style="margin:0 0 0.75rem">🎨 화면 설정</p>
         <div class="field">
           <label class="label">테마</label>
@@ -2365,7 +2384,8 @@ let activeNoticeTarget = null;
 //    예외 한 줄 ZF_ORG_OTHER_EX — 이름에 「공사」가 있어도 주택 공급 지방공사가 아닌 곳(한국자산관리공사). 새 기관은 규칙으로 저절로 칸이 정해진다.
 let activeNoticeOrg = null;
 // 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」) — 시안 스위치(주소 ?org=row|type · ?dens=c). 값이 없으면 화면은 종전 그대로 · 판정 뒤 고른 꼴만 남기고 걷는다.
-const ZF_DRAFT = (() => { try{ const q = new URLSearchParams(location.search); return { org: q.get('org') || '', dens: q.get('dens') || '', mvin: q.get('mvin') || '', re: q.get('re') || '' }; }catch(e){ return { org: '', dens: '', mvin: '', re: '' }; } })();
+const ZF_DRAFT = (() => { try{ const q = new URLSearchParams(location.search); const g = k => q.get(k) || ''; return { org: g('org'), dens: g('dens'), mvin: g('mvin'), re: g('re'), pref: g('pref'), mail: g('mail'), past: g('past'), cn: g('cn'), amt: g('amt'), post: g('post'), cv: g('cv') }; }catch(e){ return { org: '', dens: '', mvin: '', re: '', pref: '', mail: '', past: '', cn: '', amt: '', post: '', cv: '' }; } })();
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」) — ?pref=dev 화면 설정 두 층 · ?mail=1 알림 이메일 지우기 · ?past=r|n 다른 회차 접기 · ?cn=1 조건 칩 「빼면 +n」 · ?amt=1 금액 → 세대 칸 · ?post=a|b 카드 게시 시각 · ?cv=1 전환 계산기
 if(ZF_DRAFT.dens === 'c') document.documentElement.classList.add('zf-dc');
 const ZF_ORG_CHIPS = ['LH', 'SH', 'GH', '지방공사', '그 외'];
 const ZF_ORG_OTHER_EX = ['한국자산관리공사'];
@@ -12213,6 +12233,51 @@ function zfRelaxRenewal(cardEl, rows){
   d.addEventListener('click', e => e.stopPropagation());
   chip.parentElement.after(d);
 }
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」 ⑥ · 백로그 3d58) — ?cv=1 일 때만. 보증금↔월세 전환 계산기(세대 칸 바로 아래).
+//    🔴 이율은 이번 회차 정책 원문에서만 읽는다(⚠️ 머리 행 제외) — 꼴 둘:
+//       LH 건설 「…임대보증금으로 전환시 이율 6%, …월임대료로 전환 시 이율 3.5%」 · 매입 「(증액 전환이율) 연 6%」·「(감액 전환이율) 연 3.5%」(「(전환이율) 연 N%」는 증액 계산식이 함께 있을 때만 증액)
+//    🔴 두 행이 서로 다른 이율을 말하면 그 쪽은 계산하지 않는다 · 한 쪽도 못 읽으면 계산기를 그리지 않는다(표준값 0).
+//    셈 = 원문 계산식 그대로(증감액 × 이율 ÷ 12) · 원 단위 내림 없이 반올림 0 — 결과는 「꼭집 계산」 표지 · 한도·하한·10만원 단위는 원문 문장 그대로 아래 접기.
+function zfConvRates(rows){
+  const up = new Set(), down = new Set(), src = [];
+  (rows || []).forEach(p => {
+    const c = String(p.category || ''), t = String(p.content_raw || '').replace(/\s+/g, ' ');
+    if(/^⚠️/.test(c)) return;
+    let hit = false;
+    const add = (set, m) => { if(m){ set.add(Number(m[1])); hit = true; } };
+    add(up, t.match(/보증금으로\s*전환\s*시\s*이율\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*%/));
+    add(down, t.match(/월임대료로\s*전환\s*시\s*이율\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*%/));
+    add(up, t.match(/\(증액\s*전환이율\)\s*연\s*(\d+(?:\.\d+)?)\s*%/));
+    add(down, t.match(/\(감액\s*전환이율\)\s*연\s*(\d+(?:\.\d+)?)\s*%/));
+    if(/증액분\s*×/.test(t)) add(up, t.match(/\(전환이율\)\s*연\s*(\d+(?:\.\d+)?)\s*%/));
+    if(hit) src.push(p);
+  });
+  return { up: up.size === 1 ? [...up][0] : null, down: down.size === 1 ? [...down][0] : null, src };
+}
+function zfConvCalc(id, rows){
+  const old = document.getElementById('zf-cv-' + id); if(old) old.remove();
+  const r = zfConvRates(rows), hu = document.getElementById('hu-slot-' + id);
+  if(!hu || (r.up == null && r.down == null)) return;
+  const dirs = [r.up != null ? ['up', '올리면', r.up, '줄어요'] : null, r.down != null ? ['down', '내리면', r.down, '늘어요'] : null].filter(Boolean);
+  const el = document.createElement('details');
+  el.id = 'zf-cv-' + id; el.className = 'zf-cv';
+  el.innerHTML = `<summary>🧮 보증금 ↔ 월세 바꿔 보기 <span class="zf-cv-tag">꼭집 계산</span></summary>`
+    + `<div class="zf-cv-b"><div class="zf-cv-row"><label>보증금을 <input type="number" inputmode="numeric" min="0" step="10" value="300" data-cv-amt aria-label="바꿀 보증금(만원)"> 만원</label>`
+    + `<span class="zf-cv-dir" role="group" aria-label="방향">${dirs.map((d, i) => `<button type="button" data-cv-dir="${d[0]}" aria-pressed="${i === 0}">${d[1]}</button>`).join('')}</span></div>`
+    + `<p class="zf-cv-out" aria-live="polite"></p>`
+    + `<p class="zf-cv-note">공고문 이율로 셈한 값이에요. 바꿀 수 있는 한도·하한·단위와 계약 때 이율은 공고문을 따라요.</p>`
+    + `<details class="pol-raw"><summary>원문 보기 (${r.src.length}건)</summary>${r.src.map(p => `<p class="zf-cv-src"><b>${escapeHtml(p.category || '')}</b> ${escapeHtml(String(p.content_raw || '').slice(0, 600))}</p>`).join('')}</details></div>`;
+  const paint = () => {
+    const amt = Math.max(0, Number(el.querySelector('[data-cv-amt]').value) || 0);
+    const on = el.querySelector('[data-cv-dir][aria-pressed="true"]');
+    const d = dirs.find(x => x[0] === (on && on.dataset.cvDir)) || dirs[0];
+    const won = Math.round(amt * 10000 * d[2] / 100 / 12);
+    el.querySelector('.zf-cv-out').innerHTML = `보증금 ${amt.toLocaleString()}만 원을 ${d[1]} 월임대료가 <b>${won.toLocaleString()}원</b> ${d[3]} <span class="zf-cv-f">(${amt.toLocaleString()}만 원 × 연 ${d[2]}% ÷ 12)</span>`;
+  };
+  el.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-cv-dir]'); if(b){ el.querySelectorAll('[data-cv-dir]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); paint(); } });
+  el.addEventListener('input', paint);
+  hu.after(el); paint();
+}
 function loadAnnouncementPolicies(annId, detailEl, id, useGroup){
   if(!annId) return;
   const ownerAnn = zfCardAnn(id);
@@ -12250,6 +12315,7 @@ function loadAnnouncementPolicies(annId, detailEl, id, useGroup){
     // 🔴 이번 회차 행이 하나도 없으면(orphan) 가르지 않는다 — 종전 동작 그대로(사양 6).
     const polSplit = curPol.length > 0 && otherPol.length > 0;
     zfRelaxRenewal(polCardEl, curPol);
+    if(ZF_DRAFT.cv === '1') zfConvCalc(id, curPol);   // 🧪 판 B ⑥
     // 그룹조회로 형제 announcement_id 여러 곳에 동일 정책이 중복 백필된 경우를 대비해
     // 카테고리+내용이 완전히 같은 행은 하나만 남긴다. 🔴 가른 뒤에는 이번 회차 쪽을 먼저 남긴다 —
     // 같은 행이 두 회차에 다 있으면 이번 회차 쪽에 한 번만 나온다.
@@ -13029,8 +13095,19 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
         else if(g.end) parts.push(`접수 마감 ${g.end}`);
         return parts.length ? parts.join(' · ') : '회차 정보 없음';
       };
-      return Array.from(byRound.values()).sort((a, b) => (b.end || '').localeCompare(a.end || ''))
-        .map(g => `<div class="policy-round-head">${escapeHtml(headOf(g))}</div>` + renderHousingUnitList(g.rows)).join('');
+      const gs = Array.from(byRound.values()).sort((a, b) => (b.end || '').localeCompare(a.end || ''));
+      const one = g => `<div class="policy-round-head">${escapeHtml(headOf(g))}</div>` + renderHousingUnitList(g.rows);
+      // 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」 ③ · 백로그 4228 ③) — 펼친 「다른 회차 보기」가 길 때 앞만 보이고 나머지는 한 번 더 접기.
+      //    ?past=r  최근 회차 1회만 · 나머지 회차는 「이전 회차 n회 · m건 더 보기」
+      //    ?past=n  세대 줄 10줄까지(회차 순서 그대로 · 회차 경계에서 끊음 — 첫 회차는 넘쳐도 다 보인다) · 나머지는 「m건 더 보기」
+      //    줄 수는 접힘 머리 「(N건)」과 같은 셈(countHousingUnitLines) · 회차가 하나뿐이거나 넘치지 않으면 종전 그대로.
+      let k = gs.length;
+      if(ZF_DRAFT.past === 'r') k = Math.min(1, gs.length);
+      else if(ZF_DRAFT.past === 'n'){ let acc = 0; k = 0; while(k < gs.length && (k === 0 || acc + countHousingUnitLines(gs[k].rows) <= 10)){ acc += countHousingUnitLines(gs[k].rows); k++; } }
+      if(k >= gs.length) return gs.map(one).join('');
+      const rest = gs.slice(k), restN = rest.reduce((t, g) => t + countHousingUnitLines(g.rows), 0);
+      return gs.slice(0, k).map(one).join('')
+        + `<details class="hu-past zf-past-more"><summary class="hu-past-title">${ZF_DRAFT.past === 'r' ? `이전 회차 ${rest.length}회 · ${restN}건 더 보기` : `${restN}건 더 보기(이전 회차 ${rest.length}회)`}</summary><div class="hu-past-list">${rest.map(one).join('')}</div></details>`;
     };
     const pastHtml = trendHtml + (diffPast.length
       ? `<details class="hu-past"><summary class="hu-past-title">🕘 다른 회차 보기${chainHead} (${pastLineCount}건)</summary>`
@@ -15115,6 +15192,8 @@ function zfShowSettingsBody(){
   // 설정 탭 알림 이메일 칸에 현재 값을 채운다(없으면 비워 둔다 — placeholder 가 안내한다)
   const aInput=document.getElementById('zfSettingsAlertEmail');
   if(aInput) aInput.value = (c.alert_email||'').trim();
+  zfAlertDelPaint();   // 🧪 판 B ②
+  if(ZF_DRAFT.pref === 'dev') zfPrefAcctNote();   // 🧪 판 B ①
 }
 
 // 세션 기반 진입.
@@ -15209,6 +15288,31 @@ async function zfSaveAlertEmail(inputId, msgId){
   }
 }
 
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」 ② · 백로그 3fd8) — ?mail=1 일 때만. 「알림 이메일 지우기(동의 철회)」.
+//    EF save-user-profile 는 부분 갱신이고 alertEmail 키에 null 을 주면 칸을 비운다(`key in body` · toLowerTextOrNull(null) = null) — EF·DB 변경 0.
+//    두 번 누름(지우기 → 확인) · 지운 뒤 칸을 비운다. 걷을 때 = 이 블록 · #zfAlertDelZone · zfShowSettingsBody 의 한 줄.
+function zfAlertDelPaint(){
+  const z = document.getElementById('zfAlertDelZone');
+  if(!z) return;
+  const has = !!(currentUser && String(currentUser.alert_email || '').trim());
+  z.hidden = ZF_DRAFT.mail !== '1' || !has;
+  if(z.hidden) return;
+  z.innerHTML = '<button type="button" class="btn btn-sec" style="margin-top:8px" onclick="zfAlertDelAsk()">알림 이메일 지우기</button>'
+    + '<div id="zfAlertDelConfirm" hidden style="margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-2)"><p style="font-size:var(--t-body);margin:0 0 8px;line-height:1.5">알림 이메일을 지우면 알림 수신 동의도 거두는 것이 돼요. 알림 기능이 열려도 메일을 보내지 않아요. 다시 받으려면 위 칸에 새로 넣으면 돼요.</p>'
+    + '<button type="button" class="btn" onclick="zfAlertDelRun()">지웁니다</button> <button type="button" class="btn btn-sec" onclick="zfAlertDelAsk(false)">취소</button></div>';
+}
+function zfAlertDelAsk(on){ const c = document.getElementById('zfAlertDelConfirm'); if(c) c.hidden = on === false; }
+async function zfAlertDelRun(){
+  const msg = document.getElementById('zfSettingsAlertEmailMsg');
+  if(!zfCanSaveProfile('zfSettingsAlertEmailMsg')) return;
+  const res = await zfPostProfile({ alertEmail: null });
+  if(!res.ok){ if(msg){ msg.style.color = 'var(--warn)'; msg.textContent = '지우지 못했어요. 잠시 후 다시 시도해주세요. (' + res.reason + ')'; } return; }
+  currentUser = Object.assign({}, currentUser || {}, { alert_email: null });
+  const inp = document.getElementById('zfSettingsAlertEmail'); if(inp) inp.value = '';
+  zfAlertDelPaint();
+  if(msg){ msg.style.color = 'var(--ink)'; msg.textContent = '알림 이메일을 지웠어요.'; }
+}
+
 function zfSkipAlertEmail(){
   const msg=document.getElementById('zfAlertEmailMsg');
   if(msg) msg.textContent='';
@@ -15256,6 +15360,7 @@ async function renderSettingsGate(){
   // 세션 없음 → 로그인 화면
   currentUser=null; zfProfileLoaded=false;
   zfForgetLocalUser();
+  if(ZF_DRAFT.pref === 'dev') zfPrefAcctNote();   // 🧪 판 B ①
   document.getElementById('loginGate').classList.remove('hidden');
   const alertGate=document.getElementById('zfAlertEmailGate');
   if(alertGate) alertGate.classList.add('hidden');
@@ -15532,8 +15637,11 @@ function applySettingsToUI(p){
   document.getElementById('toggleAlertOn').checked = p.alert_on!==false && p.alert_on!=='N';
   document.getElementById('toggleNewNotice').checked = p.new_notice_alert!==false && p.new_notice_alert!=='N';
   document.getElementById('toggleUsageLog').checked = p.usage_log_consent===true || p.usage_log_consent==='Y';
+  if(ZF_DRAFT.pref === 'dev'){ zfPrefAccount(p); }   // 🧪 판 B ① — 이 기기 값이 있으면 이 기기 값이 이긴다(계정 값은 「내 계정」 줄에만)
+  else {
   setTheme(p.theme==='dark'?'dark':'light',true);
   setFontSize(p.font_size||'normal',true);
+  }
 
   // 조건 설정 폼 — 🔴 한 번만 채운다(이유는 zfSettingsFormApplied 선언부에)
   const sv=(id,val)=>{ const el=document.getElementById(id); if(el&&val!=null) el.value=val; };
@@ -15624,6 +15732,7 @@ function zfSettingsFormPayload(){
 }
 
 function setTheme(theme,silent){
+  if(ZF_DRAFT.pref === 'dev') return zfPrefTheme(theme, silent);
   document.body.classList.toggle('theme-dark',theme==='dark');
   // 모바일 브라우저 위 막대 = 새 바탕(밝게 --bg #F2F0EB · 어둡게 #0E0F12)
   try{ const tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.setAttribute('content', theme==='dark' ? '#0E0F12' : '#F2F0EB'); }catch(e){}
@@ -15631,12 +15740,63 @@ function setTheme(theme,silent){
   if(!silent) onSettingChange({ theme });
 }
 function setFontSize(size,silent){
+  if(ZF_DRAFT.pref === 'dev' && !silent){ try{ localStorage.setItem('zf_font', size); }catch(e){} zfPrefAcctNote(); }
   document.body.classList.remove('fs-small','fs-large');
   if(size==='small') document.body.classList.add('fs-small');
   if(size==='large') document.body.classList.add('fs-large');
   document.querySelectorAll('[data-fontsize]').forEach(c=>c.classList.toggle('sel',c.dataset.fontsize===size));
-  if(!silent) onSettingChange({ fontSize: size });
+  if(!silent && (ZF_DRAFT.pref !== 'dev' || !document.getElementById('zfPrefSync') || document.getElementById('zfPrefSync').checked)) onSettingChange({ fontSize: size });
 }
+
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」 ① · 백로그 4158) — ?pref=dev 일 때만. 화면 설정 두 층:
+//    「이 기기」 = 로그인 없이 · 브라우저 로컬 저장소(zf_theme · zf_font — 서비스로 보내지 않음) · 「시스템 설정 따르기」(prefers-color-scheme)
+//    「내 계정」 = 로그인했을 때만 · 바꾼 값을 계정에도 저장(종전 onSettingChange — 「시스템」은 계정 칸 theme 에 보내지 않는다: 칸 값은 light|dark 둘)
+//    고르는 순서: 이 기기 값 → (없으면) 계정 값 → 라이트. 걷을 때 = 이 블록 · ZF_DRAFT.pref 분기 넷.
+let zfPrefAcct = null;
+const zfPrefMq = (() => { try{ return matchMedia('(prefers-color-scheme: dark)'); }catch(e){ return null; } })();
+function zfPrefResolved(t){ return t === 'system' ? (zfPrefMq && zfPrefMq.matches ? 'dark' : 'light') : t; }
+function zfPrefTheme(theme, silent){
+  const shown = zfPrefResolved(theme);
+  document.body.classList.toggle('theme-dark', shown === 'dark');
+  try{ const tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.setAttribute('content', shown === 'dark' ? '#0E0F12' : '#F2F0EB'); }catch(e){}
+  document.querySelectorAll('[data-theme]').forEach(c => c.classList.toggle('sel', c.dataset.theme === theme));
+  if(silent) return;
+  try{ localStorage.setItem('zf_theme', theme); }catch(e){}
+  const sync = document.getElementById('zfPrefSync');
+  if(currentUser && theme !== 'system' && (!sync || sync.checked)) onSettingChange({ theme });
+  zfPrefAcctNote();
+}
+function zfPrefLocal(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
+function zfPrefAccount(p){
+  zfPrefAcct = { theme: p.theme === 'dark' ? 'dark' : 'light', font: p.font_size || 'normal' };
+  setTheme(zfPrefLocal('zf_theme') || zfPrefAcct.theme, true);
+  setFontSize(zfPrefLocal('zf_font') || zfPrefAcct.font, true);
+  zfPrefAcctNote();
+}
+function zfPrefAcctNote(){
+  const box = document.getElementById('zfPrefAcct');
+  if(!box) return;
+  box.hidden = !currentUser; box.style.display = currentUser ? '' : 'none';   // .setting-row 의 display:flex 가 [hidden] 을 덮는다
+  const W = { light: '라이트', dark: '다크', small: '작게', normal: '보통', large: '크게' };
+  const a = zfPrefAcct || (currentUser ? { theme: currentUser.theme === 'dark' ? 'dark' : 'light', font: currentUser.font_size || 'normal' } : null);
+  const v = box.querySelector('[data-pref-acct]');
+  if(v && a) v.textContent = `${W[a.theme] || a.theme} · 글자 ${W[a.font] || a.font}`;
+}
+function zfPrefBoot(){
+  const panel = document.getElementById('zfDispPanel'), body = document.getElementById('settingsBody');
+  if(!panel || !body) return;
+  body.after(panel);   // 설정 탭 맨 아래 · 로그인 전에도 보인다(로그인 칸 아래)
+  panel.querySelector('.slabel').textContent = '🎨 화면 설정';
+  const grp = panel.querySelector('[data-theme="dark"]').parentElement;
+  grp.insertAdjacentHTML('beforeend', '<div class="chip" data-theme="system" onclick="setTheme(\'system\')">📱 시스템 설정 따르기</div>');
+  panel.querySelector('.slabel').insertAdjacentHTML('afterend', '<p class="setting-sub" style="margin:-0.4rem 0 0.75rem">이 기기에 저장돼요 · 로그인하지 않아도 쓸 수 있어요</p>');
+  panel.insertAdjacentHTML('beforeend', '<div id="zfPrefAcct" class="setting-row" hidden style="margin-top:0.75rem;border-top:1px solid var(--line);padding-top:0.75rem"><div><div class="setting-label">내 계정에도 저장</div><div class="setting-sub">계정에 저장된 화면: <b data-pref-acct></b> — 다른 기기에서 로그인하면 이 값을 불러와요</div></div><label class="toggle"><input type="checkbox" id="zfPrefSync" checked><span class="toggle-slider"></span></label></div>');
+  setTheme(zfPrefLocal('zf_theme') || 'light', true);
+  setFontSize(zfPrefLocal('zf_font') || 'normal', true);
+  if(zfPrefMq) zfPrefMq.addEventListener('change', () => { if((zfPrefLocal('zf_theme') || '') === 'system') setTheme('system', true); });
+  zfPrefAcctNote();
+}
+if(ZF_DRAFT.pref === 'dev') zfBootReady.then(zfPrefBoot);
 
 // 토글·테마·글자크기 자동 저장. 호출자가 "자기가 바꾼 값 하나"만 넘긴다.
 // EF v12는 부분 갱신이므로 나머지 컬럼은 서버에서 그대로 보존된다.
@@ -16574,6 +16734,25 @@ function zf3Skeleton(){
   const sk = '<div class="zf3-skel" aria-hidden="true"><div class="zf3-ctop"><span class="zf3-sk" style="width:24px;height:24px;border-radius:var(--r-round)"></span><span class="zf3-sk" style="width:64px"></span><span class="zf3-sk" style="width:84px;margin-left:auto"></span></div><span class="zf3-sk" style="width:88%;height:16px"></span><span class="zf3-sk" style="width:52%"></span><div class="zf3-line" style="--n:4;--p:0"><span class="zf3-rail"></span>' + '<span class="zf3-stn"><i></i><span class="k">&nbsp;</span><span class="v">&nbsp;</span></span>'.repeat(4) + '</div></div>';
   list.innerHTML = `<div role="status" aria-live="polite" aria-label="공고를 불러오는 중이에요">${sk}${sk}</div>`;
 }
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」 ④ #20 · 백로그 41d8178a) — ?cn=1 일 때만. 걸린 조건 칩마다 「빼면 +n」(그 조건 하나만 빼면 늘어나는 건수).
+//    셈은 0건 화면 zf3EmptyChips 의 clientCount 와 같은 술어 · 지역·유형은 서버(RPC)가 거르는 조건이라 새 요청 없이는 못 세어 숫자를 달지 않는다.
+//    「★ 희망 조건」 등 위 목록 밖 칩도 숫자 없음 · 늘어나는 건수가 0이면 숫자 없음.
+function zfDropMore(k, n){
+  if(!['status', 'target', 'org', 'origonly', 'q'].includes(k) || !Array.isArray(noticeData)) return 0;
+  const save = { g: activeNoticeTarget, o: zfTargetOrigOnly, org: activeNoticeOrg };
+  try{
+    if(k === 'target') activeNoticeTarget = null;
+    if(k === 'org') activeNoticeOrg = null;
+    if(k === 'origonly') zfTargetOrigOnly = null;
+    const hide = document.getElementById('hideClosedChk')?.checked;
+    const sta = k === 'status' ? null : activeNoticeStatus;
+    let base = (hide && !sta) ? noticeData.filter(x => !isHiddenAsClosed(x)) : noticeData;
+    if(sta) base = base.filter(x => noticeStateLabel(x) === sta);
+    const c = applyNoticeSubFilters(base, k === 'q' ? { q: '' } : undefined).length - n;
+    return c > 0 ? c : 0;
+  }catch(e){ return 0; }
+  finally{ activeNoticeTarget = save.g; zfTargetOrigOnly = save.o; activeNoticeOrg = save.org; }
+}
 // 상태 — 결과 0건: 걸린 조건마다 「빼면 n건」(그 조건 하나만 뺀 건수 · 0건 화면에만).
 // 🔴 세는 규칙은 목록과 같다 — 지역·유형은 서버(RPC)가 거르니 그 조건만 빼고 같은 RPC 를 다시 부르고(zfRpcArgs · 0건 화면에서만),
 //    상태·대상·검색·마감 숨김은 같은 술어(noticeStateLabel · isHiddenAsClosed · applyNoticeSubFilters)로 noticeData 에서 센다.
@@ -16793,7 +16972,7 @@ function zf3RenderNoticeHead(filtered){
     + `<div class="zf3-ctl"><button type="button" class="zf3-chip add zf3-fbtn" data-act="sheet" aria-expanded="${sheetOpen}" aria-controls="noticeFilterPanel">${ZF3_ICO_FILTER}필터${chips.length ? ` <b>${chips.length}</b>` : ''}</button>`
     + (sortOpts ? `<span class="zf3-sortsel">${ZF3_ICO_SORT}<select data-act="sortsel" autocomplete="off" aria-label="정렬">${sortOpts}</select><span class="cv" aria-hidden="true">▾</span></span>` : '')
     + `<span class="zf3-vseg" role="group" aria-label="보기"><button type="button" data-act="view" data-v="list" aria-pressed="${zf3View !== 'map'}">목록</button><button type="button" data-act="view" data-v="map" aria-pressed="${zf3View === 'map'}">지도</button></span></div>`
-    + (chips.length ? `<div class="zf3-chips" role="group" aria-label="걸린 조건">${chips.map(([k, t]) => `<button type="button" class="zf3-chip on" data-act="clear" data-k="${k}" aria-label="${zfAttr(t)} 조건 빼기">${escapeHtml(t)}<span aria-hidden="true">✕</span></button>`).join('')}</div>` : '');
+    + (chips.length ? `<div class="zf3-chips" role="group" aria-label="걸린 조건">${chips.map(([k, t]) => { const m = ZF_DRAFT.cn === '1' ? zfDropMore(k, n) : null; return `<button type="button" class="zf3-chip on" data-act="clear" data-k="${k}" aria-label="${zfAttr(t)} 조건 빼기${m ? ` — 빼면 ${m}건 더` : ''}">${escapeHtml(t)}${m ? `<span class="zf3-chip-more" aria-hidden="true">+${m}</span>` : ''}<span aria-hidden="true">✕</span></button>`; }).join('')}</div>` : '');
   el.hidden = false;
   zf3TqMore(el.querySelector('.zf3-tq'));
   const coll = el.querySelector('[data-zf3-colls]');
@@ -18109,7 +18288,7 @@ function zf12WhenHTML(n){
 }
 // 🔵 2026-11-18(디자인 2차 1단계 5) — 이번 회차는 카드 겉 요소를 더하거나 빼지 않았다(유형 바로가기 줄·오늘 판·공지 한 줄은 카드 밖 공고 탭 머리) → 목록 그대로.
 //    카드 겉에 새 요소를 두는 회차는 여기에 그 선택자를 더해야 한다 — 없으면 카드 정리가 상세 2층으로 옮긴다(조사 회신 2 ⑦ 2).
-const ZF12_FRONT_KEEP = el => el.matches('.zf3-ctop,.htop,.haddr,.zf12-who,.zf13-tcond,[data-sum-for],.zf-lo-unk,.zf12-when,.zf12-l2-host,[id^="ncard-"],[id^="mcard-"],.zf3-close') || el.hidden || getComputedStyle(el).display === 'none';
+const ZF12_FRONT_KEEP = el => el.matches('.zf3-ctop,.htop,.haddr,.zf12-who,.zf13-tcond,[data-sum-for],.zf-lo-unk,.zf12-when,.zf-post,.zf12-l2-host,[id^="ncard-"],[id^="mcard-"],.zf3-close') || el.hidden || getComputedStyle(el).display === 'none';
 // 🔵 2026-12-01(판 U 3) — 창이 여럿인 카드(창 단추 .zf3-wsw)의 창 단추와 순위별 줄(.zf-route-slot)을 「공급일정」 접기 맨 위(.zf12-schwin)로 옮긴다.
 //    자리만 옮긴다 — 단추가 바꾸는 겉 일정 줄·접수기간 칸 · 순위별 줄 글자 그대로(날짜·순위 값 변화 0). 접기가 아직 없거나 없으면 2층에 그대로.
 function zf12WinToSch(card){
@@ -18135,6 +18314,57 @@ function zf12Sweep(card){
   });
   zf12WinToSch(card);   // 🔵 판 U 3
   zfbArrange(card);
+}
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」 ④ #25 · 백로그 41d8178a) — ?amt=1 일 때만. 카드 금액 줄을 누르면
+//    카드를 펼치고(접혀 있으면 종전 펼침 길) 「🏠 세대별 정보」에서 보증금 끝값(가장 큰 값 — 카드 요약 「~」 뒤 값)이 적힌 첫 세대 줄로 옮겨 잠깐 테두리.
+//    그 값의 줄을 못 찾으면 세대 칸 머리로 · 6초 안에 세대 칸이 안 오면 그대로 둔다. 접근 이름 「이 금액의 세대 행 보기」(새 문구 — 시안).
+if(ZF_DRAFT.amt === '1') document.addEventListener('click', e => {
+  const box = e.target.closest && e.target.closest('.zf12-card [data-sum-for]');
+  if(!box) return;
+  e.stopPropagation(); e.preventDefault();
+  const card = box.closest('.hcard'), id = card && card.getAttribute('data-card-id');
+  const det = id && document.getElementById(id);
+  if(!det) return;
+  if(det.style.display !== 'block') card.click();
+  const s = zfPriceCache.get(box.getAttribute('data-sum-for'));
+  const want = s && s.deposit_max != null ? [manwonText(s.deposit_max), Number(s.deposit_max).toLocaleString() + '원'] : [];
+  let tries = 0;
+  const go = () => {
+    const hu = document.getElementById('hu-slot-' + id);
+    const rows = hu ? [...hu.querySelectorAll('.hu-row, tr, .hu-ug')].filter(x => x.offsetParent) : [];
+    if(!rows.length){ if(++tries < 30) return setTimeout(go, 200); return; }
+    const hit = rows.find(x => want.some(w => x.textContent.includes(w))) || hu;
+    const fold = hit.closest('details'); if(fold && !fold.open) fold.open = true;
+    hit.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    hit.classList.add('zf-amt-flash'); setTimeout(() => hit.classList.remove('zf-amt-flash'), 1800);
+  };
+  setTimeout(go, 300);
+}, true);
+function zfAmtMark(){
+  if(ZF_DRAFT.amt !== '1') return;
+  document.querySelectorAll('.zf12-card [data-sum-for]:not(.zf-amt-go)').forEach(b => { b.classList.add('zf-amt-go'); b.setAttribute('role', 'button'); b.setAttribute('tabindex', '0'); b.setAttribute('aria-label', '이 금액의 세대 행 보기'); });
+}
+if(ZF_DRAFT.amt === '1') zfBootReady.then(() => new MutationObserver(() => zfAmtMark()).observe(document.body, { childList: true, subtree: true }));
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」 ⑤ · 백로그 4018) — 카드 1층 일정 줄 아래 한 줄.
+//    ?post=a  공고 게시일 = zfNoticeDate(정정 공고면 원공고일 · 정정일은 「· 정정 MM-DD」) — 원문 날짜(시각은 원문에 없음)
+//    ?post=b  꼭집에 들어온 시각 = first_seen_at(없으면 created_at) · KST 분까지 — 우리 기록
+function zfPostLine(card, n){
+  if(card.querySelector('.zf-post')) return;
+  let t = '';
+  if(ZF_DRAFT.post === 'a'){ const d = zfAnnDateLabel(n); if(d) t = `📢 공고 ${d}`; }
+  else if(ZF_DRAFT.post === 'b'){
+    const ts = n['first_seen_at'] || n['created_at'];
+    const d = ts ? new Date(ts) : null;
+    if(d && !isNaN(d)){
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+      const today = zf3Today(), day = `${p.year}-${p.month}-${p.day}`;
+      t = `🕒 꼭집에 들어온 시각 ${day === today ? '오늘' : `${p.month}-${p.day}`} ${p.hour}:${p.minute}`;
+    }
+  }
+  if(!t) return;
+  const el = document.createElement('p'); el.className = 'zf-post'; el.textContent = t;
+  const w = card.querySelector('.zf12-when');
+  (w || card.querySelector('[data-sum-for]') || card.querySelector('.zf3-ctop')).after(el);
 }
 function zf12Front(card, n){
   if(card.dataset.zf12 === '1'){
@@ -18185,6 +18415,7 @@ function zf12Front(card, n){
     w.setAttribute('aria-label', '일정 — ' + w.textContent.replace(/[●◉○›]/g, ' ').replace(/\s+/g, ' ').trim());
     (sum || addr || top).after(w);
   }
+  if(ZF_DRAFT.post) zfPostLine(card, n);   // 🧪 판 B ⑤
   zf12PillTidy(card);
   const pl = card.querySelector('.zf3-ctop .zf3-dpill');
   if(pl) new MutationObserver(() => zf12PillTidy(card)).observe(pl, { childList: true, characterData: true, subtree: true });   // 창 단추 · 시각 알약(1분마다)이 다시 써도
