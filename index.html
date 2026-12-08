@@ -1680,6 +1680,8 @@ html[data-ui="d3"] #zf3NoticeHead .zf3-oq{margin-top:0}
 .zf-relax-re[open]>summary::after{content:"▴"}
 .zf-relax-re>summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .zf-relax-re-n{font-size:var(--t-sub);font-weight:400;color:var(--ink-3)}
+.zf-relax-re-lead{flex:1;min-width:0;font-size:var(--t-sub);font-weight:600;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 🧪 덧 ⑤ (가′) */
+.zf-relax-re-i .pol-raw{margin-top:4px}
 .zf-relax-re-i{padding:0 12px 10px}
 .zf-relax-re-i + .zf-relax-re-i{border-top:1px solid var(--line-2);padding-top:10px}
 .zf-relax-re-c{margin:0 0 4px;font-size:var(--t-sub);font-weight:700;color:var(--ink-2)}
@@ -2363,7 +2365,7 @@ let activeNoticeTarget = null;
 //    예외 한 줄 ZF_ORG_OTHER_EX — 이름에 「공사」가 있어도 주택 공급 지방공사가 아닌 곳(한국자산관리공사). 새 기관은 규칙으로 저절로 칸이 정해진다.
 let activeNoticeOrg = null;
 // 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」) — 시안 스위치(주소 ?org=row|type · ?dens=c). 값이 없으면 화면은 종전 그대로 · 판정 뒤 고른 꼴만 남기고 걷는다.
-const ZF_DRAFT = (() => { try{ const q = new URLSearchParams(location.search); return { org: q.get('org') || '', dens: q.get('dens') || '' }; }catch(e){ return { org: '', dens: '' }; } })();
+const ZF_DRAFT = (() => { try{ const q = new URLSearchParams(location.search); return { org: q.get('org') || '', dens: q.get('dens') || '', mvin: q.get('mvin') || '', re: q.get('re') || '' }; }catch(e){ return { org: '', dens: '', mvin: '', re: '' }; } })();
 if(ZF_DRAFT.dens === 'c') document.documentElement.classList.add('zf-dc');
 const ZF_ORG_CHIPS = ['LH', 'SH', 'GH', '지방공사', '그 외'];
 const ZF_ORG_OTHER_EX = ['한국자산관리공사'];
@@ -6131,13 +6133,20 @@ function zfMoveInLabelFor(v){
 // 🔵 2026-11-09(우편함 「표시층 — 표기 1차」 ⓓ) — 카드 머리에 보인 LH 입주 연월(공고 id → 'YYYYMM') · 세대 비고의 같은 달 「입주예정」 조각을 숨기는 데만 쓴다.
 //    단지가 하나인 카드만(다단지는 머리 값이 대표 단지 기준이라 다른 단지 행의 비고를 가리지 않는다) · 비현실 값은 넣지 않는다.
 const zfCardMoveIn = new Map();
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 덧 ④) — 시안 둘: ?mvin=raw 이름표를 LH 칸 이름 그대로 「입주예정월 (LH 공급정보)」 ·
+//    ?mvin=hide 기존 단지 예비입주자 공고(제목에 「예비입주자」)에서는 이 줄을 숨기고 나머지는 종전 이름표. 값이 없으면 종전 그대로.
+const ZF_MOVEIN_RAW_LABEL = '입주예정월 (LH 공급정보)';
+function zfMoveInHidden(row){
+  return ZF_DRAFT.mvin === 'hide' && /예비\s*입주자/.test(String((row && (row['공고명'] || row.title)) || ''));
+}
 function moveInRow(v, row){
-  if(moveInUnreal(v)) return [ZF_MOVEIN_LABEL, '확인 필요'];
+  if(zfMoveInHidden(row)) return null;
+  if(moveInUnreal(v)) return [ZF_DRAFT.mvin === 'raw' ? ZF_MOVEIN_RAW_LABEL : ZF_MOVEIN_LABEL, '확인 필요'];
   const bn = String((row && row['building_name']) || '');
   const base = ZF_COMPLEX_SUFFIX.test(bn) ? bn.replace(ZF_COMPLEX_SUFFIX, '').trim() : '';
   { const m = String(v || '').match(/^(\d{4})\D+(\d{1,2})/), aid = row && (row['announcement_id'] != null ? String(row['announcement_id']) : '');
     if(m && aid && !base) zfCardMoveIn.set(aid, m[1] + String(Number(m[2])).padStart(2, '0')); }
-  return [zfMoveInLabelFor(v), escapeHtml(v) + (base ? ` <span class="zf-units-src">· ${escapeHtml(base)} 기준</span>` : '')];
+  return [ZF_DRAFT.mvin === 'raw' ? ZF_MOVEIN_RAW_LABEL : zfMoveInLabelFor(v), escapeHtml(v) + (base ? ` <span class="zf-units-src">· ${escapeHtml(base)} 기준</span>` : '')];
 }
 
 // ===== 1층 요약 한 줄 (보증금 · 월세 · 전용면적) =====
@@ -7101,7 +7110,7 @@ function zfNoticeCardHtml(n, idx){
       detailRows.push(['단지 전용면적', areaStr]);
     }
     if(n['total_units']) detailRows.push([zfUnitsLabel(n['source']), zfUnitsCell(n['source'], n['total_units'], cardId)]);
-    if(n['move_in_date']) detailRows.push(moveInRow(n['move_in_date'], n));
+    if(n['move_in_date']){ const mr = moveInRow(n['move_in_date'], n); if(mr) detailRows.push(mr); }
     if(n['deposit_min']) detailRows.push(['보증금', Number(n['deposit_min']).toLocaleString()+'원']);
     if(n['rent_min']) detailRows.push(['월임대료', Number(n['rent_min']).toLocaleString()+'원']);
     detailRows.push(...zfAnnDateRows(n, annDate));
@@ -9036,7 +9045,9 @@ const ZF_TARGET_UNCOVERED = [
   //    「은평구에 거주 … 만 65세 이상 … 생계·의료급여 또는 주거급여 수급자 중 무주택 홀몸 어르신」(갈래 = 고령자 나이뿐) → 65세 이상 누구나 「맞음」이었다.
   //    키 119행(2026-10-13 · 「맞음」을 낼 수 있는 행 전수) 중 이 셋이 갈래 밖에 남은 것은 이 행뿐이다 — 다른 「맞음」은 그대로.
   { re: /에\s*거주/, label: '거주 지역', covered: [] },
-  { re: /수급자|수급권자|차상위/, label: '수급·차상위', covered: ['계층'], keys: ['계층_중_하나'] },
+  // 🔵 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 덧 ⑥ · 백로그 3fa8aaa7e1558159a311) — 「구직급여 수급자격」(실업급여 자격 · 계층 조건 아님)은 뺀다.
+  //    그 밖의 「수급자격」 · 「수급자」는 종전대로 걸린다(작은 판 2 ④ 표본 — 열린 카드 뒤집힘 0).
+  { re: /수급자(?!격)|(?<!구직급여\s*)수급자격|수급권자|차상위/, label: '수급·차상위', covered: ['계층'], keys: ['계층_중_하나'] },
   { re: /홀몸|독거|1인\s*가구/, label: '홀몸(1인 가구)', covered: [], keys: ['가구원수_최대'] },
 ];
 function zfTargetUncovered(g){
@@ -12188,8 +12199,17 @@ function zfRelaxRenewal(cardEl, rows){
   if(!re.length) return;
   const d = document.createElement('details');
   d.className = 'zf-relax-re';
-  d.innerHTML = `<summary>재계약 <span class="zf-relax-re-n">원문 ${re.length}건</span></summary>`
-    + re.map(p => `<div class="zf-relax-re-i"><p class="zf-relax-re-c">${escapeHtml(p.category)}</p><div class="policy-content">${escapeHtml(p.content_raw)}</div></div>`).join('');
+  // 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 덧 ⑤ · 백로그 41c8aaa7e15581ee9d7f) — 시안 둘(값 없으면 종전 그대로):
+  //    ?re=a  (가) 요점 행(zfPolPlainOk)은 요점 줄 먼저 · 원문은 「원문 보기」 접기(정책 안내 zfPolItemHtml 과 같은 꼴)
+  //    ?re=a2 (가′) (가) + 요점 줄 중 횟수 낱말(N회 · 한 차례 · 최장 N년)이 든 첫 줄을 접힌 머리 「재계약」 옆에 먼저(글자는 content_plain 그대로)
+  const reA = ZF_DRAFT.re === 'a' || ZF_DRAFT.re === 'a2';
+  const ZF_RE_CNT = /\d+\s*회|한\s*차례|최장\s*\d+\s*년/;
+  const lead = ZF_DRAFT.re === 'a2' ? (re.filter(zfPolPlainOk).flatMap(p => zfPolPlainLines(p.content_plain)).find(l => ZF_RE_CNT.test(l)) || '') : '';
+  const item = p => (reA && zfPolPlainOk(p))
+    ? `<div class="zf-relax-re-i"><p class="zf-relax-re-c">${escapeHtml(p.category)}</p><ul class="pol-pl">${zfPolPlainLines(p.content_plain).map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul><details class="pol-raw"><summary>원문 보기</summary>${zfPolRawHtml(p)}</details></div>`
+    : `<div class="zf-relax-re-i"><p class="zf-relax-re-c">${escapeHtml(p.category)}</p><div class="policy-content">${escapeHtml(p.content_raw)}</div></div>`;
+  d.innerHTML = `<summary>재계약 ${lead ? `<span class="zf-relax-re-lead">${escapeHtml(lead)}</span>` : ''}<span class="zf-relax-re-n">원문 ${re.length}건</span></summary>`
+    + re.map(item).join('');
   d.addEventListener('click', e => e.stopPropagation());
   chip.parentElement.after(d);
 }
@@ -14393,7 +14413,7 @@ function renderMatchResults(rows){
       detailRows.push(['단지 전용면적', areaStr]);
     }
     if(n.total_units) detailRows.push([zfUnitsLabel(n.source), zfUnitsCell(n.source, n.total_units, cardId)]);
-    if(n.move_in_date) detailRows.push(moveInRow(n.move_in_date, n));
+    if(n.move_in_date){ const mr = moveInRow(n.move_in_date, n); if(mr) detailRows.push(mr); }
     if(n.deposit_min) detailRows.push(['보증금', Number(n.deposit_min).toLocaleString()+'원']);
     if(n.rent_min) detailRows.push(['월임대료', Number(n.rent_min).toLocaleString()+'원']);
     detailRows.push(...zfAnnDateRows(n, annDate));
