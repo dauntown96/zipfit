@@ -275,7 +275,7 @@ details.pol-item>.policy-content{padding:0 12px 10px}
 .pol-raw>summary::after{content:' ▾';margin-left:4px;font-weight:400}
 .pol-raw[open]>summary::after{content:' ▴'}
 .pol-raw>.policy-content{padding:0 0 2px}
-/* 🟡 2026-12-07(① 상세 원문 표 그리기 · 시안) — table_cells 격자. 표만 가로로 밀리고 본문 폭은 넘지 않는다 · 머리 추측 0(머리 행 수 = 첫 칸 rowspan) */
+/* 🔵 2026-12-07(① 상세 원문 표 그리기 · 병합 #1477(2026-12-08)) — table_cells 격자. 표만 가로로 밀리고 본문 폭은 넘지 않는다 · 머리 추측 0(머리 행 수 = 첫 칸 rowspan) */
 .policy-content.pol-tbl-c{white-space:normal}
 .pol-tbl-sc{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px 0 6px}
 .pol-tbl-sc:focus-visible{outline:2px solid var(--ink-2);outline-offset:2px}
@@ -1521,7 +1521,7 @@ html.zf12 .zf12-card > [id^="ncard-"] > .detail-grid{order:14;margin-top:10px}
 html.zf12 .zf12-card > [id^="ncard-"] > .zf-places{order:15}
 html.zf12 .zf12-card > [id^="ncard-"] > .zf-nonaffil{order:16}
 html.zf12 .zf12-card > [id^="ncard-"] > .zf3-close{order:17}
-/* 🟡 2026-12-07(우편함 「표시층 — ② 상세 밀도 안 A」 · 시안 — 병합 전 · 백로그 41b8 · 3f88) — 보이는 높이 ↔ 누름 칸 가르기 · 간격은 --sp-1~5(4·8·12·16·24) 다섯 단만.
+/* 🔵 2026-12-07(우편함 「표시층 — ② 상세 밀도 안 A」 · 병합 #1477(2026-12-08) · 백로그 41b8 · 3f88) — 보이는 높이 ↔ 누름 칸 가르기 · 간격은 --sp-1~5(4·8·12·16·24) 다섯 단만.
    ① 부가 단추 띠(AI 정리 · 원문 보기 · 공유 · 저장)를 한 줄로 — 단추는 보이는 32(--btn-vis-sub) · 누름 칸 44(::before) · 의견(도움됐어요/아쉬워요)은 상세 끝으로.
    ② 접힌 「꼭 볼 것」 머리 = 분류 한 줄 · 44 고정(미리보기 문장은 펼치면 본문에 그대로 있다 — 글자 0 바뀜).
    ③ 첫 화면 테두리 상자 = 「꼭 볼 것」 · 일정 경고 둘 — 2층 겉 상자 · 펼친 카드의 얼마 상자는 가는 줄로.
@@ -5233,9 +5233,24 @@ function applyNoticeFiltersAndRender(keepPage){
 //    공고 탭(initNoticeFilters · loadNoticeData)과 전광판(zf3LoadRows)이 같은 결과를 함께 쓴다. 둘 다 배열을 제자리에서 바꾸지 않는다
 //    (숨김은 noticeData 를 새 배열로 바꿔 끼운다). 「받은 때」(noticeLoadedAt)는 부를 때마다 종전대로 새로 찍는다.
 let zfMapLast = { rows: null, out: null };
+// 🔵 2026-12-08(우편함 「표시층 — 12-12 전 작은 판」 3 · 백로그 3fd8) — 관리자 「이 묶음 숨기기」로 이 세션에서 숨긴 묶음 키(zfDedupKey).
+//    종전은 noticeData · zfNoticeAll 만 걸렀고, 60초 공유 전량(zfFetchAllNoticeRows)을 다시 옮기면(zfMapLast.out 그대로) 숨긴 묶음이 돌아왔다(재현 — 공고 탭 다시 읽기).
+//    이제 옮긴 결과를 돌려줄 때마다 이 키를 거른다 · 키가 없으면(관리자 밖 · 숨김 전) 같은 배열 그대로(바뀜 0). 서버가 숨긴 묶음은 다음 목록 RPC부터 응답에 없다.
+const zfHiddenKeys = new Set();
+function zfDropHidden(arr){
+  return (zfHiddenKeys.size && Array.isArray(arr)) ? arr.filter(n => !zfHiddenKeys.has(zfDedupKey(n['공고명'] ?? n.title))) : arr;
+}
+// 숨긴 묶음을 화면 캐시 셋(공고 탭 noticeData·zfNoticeAll · 전광판 zf3Rows · 옮김 결과 zfMapLast)에서 한 번에 뺀다.
+function zfHideGroupLocal(key){
+  if(!key) return;
+  zfHiddenKeys.add(key);
+  if(typeof noticeData !== 'undefined') noticeData = zfDropHidden(noticeData);
+  if(typeof zfNoticeAll !== 'undefined') zfNoticeAll = zfDropHidden(zfNoticeAll);
+  if(typeof zf3Rows !== 'undefined'){ zf3Rows = zfDropHidden(zf3Rows); zf3RowsP = null; }   // 전광판 약속도 다시(전량은 60초 공유 그대로 → 거른 옮김)
+}
 function zfMapNoticeRows(rows){
   noticeLoadedAt = Date.now();
-  if(rows === zfMapLast.rows) return zfMapLast.out;
+  if(rows === zfMapLast.rows) return zfDropHidden(zfMapLast.out);
   let out = rows.map(r => ({
     '공고명':    r.title||'',
     '지역':      r.region||'',
@@ -5320,7 +5335,7 @@ function zfMapNoticeRows(rows){
   zfCheckDedupMirror(out);
   if(dropCancel.size) out = out.filter(n => !dropCancel.has(n['announcement_id']));
   zfMapLast = { rows, out };
-  return out;
+  return zfDropHidden(out);
 }
 
 // ── 핵심: 필터 변경 시 RPC 재호출 ──
@@ -11551,8 +11566,8 @@ function zfPolPlainOk(p){
     && /^plain-check v3 요점/.test(String(p.content_plain_check || ''));
 }
 function zfPolPlainLines(s){ return String(s || '').split(/\r?\n/).filter(l => l.trim() !== ''); }
-// 🟡 2026-12-07(우편함 「표시층 — ① 상세 원문 표 그리기」 · 시안 — 병합 전 · 백로그 4298) — 정책 행 원문 자리: table_cells(원문 표 격자 —
-//    {v:1, src, cols, rows, cells:[[행, 열, rowspan, colspan, 글] …]})가 있으면 <table> 로 그린다(합친 칸 그대로 · 머리 추측 0 — 모두 <td> · 첫 행만 글 무게).
+// 🔵 2026-12-07(우편함 「표시층 — ① 상세 원문 표 그리기」 · 병합 #1477(2026-12-08) · 백로그 4298) — 정책 행 원문 자리: table_cells(원문 표 격자 —
+//    {v:1, src, cols, rows, cells:[[행, 열, rowspan, colspan, 글] …]})가 있으면 <table> 로 그린다(합친 칸 그대로 · 머리 추측 0 — 머리 행 수 = 첫 칸 rowspan → <th scope> · 나머지 <td>).
 //    🔴 원문 글자 0 바뀜 — 칸 글(공백 뺀 것)이 모두 content_raw 안에 있고, content_raw 에서 칸 글을 다 지우면 이음표(: / · |)만 남을 때만 표로 그린다.
 //    하나라도 어긋나면(표 밖 글이 섞였거나 칸 글이 원문에 없음) 종전 글 그대로(원칙 37). 표만 가로로 밀린다(.pol-tbl-sc).
 function zfPolTableOk(p){
@@ -13979,19 +13994,34 @@ function closeMapAsNoList(id, kind, names){
         + '<span class="sub">' + where + '지금 공개된 주소 목록은 없어요.</span></p>');
 }
 
-let zfComplexGeoP = null;   // 단지 도로명·좌표 표(complex_geo) — matched_from(원문 주소 그대로) → { lat, lng } · 실패하면 빈 표(종전 지오코딩)
-// 🔵 2026-11-22(우편함 「표시층 — 작은 판 …」 2 · 백로그 「같은 단지가 회차마다 주소 꼴」 ③) — 같은 한 번의 조회에 complex_id 칸을 더해
-//    단지 번호 → 좌표 표(.byCid)도 만든다(새 조회 0). 주소 꼴이 회차마다 달라 주소 길로 못 찾는 세대도 같은 단지 번호면 그 좌표로 선다.
-// 🔵 2026-11-22(작은 판 요청 덧) — 쪽 나눔: PostgREST max_rows(2000) 밑 1000행씩 id 차례로 받아 짧은 쪽이 오면 끝(좌표 행이 늘어도 잘리지 않게).
-//    지금처럼 행이 1000 밑이면 요청은 종전과 같은 한 번 · 어느 쪽이든 실패하면 빈 표(종전 지오코딩) — 받다 만 표로 일부만 juso 핀이 되지 않게.
-function zfComplexGeo(){
-  if(!zfComplexGeoP) zfComplexGeoP = (async () => {
-    const list = await zfGetAll('complex_geo?select=matched_from,complex_id,lat,lng&lat=not.is.null&lng=not.is.null', { order: 'id' });   // 쪽 나눔 = zfGetAll(2026-11-23 한 헬퍼 · 같은 URL 꼴)
-    const m = new Map(list.map(r => [String(r.matched_from || '').trim(), r]));
-    m.byCid = new Map(list.filter(r => r.complex_id != null).map(r => [String(r.complex_id), r]));
-    return m;
-  })().catch(() => { const m = new Map(); m.byCid = new Map(); return m; });
-  return zfComplexGeoP;
+// 단지 도로명·좌표 표(complex_geo) — 이 지도가 묻는 주소 · 단지 번호의 행만 받는다(좌표 있는 행만 · anon 공개 읽기 · 실패하면 null → 종전 지오코딩).
+// 🔵 2026-11-22(우편함 「표시층 — 작은 판 …」 2 · 백로그 「같은 단지가 회차마다 주소 꼴」 ③) — 주소 길(matched_from = 원문 주소 그대로) → 단지 번호 길(complex_id).
+// 🔵 2026-12-08(우편함 「표시층 — 12-12 전 작은 판」 4 · 백로그 41d8) — 종전은 첫 지도에서 표 전체(좌표 행 3,424 · 쪽 넷 · 풀린 본문 약 528KB)를 받았다.
+//    이제 키마다 한 번(세션 캐시 · 실패한 키는 다음에 다시 묻는다): 주소는 like *주소* 로 받아 앞뒤 공백 걷은 값이 같은 행만(DB 행 51개가 앞뒤 공백을 품어
+//    eq 로는 놓친다 · 종전 표도 걷은 값으로 찾았다) · 같은 값이 여럿이면 id 가 큰 행(종전 Map 의 「뒤 행이 이김」과 같다). 주소 길에 없을 때만 단지 번호 길.
+const zfComplexGeoKeyP = new Map();   // 'a:<걷은 주소>' · 'c:<단지 번호>' → Promise<행|null>
+function zfComplexGeoGet(kind, v){
+  const k = kind + ':' + v;
+  if(zfComplexGeoKeyP.has(k)) return zfComplexGeoKeyP.get(k);
+  const q = kind === 'a' ? 'matched_from=like.' + encodeURIComponent('*' + v + '*') : 'complex_id=eq.' + encodeURIComponent(v);
+  const p = fetch(`${SUPABASE_URL}/rest/v1/complex_geo?select=matched_from,complex_id,lat,lng&lat=not.is.null&lng=not.is.null&${q}&order=id`, { headers: zfAnonHeaders() })
+    .then(r => { if(!r.ok) throw new Error('complex_geo HTTP ' + r.status); return r.json(); })
+    .then(list => {
+      if(!Array.isArray(list)) throw new Error('complex_geo 응답 형식');
+      const hit = list.filter(r => kind === 'a' ? String(r.matched_from || '').trim() === v : String(r.complex_id) === v);
+      return hit.length ? hit[hit.length - 1] : null;
+    });
+  zfComplexGeoKeyP.set(k, p);
+  p.catch(() => { if(zfComplexGeoKeyP.get(k) === p) zfComplexGeoKeyP.delete(k); });
+  return p;
+}
+async function zfComplexGeoFor(addr, cid){
+  try{
+    const a = String(addr || '').trim();
+    if(a){ const r = await zfComplexGeoGet('a', a); if(r) return r; }
+    if(cid != null && String(cid) !== '') return await zfComplexGeoGet('c', String(cid));
+  }catch(e){}
+  return null;
 }
 // 건물 묶음(g.units — 세대 행 select=*)의 단지 번호 — 첫 번째로 값이 있는 것(없으면 null)
 function zfGrpCid(g){
@@ -14065,10 +14095,9 @@ function initMapForHouse(h,id){
   };
   // 🔵 2026-11-17(우편함 「표시층 — 3판」 1) — 단지 도로명·좌표 표(complex_geo · 공식 공공 API 값)에 이 주소(matched_from = 세대·블록 주소 원문 그대로)의
   //    좌표가 있으면 지오코딩 없이 그 좌표로 그린다(고창무장 「청보리로 1457」 — 카카오 ZERO_RESULT → 대략 원이던 자리). 없으면 종전대로.
-  //    화면 주소 글자는 원문 그대로(이 표는 핀 자리만) · 표는 첫 지도에서 한 번만 읽는다(좌표 있는 행만 · anon 공개 읽기).
-  Promise.all([loadKakao(), zfComplexGeo()]).then(([, geo])=>{
-    // 순서 = 주소 길(matched_from) → 단지 번호 길(complex_id · 2026-11-22) → 카카오 지오코딩 → 시군구 중심
-    const cg = !h.approx && geo && (geo.get(String(h.addr || '').trim()) || (h.cid != null && geo.byCid && geo.byCid.get(String(h.cid))));
+  //    화면 주소 글자는 원문 그대로(이 표는 핀 자리만) · 표는 그 주소·단지 번호의 행만 키마다 한 번 받는다(zfComplexGeoFor · 2026-12-08).
+  Promise.all([loadKakao(), h.approx ? null : zfComplexGeoFor(h.addr, h.cid)]).then(([, cg])=>{
+    // 순서 = 주소 길(matched_from) → 단지 번호 길(complex_id · 2026-11-22) → 카카오 지오코딩 → 시군구 중심 · 대략 핀(h.approx)은 표를 묻지 않는다(종전도 쓰지 않았다)
     if(cg && cg.lat != null && cg.lng != null){ renderMap([{ x: String(cg.lng), y: String(cg.lat), address_type: 'ROAD_ADDR', _zfJuso: true }], false); return; }
     const geocoder = new kakao.maps.services.Geocoder();
     // 쉼표로 이어붙은 복수 지번("지번1 , 지번2")은 지오코딩 API가 파싱하지 못해
@@ -15452,9 +15481,8 @@ async function zfOpsDetailHide(cardEl, id, detailEl){
     msg.textContent = '숨겼어요 — 설정 탭 「운영」에서 풀 수 있어요';
     box.querySelector('[data-form]').hidden = true; box.querySelector('[data-act="open"]').disabled = true;
     const key = zfDedupKey(cardEl.dataset.title || '');
-    if(key && typeof noticeData !== 'undefined' && Array.isArray(noticeData)){
-      noticeData = noticeData.filter(n => zfDedupKey(n['공고명'] ?? n.title) !== key);
-      if(Array.isArray(zfNoticeAll)) zfNoticeAll = zfNoticeAll.filter(n => zfDedupKey(n['공고명'] ?? n.title) !== key);
+    if(key){
+      zfHideGroupLocal(key);   // 🔵 2026-12-08 — 세 캐시를 한 번에(종전 noticeData·zfNoticeAll 만 · 다시 옮기면 돌아왔다)
       setTimeout(() => { try{ applyNoticeFiltersAndRender(noticePage); }catch(e){} }, 1200);
     }
     if(document.getElementById('zfOpsZone')) zfOpsLoad();
