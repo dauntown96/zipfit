@@ -1320,7 +1320,9 @@ const handleRequest = async (req: Request): Promise<Response> => {
         pageToken = body.nextPageToken as string | undefined
         if (!pageToken) break
       }
-      return json({ ok: true, mode: 'list_folder', folder_id: folderIdParam, count: files.length, truncated: !!pageToken, files, elapsed_ms: Date.now() - startedAt })
+      // 🔵 2026-12-08(우편함 「코드·운영 — 12-08 여덟째」 ⑧) — 이 목록은 OAuth 범위 drive.file 안이다: 이 앱이 만든(올린) 파일만 보인다 ·
+      //    다운님이 Drive 화면에서 손으로 올린 파일은 0으로 나온다(맹점 — 다섯째 ⑤ 0장). 범위는 넓히지 않는다 — 응답에 그 사실을 함께 싣는다.
+      return json({ ok: true, mode: 'list_folder', folder_id: folderIdParam, count: files.length, truncated: !!pageToken, files, scope: 'drive.file', scope_note: '앱이 만든 파일만 — 손으로 올린 파일은 목록에 없다', elapsed_ms: Date.now() - startedAt })
     } catch (e) {
       return json({ ok: false, mode: 'list_folder', error: redact(String(e instanceof Error ? e.message : e), secrets), elapsed_ms: Date.now() - startedAt }, 502)
     }

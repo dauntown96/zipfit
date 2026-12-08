@@ -11,7 +11,7 @@
 //   ① 새 공고(announcement_complex_image_fetch 에 행 없음) ② 첨부가 바뀐 공고(announcement_attachment_history.seen_at > fetched_at)
 //   ③ 지난 시도가 실패하고 6시간이 지난 공고. 한 런은 시간 예산 안에서 앞에서부터 처리하고 남은 것은 다음 런이 이어 받는다.
 //
-// 모드: collect(기본) · probe(DB 미기록 — ?id=<PAN_ID> 한 건의 파싱 결과를 돌려준다) · authcheck.
+// 모드: collect(기본) · probe(DB 미기록 — ?id=<PAN_ID> 한 건의 파싱 결과를 돌려준다) · mapprobe(DB 미기록 — 지도 블록 글자 꼴 · 좌표 숫자 가림) · authcheck.
 //   collect 에 ?id=<PAN_ID>(여러 개는 쉼표)를 주면 대상 조건을 건너뛰고 그 공고만 다시 수집한다(역전파·재시도용).
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0'
@@ -188,6 +188,30 @@ async function probe(id: string) {
   }
 }
 
+// 🔵 2026-12-08(우편함 「코드·운영 — 12-08 여덟째」 ① 0장) — 지도 블록 꼴 보기(DB 미기록 · 읽기만). 「단지 관련 위치 정보」의 탭별 좌표 변수·단지 번호·소재지가
+//    어떤 글자 꼴로 실렸는지 앞뒤 글자를 돌려준다. 🔴 좌표처럼 보이는 숫자(정수 2~3자리 + 소수 4자리 이상)는 「##.#」으로 가려 돌려준다(값 출력 0).
+const MAP_PROBE_RE = /lat_\d+|lng_\d+|sbdLgoNo|tagA\d+|wrtancSbdTab|소재지|단지 관련 위치/g
+const maskCoord = (s: string) => s.replace(/\d{2,3}\.\d{4,}/g, '##.#')
+async function mapProbe(id: string) {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), PAGE_TIMEOUT_MS)
+  let html = '', status = 0
+  try {
+    const res = await fetch(pageUrlOf({ announcement_id: id, url: null }), { headers: { 'User-Agent': UA }, signal: ctl.signal })
+    status = res.status; html = await res.text()
+  } finally { clearTimeout(timer) }
+  const hits: { at: number; key: string; ctx: string }[] = []
+  let last = -400
+  for (const m of html.matchAll(MAP_PROBE_RE)) {
+    const at = m.index ?? 0
+    if (at - last < 160) continue
+    last = at
+    hits.push({ at, key: m[0], ctx: maskCoord(html.slice(Math.max(0, at - 160), at + 200)) })
+    if (hits.length >= 80) break
+  }
+  return { id, page_status: status, page_bytes: html.length, hits }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   if (!secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)) return json({ error: 'Unauthorized' }, 401)
@@ -199,6 +223,10 @@ Deno.serve(async (req: Request) => {
     if (mode === 'probe') {
       if (ids.length !== 1) return json({ error: 'probe 는 ?id= 하나' }, 400)
       return json({ mode, ...(await probe(ids[0])) })
+    }
+    if (mode === 'mapprobe') {
+      if (ids.length !== 1) return json({ error: 'mapprobe 는 ?id= 하나' }, 400)
+      return json({ mode, ...(await mapProbe(ids[0])) })
     }
     if (mode === 'collect') return json({ mode, ...(await collect(ids)) })
     return json({ error: `미구현 mode: ${mode}` }, 400)
