@@ -1157,6 +1157,32 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
 .zf3-route.zf3-wpast,[data-zf-win].zf3-wpast{opacity:.5}
 .zf3-radar .land{fill:var(--map-land);stroke:var(--map-line);stroke-width:.8}
 .zf3-radar .land.on{fill:var(--surface-2)}
+/* 🧪 2026-12-08(판 C ④ · ?ins=1) — 그래프 이동: 다시 자라는 움직임 대신 높이 전환(줄임 모드는 즉시) · 끌기 자리는 세로 스크롤만 브라우저에 */
+.zf3-morph :is(.zf3-trc,.zf3-tc) i{animation:none!important;transition:height 260ms var(--ease-out,ease-out),background-color 260ms}
+#zf3Trend .zf3-tr,#zf3Tl .zf3-tl{touch-action:pan-y}
+@media (prefers-reduced-motion:reduce){.zf3-morph :is(.zf3-trc,.zf3-tc) i{transition:none}}
+/* 🧪 2026-12-08(판 C ② · ?mng=1) — 관리 탭의 누를 수 없는 ✓를 목록 점으로(체크된 것처럼 읽히던 자리 · 상태 저장 0) */
+html.zf-mng-d #main4 .checklist .cicon.creq{font-size:0;background:none;border:0;width:14px;min-width:14px;display:inline-flex;align-items:center;justify-content:center}
+html.zf-mng-d #main4 .checklist .cicon.creq::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink-3)}
+.zf-stddocs{margin-top:4px}
+.zf-stddoc{border:1px solid var(--line);border-radius:var(--r-2);padding:8px 10px;margin-bottom:8px;background:var(--paper)}
+.zf-stddoc summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.zf-stddoc summary small{color:var(--ink-3);font-weight:400;margin-left:4px}
+.zf-stddoc-l{font-size:var(--t-xs);color:var(--ink-3);margin:8px 0 2px}
+/* 🧪 2026-12-08(판 C ① 3 · ?map=1) — 단계 구분도: 점 색(--map-dot)을 단계마다 진하게(밝게·어둡게 같은 식) · 범례는 지도 아래 띠 */
+.zf3-radar .land.ch.c0{fill:color-mix(in srgb,var(--map-dot) 18%,var(--map-land))}
+.zf3-radar .land.ch.c1{fill:color-mix(in srgb,var(--map-dot) 28%,var(--map-land))}
+.zf3-radar .land.ch.c2{fill:color-mix(in srgb,var(--map-dot) 48%,var(--map-land))}
+.zf3-radar .land.ch.c3{fill:color-mix(in srgb,var(--map-dot) 72%,var(--map-land))}
+.zf3-chleg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:var(--t-xs);color:var(--ink-2);background:var(--paper);border-top:1px solid var(--line);padding:4px 8px}
+.zf3-chleg b{color:var(--ink);font-weight:600}
+.zf3-chleg span{display:flex;align-items:center;gap:6px}
+.zf3-chleg small{color:var(--ink-3)}
+.zf3-chleg i{width:12px;height:10px;border-radius:2px;border:1px solid var(--map-line)}
+.zf3-chleg i.c0{background:color-mix(in srgb,var(--map-dot) 18%,var(--map-land))}
+.zf3-chleg i.c1{background:color-mix(in srgb,var(--map-dot) 28%,var(--map-land))}
+.zf3-chleg i.c2{background:color-mix(in srgb,var(--map-dot) 48%,var(--map-land))}
+.zf3-chleg i.c3{background:color-mix(in srgb,var(--map-dot) 72%,var(--map-land))}
 .zf3-radar .dot{fill:var(--map-dot);stroke:var(--map-land);stroke-width:1.5}
 .zf3-radar .dot.soon{fill:var(--map-land);stroke:var(--map-dot);stroke-width:2.2}
 .zf3-radar .dot.hot{fill:var(--map-hot)}
@@ -2388,6 +2414,12 @@ let activeNoticeTarget = null;
 //    규칙 한 벌: LH(「LH」·한국토지주택공사) · SH(서울주택도시(개발)공사) · GH(경기주택도시공사) · 이름에 「공사」 = 지방공사 · 그 밖(시·재단·공단 …) = 그 외.
 //    예외 한 줄 ZF_ORG_OTHER_EX — 이름에 「공사」가 있어도 주택 공급 지방공사가 아닌 곳(한국자산관리공사). 새 기관은 규칙으로 저절로 칸이 정해진다.
 let activeNoticeOrg = null;
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 C」) — 시안 스위치. 값이 없으면 화면은 종전 그대로 · 판정 뒤 고른 꼴만 남기고 걷는다.
+//    ?ap=1 ⑤ 분석 중 표지를 목록 analysis_done 으로 먼저 · ?map=… ① 지도 묶음 · ?mng=1 ② 관리 탭 · ?ins=1 ④ 인사이트 그래프
+const ZF_DRAFT = (() => { try{ const q = new URLSearchParams(location.search); const g = k => q.get(k) || ''; return { ap: g('ap'), map: g('map'), mng: g('mng'), ins: g('ins') }; }catch(e){ return {}; } })();
+try{ if(ZF_DRAFT.mng) document.documentElement.classList.add('zf-mng-d'); }catch(e){}
+const ZF3_TL_DAYS = 90;   // 🧪 판 C ④ — 마감 막대 ‹ › 범위(일) · 이른 자리에 둔다(인사이트가 먼저 그려져도 선언 전 접근 0)
+let zf3TlAll = null, zf3TlOff = 0;
 const ZF_ORG_CHIPS = ['LH', 'SH', 'GH', '지방공사', '그 외'];
 const ZF_ORG_OTHER_EX = ['한국자산관리공사'];
 function zfOrgBucket(n){
@@ -5352,6 +5384,7 @@ function zfMapNoticeRows(rows){
     'contract_end': r.contract_end||'',
     'building_name': r.building_name||'',
     'attachment_urls': r.attachment_urls||null,
+    'analysis_done': typeof r.analysis_done === 'boolean' ? r.analysis_done : null,   // 🧪 판 C ⑤ — 목록 RPC 칸(#1495 · 가격 요약 analysis_done 과 같은 뜻)
     // 🔴 같은 이름의 [취소공고]가 따로 있는 그룹이다(RPC가 dedup 키로 판정한다).
     // 취소행은 접수마감이라 기본 목록에서 빠지므로 프론트가 목록만 보고는 알 수 없다.
     'has_cancel_notice': r.has_cancel_notice===true,
@@ -6379,6 +6412,19 @@ async function zfAiLabelSync(){
   for(let i = 0; i < 20 && ids.some(id => zfPriceCache.has(id) && zfPriceCache.get(id) === undefined); i++) await new Promise(r => setTimeout(r, 500));
   els.forEach(e => { if(zfPriceCache.has(e.getAttribute('data-ai-for'))) e.classList.toggle('zf-ai-off', zfAiOff(zfPriceCache.get(e.getAttribute('data-ai-for')), e.getAttribute('data-ai-key') || '')); });
 }
+// 🧪 2026-12-08(판 C ⑤ · 백로그 4218 analysis_pending) — 가격 요약이 오기 전, 목록 행 analysis_done(#1495)이 거짓이고 대표 행에 첨부가 있고
+//    같은 게시물 링크가 없고 닫혀 간단 줄로 갈 카드가 아니면 「분석 중」 꼴을 먼저 칠한다(수집값 날짜·알약이 잠깐 보였다 접히는 깜빡임 0).
+//    요약이 오면 zfFillSummarySlots 가 종전 판정(zfAnaPending)으로 덮는다 — 이 함수는 판정을 새로 만들지 않고 먼저 그릴 뿐이다.
+function zfAnaPrePaint(el, id){
+  const key = el.getAttribute('data-sum-key') || '';
+  const row = (noticeData || []).find(n => String(n['announcement_id']) === String(id)) || (zfNoticeAll || []).find(n => String(n['announcement_id']) === String(id));
+  if(!row || row['analysis_done'] !== false) return;
+  const att = row['attachment_urls'];
+  if(!(Array.isArray(att) && att.length) || (key && zfSide.linkByKey.has(key)) || isHiddenAsClosed(row)) return;
+  const card = el.closest('.hcard');
+  if(card){ card.classList.add('zf-ana-pending'); card.classList.add('zf-ana-no'); }
+  if(!el.innerHTML.trim()) el.innerHTML = zfAnaPendingHtml(el.getAttribute('data-sum-url') || '', el.getAttribute('data-sum-org') || '');
+}
 function zfAnaPending(s, key){
   return !!(s && s.analysis_done === false && s.has_attachments !== false && zfPostLinkOrganized(key) === null);
 }
@@ -6623,9 +6669,9 @@ function zfRentLineHtml(id, s){
 function zfFillSummarySlots(){
   document.querySelectorAll('[data-sum-for]').forEach(el => {
     const id = el.getAttribute('data-sum-for');
-    if(!id || !zfPriceCache.has(id)) return;
+    if(!id) return;
+    if(!zfPriceCache.has(id) || zfPriceCache.get(id) === undefined){ if(ZF_DRAFT.ap) zfAnaPrePaint(el, id); return; }   // 조회 중 — 아직 아무것도 적지 않는다(🧪 ?ap=1 — 목록 칸으로 「분석 중」만 먼저)
     const s = zfPriceCache.get(id);
-    if(s === undefined) return;                    // 조회 중 — 아직 아무것도 적지 않는다
     const url = el.getAttribute('data-sum-url') || '';
     const card = el.closest('.hcard');
     // 🔵 2026-11-24(판 D ⑤ · 열다섯째 B장 회신 ② — 기준 ① 틀린 정보) — 닫힌 카드는 「분석 중」이라 하지 않는다 · 간단 줄(zfClosedLiteHtml) 꼴로.
@@ -7873,6 +7919,13 @@ function renderInsight(rows, wrap, statsRows){
     if(key in timelineMap) timelineMap[key]++;
   });
   const timelineEntries = Object.entries(timelineMap).sort((a,b)=>a[0]<b[0]?-1:1);
+  // 🧪 2026-12-08(판 C ④ · ?ins=1) — 마감 막대를 ‹ › 14일씩 90일까지: 같은 판정(zfClosingEnd · zfWithSoonestEnd)으로 90일 칸을 따로 센다(첫 14칸 = 위와 같은 수).
+  if(ZF_DRAFT.ins){
+    const all = {};
+    for(let i=0;i<ZF3_TL_DAYS;i++){ const d = new Date(today); d.setDate(d.getDate()+i); all[dateKey(d)] = 0; }
+    openRows.forEach(r=>{ const d = zfClosingEnd(zfWithSoonestEnd(r)); if(!d) return; const key = dateKey(d); if(key in all) all[key]++; });
+    zf3TlAll = Object.entries(all).sort((a,b)=>a[0]<b[0]?-1:1); zf3TlOff = 0;
+  }
   const timelineMax = Math.max(1,...timelineEntries.map(e=>e[1]));
   const tomorrowStr = dateKey(new Date(new Date(today).setDate(today.getDate()+1)));
 
@@ -14371,21 +14424,30 @@ function setMapSrcNote(mapEl, on){
   note.hidden = !on;
 }
 
+// 🧪 2026-12-08(판 C ① 2 · ?map=1) — 「🚆 기차역」·「🚌 터미널」 탭 + 분류별 반경(백로그 3f98 · 다운님 승인 10-14). 카카오 SDK 같은 길(키워드 검색)만 — 새 호스트 0.
+//    기차역 = 키워드 「기차역」 + 분류 머리 「교통,수송 > 기차,철도」 · 이름·분류에 「폐역」·「화물」 든 것 뺌(여객 아님) · 터미널 = 키워드 「버스터미널」 + 분류에 「터미널」.
+//    반경: 지하철·생활 시설 1km(종전) · 기차역 20km · 터미널 10km(카카오 반경 상한 20km). 다시 그려도 고른 탭을 지킨다(zfPoiTab — 종전엔 지하철로 되돌아감).
+const ZF_POI_DRAFT={station:{code:'ZF_STN',label:'🚆 기차역',keyword:'기차역',head:'교통,수송 > 기차,철도',drop:/폐역|화물/,radius:20000},terminal:{code:'ZF_TRM',label:'🚌 터미널',keyword:'버스터미널',has:'터미널',drop:/폐쇄|폐업/,radius:10000}};
+const zfPoiTab={};
+function zfPoiCats(){ if(!ZF_DRAFT.map) return POI_CATS; const o={subway:POI_CATS.subway,station:ZF_POI_DRAFT.station,terminal:ZF_POI_DRAFT.terminal}; Object.keys(POI_CATS).forEach(k=>{ if(!o[k]) o[k]=POI_CATS[k]; }); return o; }
 function buildPoiTabs(id,coords){
   const tabWrap=document.getElementById('poitabs-'+id);
   tabWrap.innerHTML='';
-  Object.entries(POI_CATS).forEach(([key,cat],i)=>{
+  const cats=zfPoiCats();
+  const keep=ZF_DRAFT.map && zfPoiTab[id] && cats[zfPoiTab[id]] ? zfPoiTab[id] : 'subway';
+  Object.entries(cats).forEach(([key,cat],i)=>{
     const btn=document.createElement('button');
-    btn.className='poi-tab'+(i===0?' active':'');
+    btn.className='poi-tab'+(key===keep?' active':'');
     btn.textContent=cat.label;
     btn.onclick=()=>{
       [...tabWrap.children].forEach(b=>b.classList.remove('active'));
       btn.classList.add('active');
+      if(ZF_DRAFT.map) zfPoiTab[id]=key;
       searchPoi(id,coords,cat.code);
     };
     tabWrap.appendChild(btn);
   });
-  searchPoi(id,coords,POI_CATS.subway.code);
+  searchPoi(id,coords,cats[keep].code);
 }
 
 // 🔴 2026-10-14(우편함 「코드 — 공급대상 판정 · 지도 탭 분류 결함 …」 2) — 카카오 분류 코드가 탭 이름과 다른 것을 섞는다(실측 2026-10-14):
@@ -14397,22 +14459,27 @@ function searchPoi(id,coords,catCode){
   const listEl=document.getElementById('poilist-'+id);
   listEl.innerHTML='<div class="poi-loading">검색 중...</div>';
   const places=new kakao.maps.services.Places();
-  const rule=POI_FILTER[catCode]||null;
-  const opts={location:coords,radius:1000,sort:kakao.maps.services.SortBy.DISTANCE};
+  const dr=ZF_DRAFT.map ? Object.values(ZF_POI_DRAFT).find(c=>c.code===catCode) : null;
+  const rule=dr ? {keyword:dr.keyword, head:dr.head, has:dr.has, drop:dr.drop} : (POI_FILTER[catCode]||null);
+  const opts={location:coords,radius:dr ? dr.radius : 1000,sort:kakao.maps.services.SortBy.DISTANCE};
   const got=[];
   // 늦게 온 결과(다음 쪽 · 지도 다시 그리기 전 검색)가 다른 탭의 목록을 덮지 않게 — 이 목록의 마지막 검색만 그린다.
   const tok=String(Date.now())+Math.random(); listEl.dataset.poiTok=tok;
   const done=()=>{
     if(listEl.dataset.poiTok!==tok) return;
-    if(!got.length){ listEl.innerHTML='<div class="poi-loading">반경 내 결과가 없어요</div>'; return; }
+    if(!got.length){ listEl.innerHTML='<div class="poi-loading">'+(dr ? `반경 ${dr.radius/1000}km 안에 없어요` : '반경 내 결과가 없어요')+'</div>'; return; }
     got.sort((a,b)=>Number(a.distance)-Number(b.distance));
     // 장소 이름은 카카오(가게가 등록하는) 바깥 글자다 — HTML 로 해석하지 않게 이스케이프한다.
-    listEl.innerHTML=got.slice(0,5).map(p=>`<div class="poi-item"><span>${escapeHtml(p.place_name)}</span><span class="poi-dist">${Math.round(p.distance)}m</span></div>`).join('');
+    const dist=m=>dr && m>=1000 ? (m/1000).toFixed(1)+'km' : Math.round(m)+'m';
+    listEl.innerHTML=got.slice(0,5).map(p=>`<div class="poi-item"><span>${escapeHtml(p.place_name)}</span><span class="poi-dist">${dist(Number(p.distance))}</span></div>`).join('');
   };
   const cb=(data,status,pg)=>{
     if(listEl.dataset.poiTok!==tok) return;
     if(status===kakao.maps.services.Status.OK && data && data.length){
-      (rule&&rule.head ? data.filter(p=>String(p.category_name||'').startsWith(rule.head)) : data).forEach(p=>got.push(p));
+      (rule&&rule.head ? data.filter(p=>String(p.category_name||'').startsWith(rule.head)) : data)
+        .filter(p=>!(rule&&rule.has) || String(p.category_name||'').includes(rule.has))
+        .filter(p=>!(rule&&rule.drop) || !rule.drop.test(String(p.place_name||'')+' '+String(p.category_name||'')))
+        .filter(p=>!got.some(g=>g.id===p.id)).forEach(p=>got.push(p));
     }
     if(rule && got.length<5 && pg && pg.hasNextPage && pg.current<3){ pg.nextPage(); return; }
     done();
@@ -14689,6 +14756,7 @@ function buildChecklist(){
       <button class="btn btn-sec btn-sm" onclick="goMain(2)">공고 탭으로 이동 →</button>
     </div>`;
     if(typeof zf3On === 'function' && zf3On()) selectorEl.innerHTML = zf3EmptyHTML('아직 저장한 공고가 없어요', '공고 상세의 🔖 저장을 누르면 서류와 일정이 여기 모여요.', { label: '공고 보러 가기 →', on: 'goMain(2)' });   // 🔵 빈 상태 한 꼴
+    if(ZF_DRAFT.mng) zfStdDocs(selectorEl);   // 🧪 판 C ② — 저장한 공고가 없을 때 유형별 표준 제출서류
     bodyEl.style.display='none';
     document.getElementById('dday-num').textContent='D-?';
     document.getElementById('dday-sub').textContent='';
@@ -14865,6 +14933,26 @@ function zfChkDocs(sel){
   });
   if(head && head.dataset.zfOrig) head.textContent = head.dataset.zfOrig;
   if(note && note.dataset.zfOrig) note.textContent = note.dataset.zfOrig;
+}
+// 🧪 2026-12-08(판 C ② · ?mng=1 · 백로그 3db8 · 3f88111893) — 저장한 공고가 없을 때 document_templates(공고 원문에서 모은 서류 이름 · anon 읽기 — 이미 열린 표)를
+//    「유형별 표준 제출서류」로: 표준 모집만 · 유형 → 요건 단계(필수·조건부·해당자만·현장방문 — 원문 값 그대로) → 서류 이름(겹침 지움). 지어 바꾸는 글자 0.
+//    요청 1건(세션 한 번) · 실패하면 종전 빈 화면 그대로.
+let zfStdDocsP = null;
+function zfStdDocs(host){
+  if(!zfStdDocsP) zfStdDocsP = fetch(`${SUPABASE_URL}/rest/v1/document_templates?select=doc_category,housing_type,requirement_level&recruitment_mode=eq.${encodeURIComponent('표준')}&housing_type=not.is.null&order=id`, {
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+  }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if(!Array.isArray(j)) zfStdDocsP = null; return Array.isArray(j) ? j : []; });
+  zfStdDocsP.then(rows => {
+    if(!rows.length || !host.isConnected || host.querySelector('.zf-stddocs') || getSavedNotices().length) return;   // 늦게 온 응답이 저장한 공고 화면에 붙지 않게
+    const T = new Map();
+    rows.forEach(r => { const t = String(r.housing_type || '').trim(), l = String(r.requirement_level || '').trim() || '기타', d = String(r.doc_category || '').trim(); if(!t || !d) return;
+      if(!T.has(t)) T.set(t, new Map()); const L = T.get(t); if(!L.has(l)) L.set(l, new Set()); L.get(l).add(d); });
+    const box = document.createElement('section'); box.className = 'zf-stddocs';
+    box.innerHTML = `<p class="slabel">📋 유형별 표준 제출서류</p><p class="zf-doc-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:8px 10px;margin:0 0 10px">지난 공고 원문에서 모은 서류 이름이에요 — 공고마다 달라요 · 공고를 저장하면 그 공고 원문의 서류를 보여 드려요</p>`
+      + [...T].map(([t, L], i) => `<details class="zf-stddoc"${i === 0 ? ' open' : ''}><summary>${escapeHtml(t)} <small>${[...L.values()].reduce((a, x) => a + x.size, 0)}가지</small></summary>`
+        + [...L].map(([l, D]) => `<p class="zf-stddoc-l">${escapeHtml(l)}</p><ul class="checklist">${[...D].map(d => `<li><span class="cicon creq" aria-hidden="true">✓</span><span>${escapeHtml(d)}</span></li>`).join('')}</ul>`).join('') + `</details>`).join('');
+    host.appendChild(box);
+  });
 }
 // 🔵 2026-10-22(우편함 「표시층 — A(G3 셋)」 2) — 기관공급(기업이 신청하는 공고)은 관리 탭의 개인용 안내(유형별 서류 예시 · 혼인 상태별 서류 · 인증서)를 끈다.
 function zfChkOrgSupply(sel){
@@ -17199,11 +17287,60 @@ document.addEventListener('click', ev => {
   zf3TrOff = Math.max(0, zf3TrOff + Number(b.dataset.v || 0));
   const box = document.getElementById('zf3Trend');
   if(box){
-    box.innerHTML = zf3TrendHTML();
+    if(ZF_DRAFT.ins) zf3MorphBars(box, zf3TrendHTML(), '.zf3-trc'); else box.innerHTML = zf3TrendHTML();
     const nb = box.querySelector(`[data-act="tr"][data-v="${b.dataset.v}"]:not([disabled])`) || box.querySelector('[data-act="tr"]:not([disabled])');   // 초점을 잃지 않게
     if(nb) nb.focus();
   }
 });
+// 🧪 2026-12-08(판 C ④ · ?ins=1 · 백로그 3d48) — 그래프 이동을 매끄럽게: ① 공고 추이 ‹ › 는 막대 30개를 다시 만들지 않고 높이·색만 바꿔 옮겨 간다
+//    (종전: innerHTML 을 통째로 새로 써 막대가 0 에서 다시 자라며 「뛰었다」) · 손가락·마우스로 좌우로 끌어도 같은 이동 ② 마감 막대 ‹ › 14일씩 90일까지(같은 방식).
+//    숫자·판정은 종전 함수 그대로(zf3TrendHTML · zfClosingEnd) — 그리는 방식만 바꾼다.
+function zf3TlNavHTML(){
+  const w = zf3TlAll.slice(zf3TlOff * 14, zf3TlOff * 14 + 14), md = k => `${+k.slice(5, 7)}/${+k.slice(8, 10)}`;
+  const n = w.reduce((a, e) => a + e[1], 0), last = Math.ceil(zf3TlAll.length / 14) - 1;
+  return `<div class="zf3-trnav"><button type="button" data-act="tl" data-v="-1" aria-label="앞 14일 보기"${zf3TlOff ? '' : ' disabled'}>‹</button><span aria-live="polite">${md(w[0][0])} – ${md(w[w.length - 1][0])} · ${n.toLocaleString()}건</span><button type="button" data-act="tl" data-v="1" aria-label="뒤 14일 보기"${zf3TlOff < last ? '' : ' disabled'}>›</button></div>`;
+}
+// 새 HTML 의 막대(같은 수)를 지금 막대에 옮겨 적는다 — 노드는 그대로라 CSS 높이 전환만 일어난다. 수가 다르면 통째로 바꾼다(종전).
+function zf3MorphBars(old, html, sel){
+  const t = document.createElement('div'); t.innerHTML = html;
+  const nb = [...t.querySelectorAll(sel)], ob = [...old.querySelectorAll(sel)];
+  if(!ob.length || nb.length !== ob.length){ old.innerHTML = html; return; }
+  old.classList.add('zf3-morph');
+  ob.forEach((o, i) => { const n = nb[i]; o.className = n.className; o.title = n.title;
+    const oc = [...o.children], nc = [...n.children];   // 자식(숫자 · 막대 · 날짜)이 같은 꼴이면 노드를 두고 속성·글자만 — 막대 높이가 전환된다
+    if(oc.length === nc.length && oc.every((c, j) => c.tagName === nc[j].tagName)) oc.forEach((c, j) => { c.className = nc[j].className; c.setAttribute('style', nc[j].getAttribute('style') || ''); if(!nc[j].children.length) c.textContent = nc[j].textContent; });
+    else o.innerHTML = n.innerHTML; });
+  [...t.children].forEach(nc => { if(nc.querySelector(sel) || nc.matches(sel)) return; const oc = nc.className && old.querySelector(':scope > .' + String(nc.className).split(' ')[0]); if(oc && !oc.querySelector(sel)) oc.outerHTML = nc.outerHTML; });
+  const on = old.querySelector('.zf3-trnav'), nn = t.querySelector('.zf3-trnav'); if(on && nn) on.innerHTML = nn.innerHTML;
+  const ox = old.querySelector('.zf3-trx'), nx = t.querySelector('.zf3-trx'); if(ox && nx) ox.innerHTML = nx.innerHTML;
+  const oa = old.querySelector('[role="img"]'), na = t.querySelector('[role="img"]'); if(oa && na) oa.setAttribute('aria-label', na.getAttribute('aria-label') || '');
+  [...old.querySelectorAll(':scope > .zf3-ins-note')].forEach(e => e.remove()); t.querySelectorAll(':scope > .zf3-ins-note').forEach(e => old.appendChild(e));
+}
+function zf3TlRender(){
+  const box = document.getElementById('zf3Tl'); if(!box || !zf3TlAll) return;
+  const w = zf3TlAll.slice(zf3TlOff * 14, zf3TlOff * 14 + 14), mx = Math.max(1, ...w.map(e => e[1])), today = w.length && zf3TlOff === 0 ? w[0][0] : '';
+  const dow = k => '일월화수목금토'[new Date(k + 'T00:00:00Z').getUTCDay()];
+  const cells = w.map(([k, n], i) => { const hot = zf3TlOff === 0 && i <= 3, day = +k.slice(8, 10); const lab = day === 1 && i > 0 ? `${+k.slice(5, 7)}/1` : (i === 0 && zf3TlOff ? `${+k.slice(5, 7)}/${day}` : String(day));
+    return `<div class="zf3-tc${hot ? ' hot' : ''}${n ? '' : ' z'}" title="${k}: ${n}건"><span class="n">${n}</span><i style="--h:${n ? Math.round(n / mx * 100) : 0}"></i><span class="d">${lab}</span><span class="w">${k === today ? '오늘' : dow(k)}</span></div>`; }).join('');
+  zf3MorphBars(box, `${zf3TlNavHTML()}<div class="zf3-tl" role="img" aria-label="${zfAttr(`${w[0][0]}부터 14일 마감 공고 ${w.reduce((a, e) => a + e[1], 0)}건`)}">${cells}</div>`, '.zf3-tc');
+}
+if(typeof ZF_DRAFT !== 'undefined' && ZF_DRAFT.ins){
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest && ev.target.closest('[data-act="tl"]');
+    if(!b || b.disabled) return;
+    zf3TlOff = Math.max(0, zf3TlOff + Number(b.dataset.v || 0)); zf3TlRender();
+    const nb = document.querySelector(`#zf3Tl [data-act="tl"][data-v="${b.dataset.v}"]:not([disabled])`) || document.querySelector('#zf3Tl [data-act="tl"]:not([disabled])'); if(nb) nb.focus();
+  });
+  // 좌우로 끌기 — 막대 칸 위에서 50px 넘게 옆으로 끌면 그 쪽으로 한 칸(추이 = 오른쪽으로 끌면 지난 기간 · 마감 = 왼쪽으로 끌면 뒤 기간 — 손가락이 미는 쪽으로 화면이 간다)
+  let sw = null;
+  document.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('#zf3Trend .zf3-tr, #zf3Tl .zf3-tl'); sw = g ? { g, x: e.clientX, y: e.clientY } : null; }, { passive: true });
+  document.addEventListener('pointerup', e => {
+    if(!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y, g = sw.g; sw = null;
+    if(Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const tr = g.closest('#zf3Trend'), btn = (tr ? document.querySelector(`#zf3Trend [data-act="tr"][data-v="${dx > 0 ? 1 : -1}"]`) : document.querySelector(`#zf3Tl [data-act="tl"][data-v="${dx > 0 ? -1 : 1}"]`));
+    if(btn && !btn.disabled) btn.click();
+  }, { passive: true });
+}
 // 🔵 2026-10-13(우편함 「표시층 — 실사용 1회차 반영」 1 · N6) — 원문에 「13:00~16:00」처럼 시각이 있으면 하루 종일이 아니라 그 시각으로 넣는다(KST → UTC).
 //    시각이 하나뿐이거나 없으면 종전대로 하루 종일. 글자에서 처음 나온 「시:분 ~ 시:분」 하나만 쓴다.
 function zf3IcsTime(t){
@@ -17555,6 +17692,7 @@ function zf3WheelHint(box){
   if(!h){ h = document.createElement('div'); h.className = 'zf3-whint'; h.setAttribute('aria-hidden', 'true'); h.innerHTML = '<b>Ctrl(⌘)+휠로 확대해요</b><span>지도를 한 번 누르면 휠만으로도 돼요</span>'; r.appendChild(h); }
   h.classList.add('on'); clearTimeout(zf3WheelHintT); zf3WheelHintT = setTimeout(() => h.classList.remove('on'), 1500);
 }
+const ZF3_CH_STEPS = [1, 3, 6, 10];   // 🧪 판 C ① 3 — 단계 구분도 경계(건). 판정 뒤 고른 꼴만 남긴다.
 const ZF3_ZOOM_SGG = 1.8, ZF3_ZOOM_MAX = 10, ZF3_SIDO_AT = { 경기도: '이천시' };
 function zf3FullVb(){ return (zf3Geo && zf3Geo.vb) ? zf3Geo.vb.slice() : [0, 0, 461, 565]; }
 function zf3CurVb(){ return zf3Zoom || zf3FullVb(); }
@@ -17698,7 +17836,20 @@ function zf3MapPaint(){
     if(g.zfHtml !== html){ g.innerHTML = html; g.zfHtml = html; }
   };
   // 🔵 2026-10-29(같은 백로그 ②-ⓐ) — 전국 단계는 시·도를 칠하지 않고 점만 — 시·도 전체를 칠하면 공고가 있는 시·군·구보다 넓게 읽혔다(공고 있는 시군구 36%).
-  layer('ly-land', G.paths.map(p => `<path class="land${lv2 && on.has(p.code) ? ' on' : ''}${mine.has(p.code) ? ' mine' : ''}" d="${p.d}"/>`).join(''));
+  // 🧪 2026-12-08(판 C ① 3 · ?map=1) — 전국 보기 단계 구분도: 시·도 면을 공고 수 단계(ZF3_CH_STEPS)로 칠하고 범례에 단계별 수를 적는다.
+  //    세는 규칙 = 시·도 단추와 같은 한 벌(zf3SidoGroups — 한 공고가 여러 시·도에 걸치면 시·도마다 한 번 · 한 시·도 안 여러 시군구는 한 번).
+  //    시·군·구 단계는 면 자료가 없어(경계는 선만 — geo/…/sgg-*.json) 종전 그대로.
+  const chN = ZF_DRAFT.map && !lv2 ? new Map(zf3SidoGroups(gs, mine).map(x => [x.pc, x.n])) : null;
+  const chOf = pc => { const n = chN && chN.get(pc); if(!n) return ''; let i = 0; ZF3_CH_STEPS.forEach((t, j) => { if(n >= t) i = j; }); return ` ch c${i}`; };
+  layer('ly-land', G.paths.map(p => `<path class="land${lv2 && on.has(p.code) ? ' on' : ''}${mine.has(p.code) ? ' mine' : ''}${chOf(p.code)}" d="${p.d}"/>`).join(''));
+  if(chN){
+    let lg = radar.querySelector('.zf3-chleg');
+    if(!lg){ lg = document.createElement('div'); lg.className = 'zf3-chleg'; radar.insertBefore(lg, cap || null); }   // 지도 아래 띠(설명 줄 위) — 지도 위에 얹으면 인천 이름표를 덮었다
+    const cnt = ZF3_CH_STEPS.map((t, j) => [...chN.values()].filter(n => n >= t && (j === ZF3_CH_STEPS.length - 1 || n < ZF3_CH_STEPS[j + 1])).length);
+    const html = `<b>시·도별 공고 수</b>` + ZF3_CH_STEPS.map((t, j) => `<span><i class="c${j}" aria-hidden="true"></i>${j === ZF3_CH_STEPS.length - 1 ? `${t}건 이상` : `${t}~${ZF3_CH_STEPS[j + 1] - 1}건`}<small>${cnt[j]}곳</small></span>`).join('');
+    if(lg.zfHtml !== html){ lg.innerHTML = html; lg.zfHtml = html; }
+    lg.hidden = false;
+  } else { const lg = radar.querySelector('.zf3-chleg'); if(lg) lg.hidden = true; }
   layer('ly-bd', bd); layer('ly-pts', pts); layer('ly-lbl', labels);
   const zb = radar.querySelector('.zf3-zoom');
   if(zb){ zb.querySelector('[data-zoom="in"]').disabled = k >= ZF3_ZOOM_MAX * 0.99; zb.querySelector('[data-zoom="out"]').disabled = !zf3Zoom; zb.querySelector('[data-zoom="all"]').disabled = !zf3Zoom; }
@@ -17886,8 +18037,8 @@ function zf3InsightTop(c){
       <div class="zf3-kc"><b style="--c:var(--led)">${fmt(c.kpiNew)}</b><span>새 공고 · 3일</span></div>
       <div class="zf3-kc"><b style="--c:var(--led-red)">${fmt(c.kpiClosing)}</b><span>3일 안 마감</span></div>
     </div>
-    <div class="zf3-ins-card"><h3>앞으로 14일 마감</h3><p class="zf3-ins-note">지금 열린 공고의 마감일(차수 공고는 이번 차수 마감) · ${c.timelineEntries.length ? `${+c.timelineEntries[0][0].slice(5, 7)}월 ${+c.timelineEntries[0][0].slice(8, 10)}일(오늘)부터` : ''} · 빨강 = 3일 안 마감(위 숫자와 같은 공고)</p>
-      <div class="zf3-tl" role="img" aria-label="${zfAttr(tlAria)}">${tl}</div></div>
+    <div class="zf3-ins-card"><h3>${ZF_DRAFT.ins && zf3TlAll ? `앞으로 마감 <span>14일씩 · ${ZF3_TL_DAYS}일까지</span>` : '앞으로 14일 마감'}</h3><p class="zf3-ins-note">지금 열린 공고의 마감일(차수 공고는 이번 차수 마감) · ${c.timelineEntries.length ? `${+c.timelineEntries[0][0].slice(5, 7)}월 ${+c.timelineEntries[0][0].slice(8, 10)}일(오늘)부터` : ''} · 빨강 = 3일 안 마감(위 숫자와 같은 공고)</p>
+      ${ZF_DRAFT.ins && zf3TlAll ? `<div id="zf3Tl">${zf3TlNavHTML()}<div class="zf3-tl" role="img" aria-label="${zfAttr(tlAria)}">${tl}</div></div>` : `<div class="zf3-tl" role="img" aria-label="${zfAttr(tlAria)}">${tl}</div>`}</div>
     <div class="zf3-ins-card"><h3>지역별 열린 공고 <span>${c.regionAll.length}개 지역</span></h3>
       <p class="zf3-ins-note">신청할 수 없는 공고는 빼고 ${fmt(c.openN)}건을 세었어요 · 목록에 없는 지역은 지금 신청할 수 있는 공고가 없는 곳이에요${c.wideN ? ' · 「전국 단위」는 시·도를 가리지 않는 공고(시·도 막대에 넣지 않음)' : ''}</p>
       ${c.regionAll.length === 0 && !c.wideN ? '<p class="zf3-ins-empty">지금 신청할 수 있는 공고가 없어요</p>' : `<div class="zf3-rl">${c.wideN ? rRow(['전국 단위', { cnt: c.wideN }]) : ''}${c.regionTop.map(rRow).join('')}</div>
