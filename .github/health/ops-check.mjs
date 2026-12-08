@@ -2474,6 +2474,21 @@ try {
   addBlind('lh_page_far', 'LH 공고 지도 좌표 ↔ juso — 점검 불능', 'warn', String(e).slice(0, 200), 'complex_lh_coords · complex_geo 를 읽는다(못 읽으면 ⚠️)')
 }
 
+// ㊽ 키만 다른 같은 공고 쌍 ℹ️(2026-12-08 · 우편함 「코드·운영 — 12-08 여덟째」 9 · 여섯째 ⑦) — 같은 단지(announcement_complexes) · 같은 접수 시작일 ·
+//    같은 공급기관인데 title_dedup_key 가 다른 공고 쌍 수(숨김 공고 밖). 목록 RPC 가 한 카드로 묶지 못하는 후보 — 판정 0 · 이슈 0(ℹ️ 정보).
+try {
+  const [x] = await sqlRead(`with a as (select distinct a.announcement_id, a.title_dedup_key k, a.apply_start, a.apply_end, a.supply_org, ac.complex_id
+        from public.announcements a join public.announcement_complexes ac on ac.announcement_id = a.announcement_id
+       where a.title_dedup_key is not null and a.apply_start is not null and a.hidden_from_listing is not true)
+    select count(*)::int n, count(*) filter (where greatest(a1.apply_end, a2.apply_end) >= (now() at time zone 'Asia/Seoul')::date)::int open_n
+      from a a1 join a a2 on a1.complex_id = a2.complex_id and a1.apply_start = a2.apply_start and a1.supply_org = a2.supply_org
+       and a1.k <> a2.k and a1.announcement_id < a2.announcement_id`)
+  add('dedup_key_split', '키만 다른 같은 공고 쌍(정보)', 'info', `${x.n}쌍(마감 전 ${x.open_n})`,
+    '정보 — 판정하지 않는다 · 같은 단지 · 같은 접수 시작일 · 같은 공급기관 ∧ title_dedup_key 다름(숨김 밖)')
+} catch (e) {
+  add('dedup_key_split', '키만 다른 같은 공고 쌍(정보)', 'info', String(e).slice(0, 200), 'announcements · announcement_complexes 를 읽는다(실패면 ℹ️)')
+}
+
 // ㊵ 부하 규칙 근거 다시 재기(2026-11-19 · 17장 · 순위표 14위 · 💡 「부하 규칙(분 단위 줄 · 하루 회차 수 등)의 근거 실측을 주간 ℹ️로」) — ℹ️ 정보(판정 0).
 //    재료 = zipfit_ops.list_rpc_probe_log(공개 목록 RPC anon 탐침 · 10분마다 :05 :15 :25 :35 :45 :55 · 7일) — 탐침이 운영 점검 발송(:25 · :55) 자리와
 //    겹치는 칸(:25 · :55)과 나머지 칸의 중앙 · p90 · 2초 넘음 · 실패, 그리고 KST 시간대별 중앙이 가장 높은 시간.

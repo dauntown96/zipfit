@@ -120,7 +120,9 @@ export function parseMapTabs(html: string): MapTab[] {
     const lastOf = (re: RegExp) => { let x: RegExpExecArray | null, v: string | null = null; while ((x = re.exec(chunk))) v = x[1]; return v }
     const addrRaw = lastOf(/<li[^>]*>\s*소재지\s*:\s*([\s\S]*?)<\/li>/g)
     const sbd = lastOf(/name="sbdLgoNo"\s+value="([^"]*)"/g)
-    const nameRaw = lastOf(/<h4 class="tit2">([\s\S]*?)<\/h4>/g)
+    // 단지명 = 구획 첫 h4(뒤의 h4 는 「단지 관련 이미지·위치 정보」 절 제목 — 2026-12-08 백필에서 마지막 것을 잡아 61/61 이 절 제목이었다)
+    const nameM = /<h4 class="tit2">([\s\S]*?)<\/h4>/.exec(chunk)
+    const nameRaw = nameM ? nameM[1] : null
     const tabM = new RegExp(`id="tagA${n}"[^>]*>([\\s\\S]*?)</a>`).exec(html)
     let lat = Number(m[2]), lng = lngM ? Number(lngM[1]) : NaN
     if (!(lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132)) {
