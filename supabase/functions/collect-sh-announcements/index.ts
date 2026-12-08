@@ -13,6 +13,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0'
 import { bodyLines, applyWindow } from './parse.ts'
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 // 코딩원칙 16번: `Deno.env.get()!`는 타입 단언일 뿐 런타임 검사가 아니라서
 // 미설정 시 undefined로 조용히 잘못 동작한다. 없으면 명시적으로 throw 한다.
@@ -32,7 +33,7 @@ const SUPABASE_SERVICE_ROLE_KEY = requireEnv('SUPABASE_SERVICE_ROLE_KEY')
 const CRON_SECRET = requireEnv('CRON_SECRET_V2')
 
 const matchCronSecret = (req: Request): boolean =>
-  req.headers.get('x-cron-secret') === CRON_SECRET
+  secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)
 
 // 인증만 확인하고 즉시 반환한다(수집·외부 호출 없음). 시크릿에 관한 어떤 값도 담지 않는다.
 // 미인증 요청은 이 지점에 도달하지 못하므로(401) 외부에 드러나는 정보가 없고,

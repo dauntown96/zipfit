@@ -25,6 +25,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0'
 import { keywordOf, keywordOfComplex, keywordWithoutBadSido, exactCandidates, pickByName, pickByBldhub, utmkToWgs84, type JusoRow } from './logic.ts'
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 // 코딩원칙 16번: Deno.env.get('X')! 금지.
 const requireEnv = (key: string): string => {
@@ -223,7 +224,7 @@ const runComplex = async (write: boolean) => {
 }
 
 Deno.serve(async (req) => {
-  if (req.headers.get('x-cron-secret') !== CRON_SECRET) return json({ ok: false, error: 'unauthorized' }, 401)
+  if (!secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)) return json({ ok: false, error: 'unauthorized' }, 401)
   const mode = new URL(req.url).searchParams.get('mode') ?? 'collect'
   if (!['collect', 'dry', 'complex', 'complex_dry'].includes(mode)) return json({ ok: false, error: 'mode = collect | dry | complex | complex_dry' }, 400)
   calls = 0

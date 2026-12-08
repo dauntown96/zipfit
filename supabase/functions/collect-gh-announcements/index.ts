@@ -20,6 +20,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0'
 import { parseList, parseTotalPages, parseDetail, applyWindow, winnerDate, sigunguOf, parseNoticeList, type GhBoard, type GhListRow, type GhFile, type GhImage } from './parse.ts'
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 // 코딩원칙 16번: `Deno.env.get()!`는 타입 단언일 뿐 런타임 검사가 아니다. 없으면 명시적으로 throw 한다.
 const requireEnv = (key: string): string => {
@@ -32,7 +33,7 @@ const SUPABASE_URL              = requireEnv('SUPABASE_URL')
 const SUPABASE_SERVICE_ROLE_KEY = requireEnv('SUPABASE_SERVICE_ROLE_KEY')
 const CRON_SECRET               = requireEnv('CRON_SECRET_V2')
 
-const matchCronSecret = (req: Request): boolean => req.headers.get('x-cron-secret') === CRON_SECRET
+const matchCronSecret = (req: Request): boolean => secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)
 const authcheckResponse = () => new Response(JSON.stringify({ mode: 'authcheck', ok: true }),
   { headers: { 'Content-Type': 'application/json' } })
 

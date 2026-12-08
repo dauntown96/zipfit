@@ -295,6 +295,16 @@
    "key": "authenticated_security_definer_function_executable_public_ops_listing_hide_p_announcement_id text, p_reason text, p_release_id bigint",
    "kind": "intended",
    "why": "관리자 목록 숨김 쓰기(2026-10-16) · auth.uid() ∈ zipfit_ops.admins 가 아니면 예외 42501 · 누가 = auth.uid()(인자로 받지 않는다) · 기록 표 GRANT 0 · anon 닫힘 · search_path 고정"
+  },
+  {
+   "key": "rls_enabled_no_policy_public_category_discovery_log",
+   "kind": "intended",
+   "why": "내부 표(카테고리 발견 기록) — anon·authenticated 권한 0 · 화면·EF·점검 참조 0 · 효력 0 SELECT 정책(public · true)을 걷음(2026-12-08 · 마이그레이션 2026-12-08_06 · 우편함 「코드·운영 — 12-08 일곱째」 S5) · RLS 켠 채 정책 0 = 의도"
+  },
+  {
+   "key": "rls_enabled_no_policy_public_data_categories",
+   "kind": "intended",
+   "why": "내부 표(데이터 카테고리) — anon·authenticated 권한 0 · 화면·EF·점검 참조 0 · 효력 0 SELECT 정책(public · true)을 걷음(2026-12-08 · 마이그레이션 2026-12-08_06 · 우편함 「코드·운영 — 12-08 일곱째」 S5) · RLS 켠 채 정책 0 = 의도"
   }
  ]
 }

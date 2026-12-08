@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.116.0'
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 const requireEnv = (key: string): string => {
   const v = Deno.env.get(key)
@@ -23,7 +24,7 @@ const API_KEY = requireEnv('ODCLOUD_API_KEY')
 const CRON_SECRET = requireEnv('CRON_SECRET_V2')
 
 const matchCronSecret = (req: Request): boolean =>
-  req.headers.get('x-cron-secret') === CRON_SECRET
+  secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)
 
 // 인증만 확인하고 즉시 반환한다(수집·외부 호출 없음). 시크릿에 관한 어떤 값도 담지 않는다.
 // 미인증 요청은 이 지점에 도달하지 못하므로(401) 외부에 드러나는 정보가 없고,

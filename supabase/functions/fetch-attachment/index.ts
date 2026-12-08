@@ -34,11 +34,12 @@ import { allowedPaths, startPathsOf, startPathReject, seoulOnlyHosts, probeHosts
 import { looksLikeHtml, isContentTypeHtml } from './sniff.ts'
 import { ghImageKey, pickGhImageLabel, ghImageFileName } from './gh-image-name.ts'
 import { findEocd, parseCentralDirectory, refusalOf, dataOffsetFromLocalHeader, baseName, EOCD_TAIL_BYTES, type ZipEntry } from './zip.ts'
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 // 기존 수집 EF와 같은 기준 — verify_jwt=false + x-cron-secret 게이트.
 const CRON_SECRET = requireEnv('CRON_SECRET_V2')
 const matchCronSecret = (req: Request): boolean =>
-  req.headers.get('x-cron-secret') === CRON_SECRET
+  secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)
 
 // 🔴 이 함수는 다른 수집 EF와 성격이 다르다.
 // 다른 EF는 정해진 곳에서 가져오지만, 이 함수는 *호출자가 준 URL로* 나간다.
