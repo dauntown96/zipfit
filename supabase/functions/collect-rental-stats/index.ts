@@ -83,38 +83,50 @@ async function fetchAllPages(path: string): Promise<any[]> {
   return results
 }
 
-async function detectAndRecordChanges(
-  단지명: string,
-  형명: string,
-  existing: any,
-  incoming: any
-) {
-  const watchFields = ['임대보증금', '월임대료', '전환보증금', '세대수']
+// 🔵 2026-12-08(우편함 「코드·운영 — 12-08 다섯째」 4) — 변동 기록을 다시 잇는다.
+//   그 전에는 이 함수가 정의만 있고 호출문이 0이었다(파일이 09-02 저장소에 들어올 때 이미 · rental_housing_history 406행이 전부 2026-06-29 8분 구간).
+//   충돌 키(단지명,형명,source_updated_at)의 셋째가 상수라 매주 같은 행이 제자리에서 교체된다 — 그래서 「교체 전 값 대 새 값」 비교가 성립한다
+//   (2026-09-12 조사 ⑭ⓒ: 상수를 동적으로 바꾸면 스냅샷마다 새 행이 쌓여 이 표가 필요 없어진다 — 둘은 대안이다. 이번엔 상수를 그대로 두고 이것을 살린다).
+//   행마다 부르지 않는다 — 실행마다 그 source_updated_at 의 기존 행(id·키·감시 칸)을 한 번 읽어 두고(1000행씩), upsert 직전 배치마다 메모리에서 비교한다.
+//   새 행(기존 없음)은 기록하지 않는다(stat_id 외래 키 · 비교할 앞 값 없음). 기록 실패는 로그만 — 수집은 그대로 간다.
+const WATCH_FIELDS = ['임대보증금', '월임대료', '전환보증금', '세대수'] as const
+type Existing = { id: number; 단지명: string; 형명: string } & Record<(typeof WATCH_FIELDS)[number], number | null>
+
+async function loadExisting(): Promise<Map<string, Existing>> {
+  const out = new Map<string, Existing>()
+  for (let from = 0; from < 100000; from += 1000) {
+    const { data, error } = await supabase.from('rental_housing_stats')
+      .select('id,단지명,형명,' + WATCH_FIELDS.join(','))
+      .eq('source_updated_at', SOURCE_UPDATED_AT)
+      .order('id').range(from, from + 999)
+    if (error) { console.error('기존 행 읽기 오류:', JSON.stringify(error)); break }
+    for (const r of (data ?? []) as unknown as Existing[]) out.set(`${r.단지명}||${r.형명}`, r)
+    if (!data || data.length < 1000) break
+  }
+  return out
+}
+
+async function detectAndRecordChanges(existing: Map<string, Existing>, payload: Record<string, unknown>[]): Promise<number> {
   const changes = []
-
-  for (const field of watchFields) {
-    const oldVal = String(existing[field] ?? '')
-    const newVal = String(incoming[field] ?? '')
-    if (oldVal !== newVal) {
-      changes.push({
-        stat_id: existing.id,
-        단지명,
-        형명,
-        field_name: field,
-        old_value: oldVal,
-        new_value: newVal,
-        detected_at: new Date().toISOString(),
-      })
+  const now = new Date().toISOString()
+  for (const incoming of payload) {
+    const prev = existing.get(`${incoming['단지명']}||${incoming['형명']}`)
+    if (!prev) continue
+    for (const field of WATCH_FIELDS) {
+      const oldVal = String(prev[field] ?? '')
+      const newVal = String(incoming[field] ?? '')
+      if (oldVal !== newVal) {
+        changes.push({ stat_id: prev.id, 단지명: prev.단지명, 형명: prev.형명, field_name: field, old_value: oldVal, new_value: newVal, detected_at: now })
+      }
     }
+    // 같은 실행 안에서 같은 키가 다른 임대 종류로 또 오면(upsert 가 같은 행을 다시 덮는다) 방금 값과 비교하게 둔다.
+    for (const field of WATCH_FIELDS) (prev as Record<string, unknown>)[field] = incoming[field] ?? null
   }
-
-  if (changes.length > 0) {
-    const { error } = await supabase
-      .from('rental_housing_history')
-      .insert(changes)
-    if (error) console.error('history insert 오류:', error)
-    else console.log(`변동 감지: ${단지명} ${형명} - ${changes.length}개 필드`)
+  for (let i = 0; i < changes.length; i += 500) {
+    const { error } = await supabase.from('rental_housing_history').insert(changes.slice(i, i + 500))
+    if (error) { console.error('history insert 오류:', JSON.stringify(error)); return i }
   }
+  return changes.length
 }
 
 Deno.serve(async (req) => {
@@ -144,6 +156,9 @@ Deno.serve(async (req) => {
     console.log(`실행 대상: ${apisToRun.map(a => a.name).join(', ')}`)
 
     let totalUpserted = 0
+    let totalChanges = 0
+    const existing = await loadExisting()
+    console.log(`기존 행(${SOURCE_UPDATED_AT}): ${existing.size}건`)
 
     for (const api of apisToRun) {
       console.log(`수집 시작: ${api.name}`)
@@ -185,6 +200,8 @@ Deno.serve(async (req) => {
           collected_at: new Date().toISOString(),
         }))
 
+        totalChanges += await detectAndRecordChanges(existing, payload)
+
         const { error } = await supabase
           .from('rental_housing_stats')
           .upsert(payload, {
@@ -205,7 +222,8 @@ Deno.serve(async (req) => {
       success: true,
       target: target ?? 'ALL',
       upserted: totalUpserted,
-      message: `수집 완료: ${totalUpserted}건 upsert`
+      changes: totalChanges,
+      message: `수집 완료: ${totalUpserted}건 upsert · 변동 ${totalChanges}칸`
     }), { headers: { 'Content-Type': 'application/json' } })
 
   } catch (e) {

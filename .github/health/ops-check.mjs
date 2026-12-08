@@ -29,13 +29,14 @@ import { judgeWideFetch, SPOTS as WIDE_SPOTS } from './wide-fetch.mjs'
 import { judgeUnitUnknown, sidoAliasesOf } from './unit-sigungu.mjs'
 import { NEG_TAIL_SQL, judgeNegTail, inSlot as negTailSlot } from './neg-tail.mjs'
 import { ELIG_FORM_NULL_SQL, RENT_NULL_SQL, ROUND_MIX_SQL, LH_CLOSED_WIN_SQL, DEDUP_KEY_PAREN_SQL, UNIT_AREA_ROUND_SQL, judgeEligFormNull, judgeRentNull, judgeRoundMix, judgeLhClosedWin, judgeDedupKeyParen, judgeUnitAreaRound, BLOCK_ADDR_SWAP_SQL, judgeBlockAddrSwap, RESERVE_TEXT_SHAPE_SQL, judgeReserveTextShape, KNOWN_SUPPLY_ORGS, NEW_SUPPLY_ORG_SQL, judgeNewSupplyOrg } from './open-gaps.mjs'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, appendFileSync } from 'node:fs'
 import { ROUND_GAP_SQL, judgeRoundGap } from './round-gap.mjs'
 import { thisRoundSql, judgeThisRound } from './this-round.mjs'
 import { URBAN_TOP_SQL, judgeIncomeYear } from './income-year.mjs'
 import { GROUP_MEMBER_GAP_SQL, judgeGroupMemberGap } from './group-member-gap.mjs'
 import { createHash } from 'node:crypto'
 import { TRIGGER_COPY_SQL, parseTriggerCopy, judgeTriggerCopy } from './trigger-copy.mjs'
+import { BACKLOG_DB, MAILBOX_DB, DOC_PAGES, KIND_NAME, notionClient, judgeStale, staleValue, mergedSet, prsIn, docFindings } from './notion-stale.mjs'
 
 const now = new Date()
 const hourUtc = now.getUTCHours()
@@ -521,6 +522,15 @@ try {
               and not bool_or(exists (select 1 from announcement_apply_routes r where r.announcement_id = g.gid))
               and bool_or(exists (select 1 from announcement_policies p where p.announcement_id = g.gid and p.category ~ '모집일정'
                                     and p.content_raw ~ '(인터넷|모바일|현장|방문|우편|이메일)'))) z),
+      -- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 넷째(목록 RPC 단독 · 원칙 29)」 ④ · 백로그 3ff8aaa7e155811a8ee6) — LH 대표의 빈 발표일을 목록 RPC 가 같은 회차 형제(MYHOME) 값으로 채운 카드.
+      --    규칙(2026-10-14 · RPC winner_announce_date CASE): LH 대표 ∧ schedule_varies = false ∧ 자기 발표일 NULL 이면 채우지 않는다 — 어긋남(viol)은 0 이 정상.
+      --    나머지(schedule_varies true·NULL)는 채움이 규칙대로 일어난 것 — 열린 카드 수만 센다(화면 zfWinnerTrusted 가 따로 거른다).
+      'winner_fill', (with f as materialized (select d.announcement_id, d.status, a.schedule_varies sv from get_announcements_deduped() d
+             join announcements a using (announcement_id)
+            where d.source = 'LH' and a.winner_announce_date is null and d.winner_announce_date is not null)
+         select json_build_object('all', count(*), 'open', count(*) filter (where f.status <> '접수마감'),
+           'open_true', count(*) filter (where f.status <> '접수마감' and f.sv is true), 'open_null', count(*) filter (where f.status <> '접수마감' and f.sv is null),
+           'viol', coalesce(json_agg(f.announcement_id order by f.announcement_id) filter (where f.sv is false), '[]'::json)) from f),
       -- 🔵 2026-10-28(우편함 「코드·운영 — 런칭 뒤 첫 주 DB 쪽 묶음」 2 · 백로그 「첨부를 못 받는 공고는 …」) — 첨부 0 · 미분석 열린 대표.
       --    발송기 후보(analysis_dispatch_tick cand)와 dispatch_orphan 이 같은 「묶음 첨부 > 0」 조건이라, 첨부를 못 받는 호스트의 공고는 어디에도 안 잡힌다.
       --    열린 대표(apply_end ≥ 오늘) ∧ 같은 묶음(링크 키 포함) 첨부 0 ∧ 완료 계열 분석 0 ∧ 접수 시작이 오늘+14일 안(이미 시작 포함 · NULL 은 빼지 않고 센다).
@@ -749,6 +759,16 @@ try {
     add('route0_done', '분석 완료인데 접수 경로 표 0(원문 모집일정에 경로 낱말) — 열린 대표 카드 묶음', xs.length === 0 ? 'pass' : 'warn',
       xs.length ? `${xs.length}: ${xs.slice(0, 6).join(', ')}` : 0,
       '0 — get_announcements_deduped 대표(공고중·접수중) × get_announcement_group_ids 묶음 · 완료 계열 분석 ∧ 경로 행 0 ∧ 「모집일정」 정책 행에 인터넷·모바일·현장·방문·우편·이메일 · 넘으면 ⚠️(경고만 — 분석 묶음 몫)')
+  }
+  // ⑧-2a⁗″ 빈 발표일 형제 채움(2026-12-08 · 12-08 넷째 ④ · 백로그 3ff8aaa7e155811a8ee6) — ℹ️(판정 0 · 이슈 0 · HARD 밖). 값 = 규칙 어긋남(0 이 정상 · LH ∧ schedule_varies false 인데 채움) ·
+  //    규칙대로 채운 카드(열린 · schedule_varies true/NULL 갈래 · 마감 포함 전체). SIMULATE=winner_fill 면 가짜 어긋남 한 줄(시험).
+  {
+    const w = d.winner_fill || {}
+    const viol = [...(w.viol || [])]
+    if (process.env.SIMULATE === 'winner_fill') viol.push('SIMULATE_WINNER_FILL')
+    add('winner_fill', 'LH 대표 빈 발표일 — 목록 RPC 형제(MYHOME) 채움', 'info',
+      `규칙 어긋남 ${viol.length}${viol.length ? ': ' + viol.slice(0, 6).join(', ') : ''} · 채운 카드 열린 ${w.open ?? '?'}(schedule_varies 참 ${w.open_true ?? '?'} · NULL ${w.open_null ?? '?'}) · 전체 ${w.all ?? '?'}`,
+      'ℹ️ 기록 — 어긋남 0 이 정상(get_announcements_deduped winner_announce_date: LH 대표 ∧ schedule_varies = false ∧ 자기 발표일 NULL → NULL) · 어긋나면 RPC CASE 가 빠진 회귀')
   }
   // ⑧-2a″ 분석 뒤 첨부 변경 대기열 빈틈(2026-11-21 · 우편함 「코드·운영 — 첫 묶음」 A (나) · 백로그 「분석 뒤 LH가 공고문을 조용히 바꿔도 …」).
   //    🔴 ⚠️ 경고만이다(이슈를 열지 않는다 · gate.mjs HARD 밖) — 고치는 길이 재확인 회차(루틴 reverify 「첨부 변경」)라 루틴 착수를 막으면 스스로 풀리지 않는다.
@@ -1503,20 +1523,24 @@ try {
 //      「별도 존재」는 따로 ℹ️ unit_note_waitlist 로 센다(스킬 v11.15 전까지 보이게).
 //    🔵 2026-12-08(우편함 「코드·운영 — 12-08 묶음」 ② 5) — unit_note_waitlist 행을 걷었다: 스킬 v11.15 설치(세션 준비 로그 「설치본 v11.15」) ·
 //      분석 묶음 「세대 비고 정리 6회차」(#1480)가 31→0. 되살아남은 이 줄 값 끝 「별도 존재 N행」으로만 본다(같은 질의 · 0이 정상).
+//    🔵 2026-12-08(우편함 「코드·운영 — 12-08 셋째 묶음」 5) — 값 끝 「해석 조각」: V29 낱말 밖의 우리 해석 꼴(「보다 많음 —」 · 대기목적 · 역산 · 검산 · Drive) — 후보 표에서
+//      틀린 걸림이 없던 꼴만(「아님」 3행 중 2 · 「원문」 175행 · 「무관」 2행 중 1 은 원문 문구도 걸려 뺌). 첫 값 29행 · 8공고(V29 셈과 겹침 0) · 본 셈(V29)은 그대로.
 //    열린 카드(목록 RPC 열린 대표 → 같은 제목 키 공고 전부) / 전체 따로. 첫 값 2026-11-12 전체 874행 · 51공고(그중 ⚠️ 815) · 열린 카드 1행 · 1공고.
 try {
   const [x] = await sqlRead(`with op as materialized (select x.announcement_id rep, public.announcement_dedup_key(a.title) k from public.get_announcements_deduped() x
         join public.announcements a on a.announcement_id = x.announcement_id where x.apply_end >= (now() at time zone 'Asia/Seoul')::date),
       g as materialized (select distinct a.announcement_id aid from op join public.announcements a on public.announcement_dedup_key(a.title) = op.k),
       t as (select h.announcement_id, regexp_replace(h.extra_note, '확인해\\s*주세요', '', 'g') ~ '⚠️|표기\\s*주의|확인|추정|임의|반영|유지' hit, h.extra_note ~ '⚠️' warn,
-                h.extra_note ~ '별도\\s*존재' byeol, (g.aid is not null) op
+                h.extra_note ~ '별도\\s*존재' byeol, (g.aid is not null) op,
+                h.extra_note ~ '보다\\s*많음\\s*[—–]|대기\\s*목적|역산|검산|Drive|드라이브' frag
               from public.housing_units h left join g on g.aid = h.announcement_id where h.extra_note is not null)
     select json_build_object('all', count(*) filter (where hit), 'all_ann', count(distinct announcement_id) filter (where hit), 'warn', count(*) filter (where warn),
       'open', count(*) filter (where hit and op), 'open_ann', count(distinct announcement_id) filter (where hit and op),
-      'byeol', count(*) filter (where byeol), 'byeol_ann', count(distinct announcement_id) filter (where byeol)) j from t`)
+      'byeol', count(*) filter (where byeol), 'byeol_ann', count(distinct announcement_id) filter (where byeol),
+      'frag', count(*) filter (where frag), 'frag_ann', count(distinct announcement_id) filter (where frag), 'frag_open', count(*) filter (where frag and op)) j from t`)
   const c = x.j
   add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 표기 주의·확인·추정·임의·반영·유지 — V29 와 같은 셈) — 정보', 'info',
-    `열린 카드 ${c.open}행 · ${c.open_ann}공고 / 전체 ${c.all}행 · ${c.all_ann}공고(⚠️ ${c.warn}) · 별도 존재 ${c.byeol}행${c.byeol ? ' · ' + c.byeol_ann + '공고' : ''}`,
+    `열린 카드 ${c.open}행 · ${c.open_ann}공고 / 전체 ${c.all}행 · ${c.all_ann}공고(⚠️ ${c.warn}) · 별도 존재 ${c.byeol}행${c.byeol ? ' · ' + c.byeol_ann + '공고' : ''} · 해석 조각 ${c.frag}행 · ${c.frag_ann}공고(열린 카드 ${c.frag_open}행)`,
     '정보 — 판정하지 않는다 · extra_note 낱말 셈(「확인해 주세요」는 빼고 봄 · 「별도 존재」는 V29 밖이라 끝에 따로 — 0이 정상 · 2026-12-07 31·11 → #1480 0 · 옛 unit_note_waitlist 행 2026-12-08 걷음) · 열린 카드 = 목록 RPC 열린 대표의 같은 제목 키 공고 · 첫 값 2026-11-12 1 · 1 / 874 · 51 · V29 맞춤 2026-12-07 전 39 → 후 0')
 } catch (e) {
   add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 표기 주의·확인·추정·임의·반영·유지 — V29 와 같은 셈) — 정보', 'info', String(e).slice(0, 200), '세대 표를 읽는다(실패면 ℹ️)')
@@ -1861,7 +1885,7 @@ try {
   const ex = new Set(JSON.parse(readFileSync(new URL('./round-gap.json', import.meta.url), 'utf8')).excluded.map(e => e.id))
   const j = judgeRoundGap(x.j || [], ex)
   add('round_gap_same_site', '열린 카드 회차 고리 밖 같은 단지 닫힌 미분석(셈)', 'info', j.value,
-    'ℹ️ 숫자만(판정 0 · 안 멈춤) — 열린 대표 세대 단지명(3자 이상) → 같은 시·도 닫힌 대표 · 묶음 분석 0 · 제목에 단지명 · 대상 = 짝 마감 > 오늘+7 ∧ 고리 밖(분석 묶음 국면 C 몫) · 예외 round-gap.json · 기준선 2026-11-25 대상 0 · 임박 10 · 예외 4')
+    'ℹ️ 숫자만(판정 0 · 안 멈춤) — 열린 대표 세대 단지명(3자 이상) → 같은 시·도 닫힌 대표 · 묶음 분석 0 · 제목에 단지명 · 대상 = 짝 마감 > 오늘+7 ∧ 고리 밖(분석 묶음 국면 C 몫) · 예외 round-gap.json · 짝 표준 유형이 다르면 「다른 유형」(셈 밖 · 2026-12-08 …19869 영구 ↔ …21167 공공) · 기준선 2026-11-25 대상 0 · 임박 10 · 예외 4')
 } catch (e) {
   add('round_gap_same_site', '열린 카드 회차 고리 밖 같은 단지 닫힌 미분석(셈)', 'info', `못 셈(${String(e).slice(0, 160)})`, 'ℹ️ 숫자만 — 못 세도 판정 0')
 }
@@ -2541,6 +2565,59 @@ try {
 
 if (process.env.SIMULATE === 'fail') add('simulate', '실패 흉내(수동 입력 simulate=fail) — 안 멈추는 실패', 'fail', '시험', '알림 경로 확인용 — 평소에는 없다 · 라벨 health-ops-soft')
 // 🔵 2026-10-15(관문 항목별 4) — 멈추는 실패 흉내: gate.mjs HARD 의 simulate_hard → 라벨 health-ops.
+// [stale_trigger · notion_doc_dates] 낡은 트리거 · 현행 문서 날짜 절(2026-12-08 · 우편함 「코드·운영 — 12-08 셋째 묶음」 2·3) — notion-stale.mjs.
+//    ℹ️ 셈만(판정 0 · HARD 밖) · Notion 은 읽기만 · 하루 한 번(KST 09:2x 실행 — UTC 0시 30분 전) · 문서 날짜 절은 그중 월요일만(블록 약 260번 · 약 100초).
+//    NOTION_FORCE=1 이면 시각과 무관하게 둘 다(가지 시험). 토큰 NOTION_TOKEN(Actions Secret)이 없으면 「못 셈」 ℹ️ 한 줄.
+//    전체 목록은 실행 요약(GITHUB_STEP_SUMMARY)에만 — 값에는 수와 앞 10개.
+{
+  const force = process.env.NOTION_FORCE === '1'
+  const daily = force || (hourUtc === 0 && minuteUtc < 30)
+  const weekly = force || (daily && now.getUTCDay() === 1)
+  const tok = process.env.NOTION_TOKEN
+  const today = new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 10)
+  const summary = lines => { if (process.env.GITHUB_STEP_SUMMARY) try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n') } catch {} }
+  if (daily && !tok) add('stale_trigger', '낡은 트리거(백로그 — 우편 검증 완료 · PR 병합 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만)', 'info', '못 셈 — NOTION_TOKEN 없음(Actions Secret 추가는 다운님 손)', 'ℹ️ 셈만 — 토큰이 생기면 다음 날 09:2x 실행부터')
+  else if (daily) {
+    const nc = notionClient(tok)
+    try {
+      const b = await nc.queryAll(BACKLOG_DB)
+      if (b.status !== 200) throw new Error(`백로그 질의 ${b.status}`)
+      const m = await nc.queryAll(MAILBOX_DB)
+      const mail = m.status === 200 ? new Map(m.rows.map(r => [r.id.replace(/-/g, '').slice(0, 20), r.properties?.['상태']?.select?.name || ''])) : null
+      const plain = p => (p?.rich_text || []).map(t => t.plain_text).join('')
+      const live = b.rows.filter(r => r.properties?.['상태']?.select?.name !== '종결')
+      const nums = [...new Set(live.flatMap(r => prsIn(plain(r.properties['재검토 트리거']) + '\n' + plain(r.properties['다음 행동']))))]
+      const gh = process.env.GH_TOKEN ? await mergedSet(nums, process.env.GH_TOKEN, process.env.GITHUB_REPOSITORY || 'dauntown96/zipfit') : { merged: new Set(), fail: nums.length }
+      const j = judgeStale(b.rows, { today, mail, merged: gh.merged })
+      add('stale_trigger', '낡은 트리거(백로그 — 우편 검증 완료 · PR 병합 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만)', 'info',
+        staleValue(j, !!mail, live.length) + (gh.fail ? ` · PR 못 읽음 ${gh.fail}` : ''),
+        'ℹ️ 셈만(판정 0 · Notion 쓰기 0) — 종결 아닌 행 · 우편 id = 글 속 20자 hex(우편함 DB 상태 「검증 완료」) · PR = 「#」 세 자리 이상 · 날짜 = 「트리거 날짜」 또는 「재검토 트리거」 글 날짜가 모두 오늘(KST) 앞 · 런칭 뒤만 = 「런칭 직후/뒤」 ∧ 날짜·PR·우편 id 없음 · 전체 목록 = 실행 요약 · 첫 값 2026-12-08')
+      summary(['### 낡은 트리거 — 전체 목록', '', '| 항목 | 상태 | 걸린 꼴 | 근거 |', '|---|---|---|---|',
+        ...j.items.map(o => `| [${o.title.replace(/\|/g, '/')}](${o.url}) | ${o.state} | ${o.kinds.map(k => KIND_NAME[k]).join(' + ')} | ${o.why.replace(/\|/g, '/')} |`), ''])
+    } catch (e) {
+      add('stale_trigger', '낡은 트리거(백로그 — 우편 검증 완료 · PR 병합 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만)', 'info', `못 셈(${String(e).slice(0, 160)})`, 'ℹ️ 셈만 — 못 세도 판정 0')
+    }
+    if (weekly) try {
+      const base = JSON.parse(readFileSync(new URL('./notion-doc-size.json', import.meta.url), 'utf8')).chars || {}
+      const res = [], unread = []
+      for (const [name, id] of DOC_PAGES) {
+        const a = await nc.blocksOf(id)
+        if (a.status !== 200) { unread.push(`${name}(${a.status})`); continue }
+        res.push(docFindings(name, a.blocks, base[name]))
+        if (name === '⑩') for (const [t, cid] of a.childPages) { const c = await nc.blocksOf(cid); if (c.status === 200) res.push(docFindings(t.split(' ')[0], c.blocks, base[t.split(' ')[0]])) }
+      }
+      const dated = res.filter(r => r.dated.length), rev = res.filter(r => r.rev.length), jump = res.filter(r => r.jump)
+      add('notion_doc_dates', '현행 문서 날짜 절(L0·L1·매뉴얼 ②~⑦⑨⑩⑪ — 「YYYY-MM-DD」 제목 · 개정 이력 · 글자 수 급증)', 'info',
+        `날짜 제목 ${dated.reduce((a, r) => a + r.dated.length, 0)}(${dated.map(r => r.name).join('·') || '없음'}) · 개정 이력 ${rev.length}(${rev.map(r => r.name).join('·') || '없음'}) · 급증 ${jump.length}(${jump.map(r => `${r.name} ${r.base}→${r.chars}`).join('·') || '없음'}) · 읽은 문서 ${res.length}${unread.length ? ` · 못 읽음 ${unread.join('·')}(통합 연결 밖)` : ''}`,
+        'ℹ️ 셈만(판정 0 · Notion 쓰기 0 · 월요일 09:2x만) — 제목 블록이 날짜로 시작 · 제목에 「개정 이력」 · 글자 수 > 기준(.github/health/notion-doc-size.json) × 1.3 · 백로그 3f38aaa7e15581979f5d · 첫 값 2026-12-08')
+      summary(['### 현행 문서 날짜 절', '', '| 문서 | 글자 | 기준 | 날짜 제목 | 개정 이력 |', '|---|---|---|---|---|',
+        ...res.map(r => `| ${r.name} | ${r.chars} | ${r.base ?? '-'} | ${r.dated.join(' / ').replace(/\|/g, '/') || 0} | ${r.rev.length} |`), ''])
+    } catch (e) {
+      add('notion_doc_dates', '현행 문서 날짜 절(L0·L1·매뉴얼 ②~⑦⑨⑩⑪ — 「YYYY-MM-DD」 제목 · 개정 이력 · 글자 수 급증)', 'info', `못 셈(${String(e).slice(0, 160)})`, 'ℹ️ 셈만 — 못 세도 판정 0')
+    }
+  }
+}
+
 if (process.env.SIMULATE === 'fail_hard') add('simulate_hard', '실패 흉내(수동 입력 simulate=fail_hard) — 멈추는 실패', 'fail', '시험', '관문 시험용 — 평소에는 없다 · 라벨 health-ops')
 // 🔵 2026-10-08(우편함 「운영 기반 묶음」 4) — notify: 실제 장치와 같은 경로(github-actions 봇 · 라벨 health-ops)로 시험 이슈를 연다 · 다음 통과 실행이 닫는다.
 if (process.env.SIMULATE === 'notify') add('simulate', '시험 — 알림 확인(수동 입력 simulate=notify)', 'fail', '다운님 휴대폰 알림 확인용', '알림 경로 확인용 — 다음 통과 실행이 이 이슈를 닫는다')

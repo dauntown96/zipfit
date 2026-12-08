@@ -272,6 +272,16 @@
    "why": "목록 RPC 가 로그인 사용자로 부를 때 같은 몫 목록(위와 같다) · search_path 고정"
   },
   {
+   "key": "anon_security_definer_function_executable_public_listing_analysis_done_ids_",
+   "kind": "intended",
+   "why": "목록 RPC get_announcements_deduped 가 anon 으로 부르는 완료 분석 공고 id 목록(rpc/listing_analysis_done_ids · 2026-12-08 넷째 · 칸 analysis_done) · announcement_analysis(anon GRANT 0)에서 공고 id 만 낸다 — 상태 글자·pending_fields·메모 없음 · 개인정보 없음 · search_path 고정"
+  },
+  {
+   "key": "authenticated_security_definer_function_executable_public_listing_analysis_done_ids_",
+   "kind": "intended",
+   "why": "목록 RPC 가 로그인 사용자로 부를 때 같은 id 목록(위와 같다) · search_path 고정"
+  },
+  {
    "key": "authenticated_security_definer_function_executable_public_ops_is_admin_",
    "kind": "intended",
    "why": "설정 탭 「운영」 구역을 그릴지(참/거짓 하나 · auth.uid() ∈ zipfit_ops.admins · 인자 없음 · 2026-10-16) · anon 닫힘 · search_path 고정"

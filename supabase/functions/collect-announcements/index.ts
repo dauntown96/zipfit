@@ -98,7 +98,7 @@ type SplScdlItem = {
   UST_ACP_ST_DTTM?: string; UST_ACP_CLSG_DTTM?: string
   SBD_LGO_NM?: string   // 단지명 — 일정 원소가 어느 단지 것인가(2026-10-14 scheduleVariesOf)
 }
-type EtcInfoItem = { ETC_CTS?: string; CRC_RSN?: string }
+type EtcInfoItem = { ETC_CTS?: string; CRC_RSN?: string; LSTR_CTS?: string }
 type AhflInfoItem = { AHFL_URL?: string; SL_PAN_AHFL_DS_CD_NM?: string; CMN_AHFL_NM?: string }
 type MyHomeItem = Record<string, string | number | null>
 
@@ -988,6 +988,8 @@ async function collect() {
         lhDetailOk++
         detailRows.push({
           ...mapLHRow(n, r.sbds, r.scdls, r.ahflInfo),
+          // 🔵 2026-12-08(다섯째 덧 ⑥) — 상세 dsEtcInfo 첫 원소의 「임대기간」 원문(앞뒤 공백만 걷음 · 없으면 NULL 로 덮음).
+          lease_term_text: san(r.etcInfo?.LSTR_CTS),
           detail_fetch_fail_count: 0,
           detail_fetch_last_attempt: new Date().toISOString(),
         })
@@ -1036,6 +1038,8 @@ async function collect() {
         slowRetryOk++
         detailRows.push({
           ...mapLHRow(n, r.sbds, r.scdls, r.ahflInfo),
+          // 🔵 2026-12-08(다섯째 덧 ⑥) — 상세 dsEtcInfo 첫 원소의 「임대기간」 원문(앞뒤 공백만 걷음 · 없으면 NULL 로 덮음).
+          lease_term_text: san(r.etcInfo?.LSTR_CTS),
           detail_fetch_fail_count: 0,
           detail_fetch_last_attempt: new Date().toISOString(),
         })
@@ -1371,6 +1375,10 @@ async function probeDetail(item: NoticeItem): Promise<Record<string, unknown>> {
     ds_spl_scdl_count: scdl.length,
     ds_spl_scdl: scdl.slice(0, PROBE_MAX_ELEMENTS),
     ds_etc_info_count: etc.length,
+    // 🔵 2026-12-08(다섯째 덧 ⑥) — dsEtcInfo 칸 이름과 값 앞 200자(LSTR_CTS 등 어떤 칸이 오는지 보려고).
+    ds_etc_info_keys: etc.length ? Object.keys(etc[0]) : [],
+    ds_etc_info_head: etc.slice(0, PROBE_MAX_ELEMENTS).map(e =>
+      Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v == null ? v : String(v).slice(0, 200)]))),
     ds_ahfl_info_count: ahfl.length,
     ds_sbd_ahfl_count: sbdAhfl.length,
     ds_sbd_ahfl: sbdAhfl.slice(0, PROBE_MAX_ELEMENTS),
