@@ -9,16 +9,18 @@ AS $function$
 --   ① 시도 기록 complex_geo_attempts 한 행(주소마다 하나 · 다시 시도하면 덮고 tries + 1).
 --   ② picked 면 complex_geo 한 행(source juso · 있으면 그대로 — 사람·소급 행을 덮지 않는다) · 좌표가 한국 범위(위도 33~39 · 경도 124~132) 밖이면 좌표 칸 비움.
 --   ③ 새 행이 생겼으면 그 주소의 세대 행 공고로 complex_link_announcements(둘째 키가 잇는다).
+-- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 다섯째」 1·2) — p.keyword · p.rule_ver 를 시도 기록에 남긴다 · 키(matched_from)는 btrim(주소) · 세대 행 비교도 btrim.
 -- 🔴 세대 행 주소(원문)는 건드리지 않는다 · 세대 행에 없는 주소는 받지 않는다.
 declare
-  v_addr text := p->>'address'; v_out text := p->>'outcome'; v_row jsonb := p->'row'; v_ids text[]; n int := 0; v_link jsonb;
+  v_addr text := btrim(p->>'address'); v_out text := p->>'outcome'; v_row jsonb := p->'row'; v_ids text[]; n int := 0; v_link jsonb;
   v_lat double precision; v_lng double precision; v_ok boolean;
 begin
   if v_addr is null or v_out is null or v_out not in ('picked', 'multi', 'none', 'error') then raise exception 'complex_geo_put: address · outcome(picked|multi|none|error)'; end if;
-  if not exists (select 1 from public.housing_units h where h.address = v_addr) then raise exception 'complex_geo_put: 세대 행에 없는 주소'; end if;
-  insert into public.complex_geo_attempts (matched_from, outcome, candidates, note)
-  values (v_addr, v_out, p->'candidates', left(p->>'note', 500))
+  if not exists (select 1 from public.housing_units h where btrim(h.address) = v_addr) then raise exception 'complex_geo_put: 세대 행에 없는 주소'; end if;
+  insert into public.complex_geo_attempts (matched_from, outcome, candidates, note, keyword, rule_ver)
+  values (v_addr, v_out, p->'candidates', left(p->>'note', 500), nullif(btrim(p->>'keyword'), ''), nullif(btrim(p->>'rule_ver'), ''))
   on conflict (matched_from) do update set outcome = excluded.outcome, candidates = excluded.candidates, note = excluded.note,
+                                           keyword = excluded.keyword, rule_ver = excluded.rule_ver,
                                            tries = public.complex_geo_attempts.tries + 1, tried_at = now();
   if v_out = 'picked' then
     if v_row is null or nullif(btrim(v_row->>'road_address'), '') is null then raise exception 'complex_geo_put: picked 인데 road_address 없음'; end if;
@@ -33,7 +35,7 @@ begin
     on conflict (matched_from) do nothing;
     get diagnostics n = row_count;
     if n > 0 then
-      v_ids := array(select distinct h.announcement_id from public.housing_units h where h.address = v_addr and h.announcement_id is not null);
+      v_ids := array(select distinct h.announcement_id from public.housing_units h where btrim(h.address) = v_addr and h.announcement_id is not null);
       if cardinality(v_ids) > 0 then v_link := public.complex_link_announcements(v_ids); end if;
     end if;
   end if;

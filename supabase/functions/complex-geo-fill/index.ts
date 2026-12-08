@@ -91,21 +91,22 @@ const bldhub = async (j: JusoRow): Promise<string[]> => {
   return arr.map((x: Record<string, string>) => x.newPlatPlc).filter(Boolean)
 }
 
-type Target = { address: string; names: string[]; ann_ids: string[] }
+type Target = { address: string; names: string[]; ann_ids: string[]; rule_ver?: string }
 type Outcome = { address: string; outcome: 'picked' | 'multi' | 'none' | 'error'; how?: string; total?: number; exact?: number
   candidates?: Array<Record<string, unknown>>; row?: Record<string, unknown>; note?: string; ann_ids: string[] }
 
 const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ') + ' KST'
 
 const solve = async (t: Target): Promise<Outcome> => {
-  const base = { address: t.address, ann_ids: t.ann_ids }
+  // 🔵 2026-12-08(우편함 「코드·운영 — 12-08 다섯째」 1) — 시도 기록에 키워드(마지막으로 부른 것)·규칙 판(대상 함수가 준 complex_geo_rule_ver())을 남긴다.
+  const base: { address: string; ann_ids: string[]; keyword?: string; rule_ver?: string } = { address: t.address, ann_ids: t.ann_ids, rule_ver: t.rule_ver }
   try {
-    let kw = keywordOf(t.address)
+    let kw = keywordOf(t.address); base.keyword = kw
     let rows = await search(kw)
     let ex = exactCandidates(t.address, kw, rows)
     if (!ex.length) {
       const kw2 = keywordWithoutBadSido(kw)
-      if (kw2) { kw = kw2; rows = await search(kw); ex = exactCandidates(t.address, kw, rows) }
+      if (kw2) { kw = kw2; base.keyword = kw; rows = await search(kw); ex = exactCandidates(t.address, kw, rows) }
     }
     const brief = (j: JusoRow) => ({ roadAddr: j.roadAddr, bdNm: j.bdNm || null, jibunAddr: j.jibunAddr })
     if (!ex.length) return { ...base, outcome: 'none', total: rows.length, exact: 0, candidates: rows.slice(0, 5).map(brief), note: `juso 정확 결과 0(결과 ${rows.length}) · 키워드 「${kw}」` }
@@ -145,10 +146,11 @@ const solve = async (t: Target): Promise<Outcome> => {
 type CTarget = { complex_id: number; address: string; sido_nm: string | null; sigungu_nm: string | null; road_key: string; names: string[] }
 type Refill = { id: number; adm_cd: string; rn_mgt_sn: string; udrt_yn: string | null; buld_mnnm: number; buld_slno: number | null }
 
-const solveComplex = async (t: CTarget): Promise<Record<string, unknown>> => {
-  const base = { kind: 'complex', complex_id: t.complex_id, address: t.address }
+const solveComplex = async (t: CTarget, ruleVer?: string): Promise<Record<string, unknown>> => {
+  // 🔵 2026-12-08(다섯째 1) — keyword · rule_ver 를 put 으로(put 은 거울 complex_geo_keyword 와 다르면 거울 값을 남기고 note 에 적는다).
+  const kw = keywordOfComplex(t.sido_nm, t.sigungu_nm, t.road_key)
+  const base = { kind: 'complex', complex_id: t.complex_id, address: t.address, keyword: kw, rule_ver: ruleVer }
   try {
-    const kw = keywordOfComplex(t.sido_nm, t.sigungu_nm, t.road_key)
     const rows = await search(kw)
     const ex = exactCandidates(kw, kw, rows)
     const brief = (j: JusoRow) => ({ roadAddr: j.roadAddr, bdNm: j.bdNm || null, jibunAddr: j.jibunAddr })
@@ -198,9 +200,9 @@ const runComplex = async (write: boolean) => {
   const t0 = Date.now()
   const { data, error } = await supabase.rpc('complex_geo_complex_targets', { p_limit: COMPLEX_PER_RUN })
   if (error) return { ok: false, error: `targets: ${error.message}` }
-  const d = (data ?? {}) as { mem_ok?: boolean; mem_available_mb?: number | null; refill?: Refill[]; complexes?: CTarget[] }
+  const d = (data ?? {}) as { mem_ok?: boolean; mem_available_mb?: number | null; rule_ver?: string; refill?: Refill[]; complexes?: CTarget[] }
   const jobs: Array<() => Promise<Record<string, unknown>>> = [
-    ...(d.refill ?? []).map(r => () => solveRefill(r)), ...(d.complexes ?? []).map(c => () => solveComplex(c))]
+    ...(d.refill ?? []).map(r => () => solveRefill(r)), ...(d.complexes ?? []).map(c => () => solveComplex(c, d.rule_ver))]
   const out: Array<Record<string, unknown>> = []; const tally: Record<string, number> = {}; let stopped: string | null = d.mem_ok === false ? 'mem' : null
   for (const job of jobs) {
     if (stopped) break
