@@ -1664,13 +1664,18 @@ html[data-ui="d3"] #zf3NoticeHead .zf3-stats{margin-bottom:4px}
 /* ⑤ ★ 희망 조건 칩 — 유형 칩과 같은 꼴 · 별은 경고색 아닌 잉크 */
 html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-tq-mine{font-weight:700}
 html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-tq-mine span{font-size:var(--t-body);line-height:1}
-/* 🧪 2026-12-08 시안 판 A ① — 기관 바로가기(?org=row 둘째 줄 · ?org=type 유형 줄 끝) · 칩 꼴은 유형 칩 그대로 · 머리 「기관」·가름 줄만 새로 */
-html[data-ui="d3"] #zf3NoticeHead .zf3-oq{margin-top:0}
-.zf3-oq-h{flex:none;display:inline-flex;align-items:center;padding:0 2px 0 0;font-size:var(--t-xs);font-weight:700;color:var(--ink-3)}
+/* 🔵 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 ① · 다운님 판정 14:07 안 2) — 기관 바로가기: 유형 줄 끝에 가름 줄 + 기관 칩 다섯 · 칩 꼴은 유형 칩 그대로
+   칩마다 누르면 나오는 수(「SH 3」) · 0이면 흐리게(누를 수는 있다 — 0건 화면이 「빼면 n건」을 안내) */
+html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-oq-b b{margin-left:3px;font-weight:600;color:var(--ink-3)}
+html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-oq-b.zf3-oq-0:not([aria-pressed="true"]){opacity:.45}
 .zf3-oq-sep{flex:none;align-self:center;width:1px;height:18px;margin:0 var(--sp-1);background:var(--line)}
-/* 🧪 2026-12-08 시안 판 A ② 밀도 안 C — 1200+ 상세 패널: 부가 단추 줄(원문 보기 · 공유 · 저장)을 패널 아래에 붙은 바로(?dens=c) · 390은 아래 탭과 두 겹이라 그대로 */
+/* 🔵 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 ② 밀도 안 C · 다운님 판정 14:07) — 1200+ 상세 패널: 부가 단추(원문 보기 · 공유 · 저장)를 패널 아래에 붙은 바로 · 바 위 경계선 + 옅은 그림자
+   「AI 정리」 표지는 바에 두지 않고 위 머리(종전 단추 줄 자리 order 1)에 따로 남긴다(.zf-ai-top) · 390은 아래 탭과 두 겹이라 그대로 */
+.zf-ai-top{display:none}
 @media (min-width:1200px){
-  html.zf12.zf-dc[data-ui="d3"] body:has(#main2:not(.hidden)) #notice-list .zf12-card.zf3-open > [id^="ncard-"] > div.zf-dact{order:99;position:sticky;bottom:-16px;z-index:2;margin:var(--sp-3) -16px -16px!important;padding:var(--sp-2) 16px;background:var(--paper);border-top:1px solid var(--line-2);box-shadow:0 -6px 12px -10px rgba(0,0,0,.25)}
+  html.zf12[data-ui="d3"] body:has(#main2:not(.hidden)) #notice-list .zf12-card.zf3-open > [id^="ncard-"] > .zf-ai-top{display:inline-flex;order:1;align-self:flex-start;margin:0 0 var(--sp-3)}
+  html.zf12[data-ui="d3"] body:has(#main2:not(.hidden)) #notice-list .zf12-card.zf3-open > [id^="ncard-"] > div.zf-dact > .zf-ai-tag{display:none}
+  html.zf12[data-ui="d3"] body:has(#main2:not(.hidden)) #notice-list .zf12-card.zf3-open > [id^="ncard-"] > div.zf-dact{order:99;position:sticky;bottom:-16px;z-index:2;margin:var(--sp-3) -16px -16px!important;padding:var(--sp-2) 16px;background:var(--paper);border-top:1px solid var(--line-2);box-shadow:0 -6px 12px -10px rgba(0,0,0,.25)}
 }
 /* ⑥ 완화 공고 재계약 — 「🔓 자격완화」 칩 줄 아래 한 줄 머리 · 펼치면 원문 전문(정책 행 그대로) */
 .zf-relax-re{margin:6px 0 8px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--paper)}
@@ -2383,10 +2388,9 @@ let activeNoticeTarget = null;
 //    규칙 한 벌: LH(「LH」·한국토지주택공사) · SH(서울주택도시(개발)공사) · GH(경기주택도시공사) · 이름에 「공사」 = 지방공사 · 그 밖(시·재단·공단 …) = 그 외.
 //    예외 한 줄 ZF_ORG_OTHER_EX — 이름에 「공사」가 있어도 주택 공급 지방공사가 아닌 곳(한국자산관리공사). 새 기관은 규칙으로 저절로 칸이 정해진다.
 let activeNoticeOrg = null;
-// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」) — 시안 스위치(주소 ?org=row|type · ?dens=c). 값이 없으면 화면은 종전 그대로 · 판정 뒤 고른 꼴만 남기고 걷는다.
-const ZF_DRAFT = (() => { try{ const q = new URLSearchParams(location.search); const g = k => q.get(k) || ''; return { org: g('org'), dens: g('dens'), mvin: g('mvin'), re: g('re'), pref: g('pref'), mail: g('mail'), past: g('past'), cn: g('cn'), amt: g('amt'), post: g('post'), cv: g('cv') }; }catch(e){ return { org: '', dens: '', mvin: '', re: '', pref: '', mail: '', past: '', cn: '', amt: '', post: '', cv: '' }; } })();
+// 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 덧 ④⑤) — 시안 스위치(주소 ?mvin=raw|hide · ?re=a|a2). 값이 없으면 화면은 종전 그대로 · 판정 뒤 고른 꼴만 남기고 걷는다(①② 기관 바로가기 · 밀도 안 C는 12-08 14:07 판정으로 기본이 됨).
+const ZF_DRAFT = (() => { try{ const q = new URLSearchParams(location.search); const g = k => q.get(k) || ''; return { mvin: g('mvin'), re: g('re'), pref: g('pref'), mail: g('mail'), past: g('past'), cn: g('cn'), amt: g('amt'), post: g('post'), cv: g('cv') }; }catch(e){ return { mvin: '', re: '', pref: '', mail: '', past: '', cn: '', amt: '', post: '', cv: '' }; } })();
 // 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」) — ?pref=dev 화면 설정 두 층 · ?mail=1 알림 이메일 지우기 · ?past=r|n 다른 회차 접기 · ?cn=1 조건 칩 「빼면 +n」 · ?amt=1 금액 → 세대 칸 · ?post=a|b 카드 게시 시각 · ?cv=1 전환 계산기
-if(ZF_DRAFT.dens === 'c') document.documentElement.classList.add('zf-dc');
 const ZF_ORG_CHIPS = ['LH', 'SH', 'GH', '지방공사', '그 외'];
 const ZF_ORG_OTHER_EX = ['한국자산관리공사'];
 function zfOrgBucket(n){
@@ -7151,6 +7155,7 @@ function zfNoticeCardHtml(n, idx){
             ${detailRows.map(([k,v])=>`<div${ZF_DCELL_DATE.test(k)?` class="zf-dcell-date${k==='접수기간'?' zf-dcell-apply':''}"`:''} style="font-size:12px"><span style="color:var(--ink-3)">${k}</span><br><span style="color:#333;font-weight:500">${v}</span></div>`).join('')}
           </div>
           ${zfPlacesLine(n['region_names'], n['announcement_id'])}
+          ${zfSafeUrl(n['공고URL'])?'<span class="zf-ai-lbl zf-ai-tag zf-ai-top">AI 정리</span>':''}
           <div class="zf-dact" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             ${zfSafeUrl(n['공고URL'])?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(n['공고URL'])}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block">원문 보기 →</a>`:''}
             ${shareBtn}
@@ -17279,20 +17284,33 @@ function zf3TypeRow(){
   // 🔵 2026-11-19(디자인 2차 2단계 2 · 1단계 회신 ⑦ 1) — 맨 앞 「★ 희망 조건」: 로그인 + 희망 조건(지역·유형·최대 보증금 중 하나)이 있을 때만 그린다(빈 칩 0).
   //    누르면 지금 목록을 종전 zf3Mine 으로 거른다(새 판정 0 · 걸린 조건 칩 「★ 희망 조건」 ✕로도 뺀다).
   const mine = zf3Prefs() ? `<button type="button" class="zf3-tq-mine" data-act="mine" aria-pressed="${zf3MineOn}" title="희망 지역·유형·보증금에 맞는 공고만 — 자격 판정은 아니에요"><span aria-hidden="true">★</span>희망 조건</button>` : '';
-  // 🧪 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 ①) — 공급 기관 바로가기 시안 둘(?org=row 둘째 줄 · ?org=type 유형 줄 끝에 잇기) · 값 없으면 종전 그대로.
-  const org = ZF_DRAFT.org === 'type' ? zf3OrgBtns(true) : '';
-  const orgRow = ZF_DRAFT.org === 'row' ? `<div class="zf3-tq zf3-oq" role="group" aria-label="공급 기관 바로가기"><span class="zf3-oq-h">기관</span>${zf3OrgBtns(false)}</div>` : '';
-  if(chips.length < 2 && !mine) return orgRow;
-  if(chips.length < 2) return `<div class="zf3-tq" role="group" aria-label="공급 유형 바로가기">${mine}${org}</div>` + orgRow;
+  // 🔵 2026-12-08(우편함 「표시층 — 당긴 시안 판 A」 ① · 다운님 판정 14:07 안 2) — 유형 줄 끝에 공급 기관 바로가기(가름 줄 + 칩 다섯 · 높이 0 더함).
+  if(chips.length < 2) return `<div class="zf3-tq" role="group" aria-label="공급 유형 바로가기">${mine}${zf3OrgBtns(!!mine)}</div>`;
   return `<div class="zf3-tq more" role="group" aria-label="공급 유형 바로가기">` + mine + chips.map(c => {
     const v = c.dataset.value || '', on = c.classList.contains('sel'), t = c.textContent.trim();
     const ln = v ? zf3LineOf(t)[0] : '';
     return `<button type="button" data-act="type" data-v="${zfAttr(v)}" aria-pressed="${on}"${ln ? ` style="--ln:var(--ln-${ln})"` : ''}>${ln ? '<i aria-hidden="true"></i>' : ''}${escapeHtml(t)}</button>`;
-  }).join('') + org + `</div>` + orgRow;
+  }).join('') + zf3OrgBtns(true) + `</div>`;
 }
-// 🧪 시안 — 기관 칩(필터 시트 「공급 기관」 칩과 같은 상태 activeNoticeOrg · 거름 규칙 zfOrgBucket 그대로 · 새 판정 0)
+// 기관 칩 — 필터 시트 「공급 기관」 칩과 같은 상태 activeNoticeOrg · 거름 규칙 zfOrgBucket 그대로 · 새 판정 0.
+// 숫자 = 그 칩을 누르면 나오는 건수(기관 조건만 뺀 지금 목록 — 상태·대상·검색·마감 숨김은 목록과 같은 술어 · 지역·유형은 이미 서버가 거른 noticeData).
+function zf3OrgCounts(){
+  const c = Object.fromEntries(ZF_ORG_CHIPS.map(v => [v, 0]));
+  if(!Array.isArray(noticeData)) return c;
+  const save = activeNoticeOrg;
+  try{
+    activeNoticeOrg = null;
+    const hide = document.getElementById('hideClosedChk')?.checked;
+    let base = (hide && !activeNoticeStatus) ? noticeData.filter(x => !isHiddenAsClosed(x)) : noticeData;
+    if(activeNoticeStatus) base = base.filter(x => noticeStateLabel(x) === activeNoticeStatus);
+    applyNoticeSubFilters(base).forEach(n => { const b = zfOrgBucket(n); if(b in c) c[b]++; });
+  }catch(e){}
+  finally{ activeNoticeOrg = save; }
+  return c;
+}
 function zf3OrgBtns(sep){
-  return (sep ? '<span class="zf3-oq-sep" aria-hidden="true"></span>' : '') + ZF_ORG_CHIPS.map(v => `<button type="button" class="zf3-oq-b" data-act="org" data-v="${zfAttr(v)}" aria-pressed="${activeNoticeOrg === v}">${escapeHtml(v)}</button>`).join('');
+  const c = zf3OrgCounts();
+  return (sep ? '<span class="zf3-oq-sep" aria-hidden="true"></span>' : '') + ZF_ORG_CHIPS.map(v => `<button type="button" class="zf3-oq-b${c[v] ? '' : ' zf3-oq-0'}" data-act="org" data-v="${zfAttr(v)}" aria-pressed="${activeNoticeOrg === v}" aria-label="기관 ${zfAttr(v)} ${c[v]}건">${escapeHtml(v)}<b>${c[v].toLocaleString()}</b></button>`).join('');
 }
 function zf3StLink(label, st, n){ return `<button type="button" class="zf3-stl${activeNoticeStatus === st ? ' on' : ''}" data-act="st" data-v="${zfAttr(st)}" aria-pressed="${activeNoticeStatus === st}">${label} <b>${Number(n || 0).toLocaleString()}</b></button>`; }
 // 🔵 2026-10-19(우편함 「표시층 — 덧 셋」 ②) — 셈의 모수는 지금 목록(걸린 지역·유형·상태·대상·검색·숨기기·지도 고른 곳을 다 건 뒤 · zf3RenderNoticeHead 의 filtered)이다.
@@ -18032,7 +18050,7 @@ function zf3Init(){
     if(b.dataset.act === 'type'){ const v = b.dataset.v, src = document.getElementById('noticeTypeChips');
       const c = src && (v ? [...src.querySelectorAll('.chip')].find(x => x.dataset.value === v) : src.querySelector('.chip-all'));
       if(c) c.click(); const f = document.querySelector(`#zf3NoticeHead [data-act="type"][data-v="${CSS.escape(v)}"]`); if(f) f.focus(); }
-    else if(b.dataset.act === 'org'){ const v = b.dataset.v; activeNoticeOrg = activeNoticeOrg === v ? null : v; refreshChipSel('noticeOrgChips', activeNoticeOrg); updateFilterToggleBtn(); applyNoticeFiltersAndRender(); const f = document.querySelector(`#zf3NoticeHead [data-act="org"][data-v="${CSS.escape(v)}"]`); if(f) f.focus(); }   // 🧪 시안 판 A ①
+    else if(b.dataset.act === 'org'){ const v = b.dataset.v; activeNoticeOrg = activeNoticeOrg === v ? null : v; refreshChipSel('noticeOrgChips', activeNoticeOrg); updateFilterToggleBtn(); applyNoticeFiltersAndRender(); const f = document.querySelector(`#zf3NoticeHead [data-act="org"][data-v="${CSS.escape(v)}"]`); if(f) f.focus(); }   // 판 A ① 기관 바로가기
     else if(b.dataset.act === 'mine'){ zf3MineOn = !zf3MineOn; applyNoticeFiltersAndRender(); const f = document.querySelector('#zf3NoticeHead [data-act="mine"]'); if(f) f.focus(); }
     else if(b.dataset.act === 'clear') zf3ClearCond(b.dataset.k);
     else if(b.dataset.act === 'sheet') zf3ToggleSheet();
