@@ -197,7 +197,9 @@ async function mapProbe(id: string) {
   const timer = setTimeout(() => ctl.abort(), PAGE_TIMEOUT_MS)
   let html = '', status = 0
   try {
-    const res = await fetch(pageUrlOf({ announcement_id: id, url: null }), { headers: { 'User-Agent': UA }, signal: ctl.signal })
+    // 수집과 같은 주소(announcements.url — aisTpCd 가 실려 있어야 건설형 본문이 온다 · 없으면 panId 로 만든 주소)
+    const { data } = await supabase.from('announcements').select('url').eq('source', 'LH').eq('announcement_id', id).maybeSingle()
+    const res = await fetch(pageUrlOf({ announcement_id: id, url: (data?.url as string | undefined) ?? null }), { headers: { 'User-Agent': UA }, signal: ctl.signal })
     status = res.status; html = await res.text()
   } finally { clearTimeout(timer) }
   const hits: { at: number; key: string; ctx: string }[] = []
