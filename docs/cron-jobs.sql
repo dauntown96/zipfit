@@ -326,7 +326,7 @@ select cron.schedule('zipfit-dictionary-recheck-dispatch', '33 1 * * 2', $cmd$ s
 --   2026-12-01 신설(같은 마이그레이션) — ⑨ 5장 사전 빈칸(dict-gap.yml)을 workflow_dispatch 로(GitHub schedule 은 예비).
 select cron.schedule('zipfit-dict-gap-dispatch', '17 1 * * 1', $cmd$ select public.ops_workflow_dispatch('dict-gap.yml'); $cmd$);
 
--- jobid ? · zipfit-unit-list-state-fill · '43 * * * *' = 매시 43분 · active=true
+-- jobid 86 · zipfit-unit-list-state-fill · '43 * * * *' = 매시 43분 · active=true
 --   2026-12-07 신설(supabase/migrations/2026-12-07_02_unit_list_state_fill.sql) — 세대 목록 상태 칸 넷 채움(완료 계열 ∧ NULL · 지난 2일 바뀐 공고 · 근거 id 끊김 →
 --   unit_list_state_fill · 소급 규칙 그대로 · 값이 같으면 쓰기 0 · 바깥 호출 0). 2026-12-07_03 에서 매일 KST 23:43 → 매시 43분.
 select cron.schedule('zipfit-unit-list-state-fill', '43 * * * *', $cmd$select zipfit_ops.unit_list_state_fill_pending()$cmd$);

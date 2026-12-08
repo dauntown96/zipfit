@@ -21,7 +21,8 @@ export const keywordOf = (addr: string): string => {
   s = s.replace(/,.*$/, '')                                  // 쉼표 뒤(둘째 지번) 버림
   const out: string[] = []
   for (let t of s.split(' ')) {
-    t = t.replace(/번지$/, '')
+    // 🔵 2026-12-08(우편함 「코드·운영 — 12-08 묶음」 ③ 2) — 번지에 붙은 「일원」(「1164-1일원」 · …21116 고흥도양)도 걷는다(종전엔 낱말 「일원」만).
+    t = t.replace(/([0-9])(?:번지)?일원$/, '$1').replace(/번지$/, '')
     if (!t || t === '일원') continue
     if (/^[0-9]+동$/.test(t) || /^[0-9]+호$/.test(t) || /^[0-9]+층$/.test(t)) continue   // 동·호수
     if (out.includes(t)) continue                             // 겹친 낱말
