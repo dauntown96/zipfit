@@ -1503,20 +1503,24 @@ try {
 //      「별도 존재」는 따로 ℹ️ unit_note_waitlist 로 센다(스킬 v11.15 전까지 보이게).
 //    🔵 2026-12-08(우편함 「코드·운영 — 12-08 묶음」 ② 5) — unit_note_waitlist 행을 걷었다: 스킬 v11.15 설치(세션 준비 로그 「설치본 v11.15」) ·
 //      분석 묶음 「세대 비고 정리 6회차」(#1480)가 31→0. 되살아남은 이 줄 값 끝 「별도 존재 N행」으로만 본다(같은 질의 · 0이 정상).
+//    🔵 2026-12-08(우편함 「코드·운영 — 12-08 셋째 묶음」 5) — 값 끝 「해석 조각」: V29 낱말 밖의 우리 해석 꼴(「보다 많음 —」 · 대기목적 · 역산 · 검산 · Drive) — 후보 표에서
+//      틀린 걸림이 없던 꼴만(「아님」 3행 중 2 · 「원문」 175행 · 「무관」 2행 중 1 은 원문 문구도 걸려 뺌). 첫 값 29행 · 8공고(V29 셈과 겹침 0) · 본 셈(V29)은 그대로.
 //    열린 카드(목록 RPC 열린 대표 → 같은 제목 키 공고 전부) / 전체 따로. 첫 값 2026-11-12 전체 874행 · 51공고(그중 ⚠️ 815) · 열린 카드 1행 · 1공고.
 try {
   const [x] = await sqlRead(`with op as materialized (select x.announcement_id rep, public.announcement_dedup_key(a.title) k from public.get_announcements_deduped() x
         join public.announcements a on a.announcement_id = x.announcement_id where x.apply_end >= (now() at time zone 'Asia/Seoul')::date),
       g as materialized (select distinct a.announcement_id aid from op join public.announcements a on public.announcement_dedup_key(a.title) = op.k),
       t as (select h.announcement_id, regexp_replace(h.extra_note, '확인해\\s*주세요', '', 'g') ~ '⚠️|표기\\s*주의|확인|추정|임의|반영|유지' hit, h.extra_note ~ '⚠️' warn,
-                h.extra_note ~ '별도\\s*존재' byeol, (g.aid is not null) op
+                h.extra_note ~ '별도\\s*존재' byeol, (g.aid is not null) op,
+                h.extra_note ~ '보다\\s*많음\\s*[—–]|대기\\s*목적|역산|검산|Drive|드라이브' frag
               from public.housing_units h left join g on g.aid = h.announcement_id where h.extra_note is not null)
     select json_build_object('all', count(*) filter (where hit), 'all_ann', count(distinct announcement_id) filter (where hit), 'warn', count(*) filter (where warn),
       'open', count(*) filter (where hit and op), 'open_ann', count(distinct announcement_id) filter (where hit and op),
-      'byeol', count(*) filter (where byeol), 'byeol_ann', count(distinct announcement_id) filter (where byeol)) j from t`)
+      'byeol', count(*) filter (where byeol), 'byeol_ann', count(distinct announcement_id) filter (where byeol),
+      'frag', count(*) filter (where frag), 'frag_ann', count(distinct announcement_id) filter (where frag), 'frag_open', count(*) filter (where frag and op)) j from t`)
   const c = x.j
   add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 표기 주의·확인·추정·임의·반영·유지 — V29 와 같은 셈) — 정보', 'info',
-    `열린 카드 ${c.open}행 · ${c.open_ann}공고 / 전체 ${c.all}행 · ${c.all_ann}공고(⚠️ ${c.warn}) · 별도 존재 ${c.byeol}행${c.byeol ? ' · ' + c.byeol_ann + '공고' : ''}`,
+    `열린 카드 ${c.open}행 · ${c.open_ann}공고 / 전체 ${c.all}행 · ${c.all_ann}공고(⚠️ ${c.warn}) · 별도 존재 ${c.byeol}행${c.byeol ? ' · ' + c.byeol_ann + '공고' : ''} · 해석 조각 ${c.frag}행 · ${c.frag_ann}공고(열린 카드 ${c.frag_open}행)`,
     '정보 — 판정하지 않는다 · extra_note 낱말 셈(「확인해 주세요」는 빼고 봄 · 「별도 존재」는 V29 밖이라 끝에 따로 — 0이 정상 · 2026-12-07 31·11 → #1480 0 · 옛 unit_note_waitlist 행 2026-12-08 걷음) · 열린 카드 = 목록 RPC 열린 대표의 같은 제목 키 공고 · 첫 값 2026-11-12 1 · 1 / 874 · 51 · V29 맞춤 2026-12-07 전 39 → 후 0')
 } catch (e) {
   add('unit_note_ours', '세대 비고 속 우리 문장 꼴(⚠️ · 표기 주의·확인·추정·임의·반영·유지 — V29 와 같은 셈) — 정보', 'info', String(e).slice(0, 200), '세대 표를 읽는다(실패면 ℹ️)')
@@ -1861,7 +1865,7 @@ try {
   const ex = new Set(JSON.parse(readFileSync(new URL('./round-gap.json', import.meta.url), 'utf8')).excluded.map(e => e.id))
   const j = judgeRoundGap(x.j || [], ex)
   add('round_gap_same_site', '열린 카드 회차 고리 밖 같은 단지 닫힌 미분석(셈)', 'info', j.value,
-    'ℹ️ 숫자만(판정 0 · 안 멈춤) — 열린 대표 세대 단지명(3자 이상) → 같은 시·도 닫힌 대표 · 묶음 분석 0 · 제목에 단지명 · 대상 = 짝 마감 > 오늘+7 ∧ 고리 밖(분석 묶음 국면 C 몫) · 예외 round-gap.json · 기준선 2026-11-25 대상 0 · 임박 10 · 예외 4')
+    'ℹ️ 숫자만(판정 0 · 안 멈춤) — 열린 대표 세대 단지명(3자 이상) → 같은 시·도 닫힌 대표 · 묶음 분석 0 · 제목에 단지명 · 대상 = 짝 마감 > 오늘+7 ∧ 고리 밖(분석 묶음 국면 C 몫) · 예외 round-gap.json · 짝 표준 유형이 다르면 「다른 유형」(셈 밖 · 2026-12-08 …19869 영구 ↔ …21167 공공) · 기준선 2026-11-25 대상 0 · 임박 10 · 예외 4')
 } catch (e) {
   add('round_gap_same_site', '열린 카드 회차 고리 밖 같은 단지 닫힌 미분석(셈)', 'info', `못 셈(${String(e).slice(0, 160)})`, 'ℹ️ 숫자만 — 못 세도 판정 0')
 }

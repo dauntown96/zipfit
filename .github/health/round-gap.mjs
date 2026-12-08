@@ -7,32 +7,37 @@
 export const ROUND_GAP_SQL = `
 with d as (select (now() at time zone 'Asia/Seoul')::date as today),
 l as materialized (select x.announcement_id aid, x.title, x.sido_nm, x.apply_end from public.get_announcements_deduped() x),
-k as materialized (select a.announcement_id aid, a.title_dedup_key tk from public.announcements a),
-o as (select l.aid, l.sido_nm, coalesce(a.apply_end_confirmed, l.apply_end) as endd, k.tk
+k as materialized (select a.announcement_id aid, a.title_dedup_key tk, coalesce(m.std_type, a.housing_type) st from public.announcements a
+                     left join public.housing_type_map m on m.source_table = 'announcements' and m.source = a.source and m.housing_type = a.housing_type),
+o as (select l.aid, l.sido_nm, coalesce(a.apply_end_confirmed, l.apply_end) as endd, k.tk, k.st
         from l join k on k.aid = l.aid join public.announcements a on a.announcement_id = l.aid, d where l.apply_end >= d.today),
-names as (select distinct o.aid oaid, o.sido_nm, o.endd, btrim(h.building_name) nm
+names as (select distinct o.aid oaid, o.sido_nm, o.endd, o.st, btrim(h.building_name) nm
             from o join k k2 on k2.tk = o.tk join public.housing_units h on h.announcement_id = k2.aid
            where char_length(btrim(coalesce(h.building_name, ''))) >= 3),
-c as (select l.aid, l.title, l.sido_nm, k.tk from l join k on k.aid = l.aid, d where l.apply_end < d.today
+c as (select l.aid, l.title, l.sido_nm, k.tk, k.st from l join k on k.aid = l.aid, d where l.apply_end < d.today
         and not exists (select 1 from k k3 join public.announcement_analysis aa on aa.announcement_id = k3.aid where k3.tk = k.tk)),
-pairs as (select distinct c.aid caid, n.oaid, n.endd from c join names n on n.sido_nm = c.sido_nm
+pairs as (select distinct c.aid caid, n.oaid, n.endd, c.st is not distinct from n.st as samety from c join names n on n.sido_nm = c.sido_nm
            and position(replace(n.nm, ' ', '') in replace(c.title, ' ', '')) > 0),
 ch as (select p.oaid, r.announcement_id rid from (select distinct oaid from pairs) p
          cross join lateral public.get_announcement_round_chain_ids(p.oaid) r where r.hop >= 1)
 select coalesce(json_agg(json_build_object('c', p.caid, 'o', p.oaid, 'end', p.endd,
          'soon', p.endd <= (select today from d) + 7,
+         'samety', p.samety,
          'chain', exists (select 1 from ch where ch.oaid = p.oaid and ch.rid = p.caid)) order by p.caid), '[]'::json) j
 from pairs p`
 
-// rows = [{c, o, end, soon, chain}] · excluded = Set(닫힌 id) → {status:'info', value, extra}
+// rows = [{c, o, end, soon, samety, chain}] · excluded = Set(닫힌 id) → {status:'info', value, extra}
+// 🔵 2026-12-08(우편함 「코드·운영 — 12-08 셋째 묶음」 4 · 분석 묶음 #1489 ⑦1) — 짝의 표준 유형(housing_type_map std_type · 없으면 housing_type)이 다르면
+//    같은 단지 이름이어도 다른 공급(…19869 영구 ↔ …21167 50년 공공)이라 셈 밖 「다른 유형」. samety 가 없는 옛 행은 같은 유형으로 본다.
 export function judgeRoundGap(rows, excluded) {
   const ex = rows.filter(r => excluded.has(r.c))
-  const live = rows.filter(r => !excluded.has(r.c))
+  const dty = rows.filter(r => !excluded.has(r.c) && r.samety === false)
+  const live = rows.filter(r => !excluded.has(r.c) && r.samety !== false)
   const target = live.filter(r => !r.soon && !r.chain)
   const soon = live.filter(r => r.soon && !r.chain)
   const chain = live.filter(r => r.chain)
   const short = id => (/^\d{16}$/.test(id) ? '…' + id.slice(-5) : id)
   const list = a => a.slice(0, 4).map(r => `${short(r.c)}→${short(r.o)}(${String(r.end).slice(5)})`).join(', ') + (a.length > 4 ? ` 외 ${a.length - 4}` : '')
-  const value = `대상 ${target.length}${target.length ? `: ${list(target)}` : ''} · 마감 임박(짝 마감 ≤ 오늘+7) ${soon.length} · 고리 안 ${chain.length} · 예외(다른 단지) ${ex.length} · 쌍 ${rows.length}`
+  const value = `대상 ${target.length}${target.length ? `: ${list(target)}` : ''} · 마감 임박(짝 마감 ≤ 오늘+7) ${soon.length} · 고리 안 ${chain.length} · 예외(다른 단지) ${ex.length} · 다른 유형 ${dty.length} · 쌍 ${rows.length}`
   return { status: 'info', value, target: target.map(r => r.c) }
 }
