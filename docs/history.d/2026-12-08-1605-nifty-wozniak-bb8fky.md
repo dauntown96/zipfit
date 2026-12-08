@@ -10,3 +10,4 @@
 - 운영 점검 ㊼ `lh_page_far` — 같은 단지 juso 좌표와 LH 탭 좌표가 300m 넘게 갈리면 ⚠️(값 칸 = 단지 id · 거리만).
 - 롤백 전용 시험(가짜 좌표): 9065(juso 좌표 빈 값) → pin_fill · 9069 → 도로명 키 짝 pin_new · 9222 → 단지 번호 짝 pin_new · 5904(juso 있음) → pin_kept · 지번 탭 → none · 범위 밖 좌표 버림 · juso picked(좌표 있음) → lh_page 행이 juso 로 · juso 좌표 빈 값 → LH 좌표 유지 · coord none 이 lh_page 좌표를 지우지 않음 · anon SELECT 0.
 - 지번 탭 3(…21116 · …21137 A-1·A-3): complex_aliases alias_type CHECK 에 지번 꼴이 없어 요청서 멈춤 조건대로 단지 행 세우기 0(0장 표만) — 탭 좌표는 complex_lh_coords 에 complex_id 빈 채로 남는다.
+- 덧: PR 체크가 `migrate.py` 에서 `TypeError`(적용 전 anon 측정 중앙값 0ms → 비율 None 을 `:.2f` 로 찍음)로 죽었다 — 마이그레이션 결과와 무관(로컬 같은 SQL: 전 1ms · 후 0ms · 불변식 0 → 0). 비율이 없으면 「비율 못 셈(전 0ms)」으로 찍게 한 줄 고침(판정 규칙 그대로).
