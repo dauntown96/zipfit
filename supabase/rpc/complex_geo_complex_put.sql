@@ -12,8 +12,8 @@ AS $function$
 -- p.kind = coord: {id, outcome(picked|none|error), row{ent_x, ent_y, lat, lng}, note} — 좌표 빈 juso 행의 좌표만 채운다(범위 밖이면 비움) · 언제나 checked_at·note 갱신.
 -- 🔴 세대 행 주소(원문)는 건드리지 않는다 · 사람·소급 행(좌표 있는 행)을 덮지 않는다.
 declare
-  v_kind text := p->>'kind'; v_out text := p->>'outcome'; v_row jsonb := p->'row'; v_addr text := p->>'address'; v_cid bigint;
-  v_c record; v_lat double precision; v_lng double precision; v_ok boolean; n int := 0; v_key text;
+  v_kind text := p->>'kind'; v_out text := p->>'outcome'; v_row jsonb := p->'row'; v_addr text := btrim(p->>'address'); v_cid bigint;
+  v_c record; v_kw text; v_lat double precision; v_lng double precision; v_ok boolean; n int := 0; v_key text;
 begin
   if v_out is null or v_out not in ('picked', 'multi', 'none', 'error') then raise exception 'complex_geo_complex_put: outcome(picked|multi|none|error)'; end if;
   v_lat := (v_row->>'lat')::double precision; v_lng := (v_row->>'lng')::double precision;
@@ -32,9 +32,9 @@ begin
   end if;
   if v_kind is distinct from 'complex' then raise exception 'complex_geo_complex_put: kind(complex|coord)'; end if;
   v_cid := (p->>'complex_id')::bigint;
-  select c.id, c.sido_nm, c.road_key into v_c from public.complexes c where c.id = v_cid;
+  select c.id, c.sido_nm, c.sigungu_nm, c.road_key into v_c from public.complexes c where c.id = v_cid;
   if v_c.id is null then raise exception 'complex_geo_complex_put: 없는 단지'; end if;
-  if v_addr is null or not exists (select 1 from public.housing_units h where h.address = v_addr and h.complex_id = v_cid) then
+  if v_addr is null or not exists (select 1 from public.housing_units h where btrim(h.address) = v_addr and h.complex_id = v_cid) then
     raise exception 'complex_geo_complex_put: 그 단지 세대 행에 없는 주소';
   end if;
   if v_out = 'picked' then
@@ -45,9 +45,16 @@ begin
       p := jsonb_set(p, '{note}', to_jsonb(left(concat_ws(' · ', '도로명 키 다름(juso ' || coalesce(v_key, '없음') || ' ↔ 단지 ' || v_c.road_key || ') — 사람 판정', p->>'note'), 500)));
     end if;
   end if;
-  insert into public.complex_geo_attempts (matched_from, outcome, candidates, note)
-  values (v_addr, v_out, p->'candidates', left(p->>'note', 500))
+  -- 🔵 2026-12-08(다섯째 1) — 시도 기록 키워드 = 대상 함수가 견주는 거울(complex_geo_keyword) · EF 가 보낸 키워드와 다르면 거울 값을 남기고 note 에 적는다
+  --    (EF 키워드를 그대로 남기면 거울과 영영 달라 'none' 이 매 런 다시 시도된다).
+  v_kw := public.complex_geo_keyword(v_c.sido_nm, v_c.sigungu_nm, v_c.road_key);
+  if nullif(btrim(p->>'keyword'), '') is not null and btrim(p->>'keyword') is distinct from v_kw then
+    p := jsonb_set(p, '{note}', to_jsonb(left(concat_ws(' · ', p->>'note', '키워드 거울 다름(EF ' || btrim(p->>'keyword') || ')'), 500)));
+  end if;
+  insert into public.complex_geo_attempts (matched_from, outcome, candidates, note, keyword, rule_ver)
+  values (v_addr, v_out, p->'candidates', left(p->>'note', 500), v_kw, nullif(btrim(p->>'rule_ver'), ''))
   on conflict (matched_from) do update set outcome = excluded.outcome, candidates = excluded.candidates, note = excluded.note,
+                                           keyword = excluded.keyword, rule_ver = excluded.rule_ver,
                                            tries = public.complex_geo_attempts.tries + 1, tried_at = now();
   if v_out = 'picked' then
     insert into public.complex_geo (matched_from, complex_id, source, road_address, adm_cd, rn_mgt_sn, bd_mgt_sn, bd_nm, udrt_yn, buld_mnnm, buld_slno,

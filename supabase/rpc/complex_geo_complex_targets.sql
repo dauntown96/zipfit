@@ -5,6 +5,7 @@ CREATE OR REPLACE FUNCTION public.complex_geo_complex_targets(p_limit integer DE
  SET search_path TO 'public', 'pg_temp'
 AS $function$
   -- 단지 좌표 전 단지 채움 대상(2026-11-22 · 우편함 「코드·운영 — 셋째 묶음」 A) — EF complex-geo-fill ?mode=complex 가 런마다 부른다.
+  -- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 다섯째」 1·2) — 반환에 rule_ver(규칙 판 · complex_geo_rule_ver()) · 세대 주소 비교는 btrim(세대 주소) = matched_from(저장 키는 다듬어 둔다).
   -- 반환 {mem_ok, mem_available_mb, refill[{id, adm_cd, rn_mgt_sn, udrt_yn, buld_mnnm, buld_slno}], complexes[{complex_id, address, sido_nm, sigungu_nm, road_key, names}]}.
   --   mem_ok false(최근 2시간 안 메모리 가용 < 300MB)면 두 목록 모두 빈다 · refill 이 먼저 · 합쳐 p_limit(1~40).
   with m as (select (select l.mem_available from zipfit_ops.instance_metrics_log l where l.at > now() - interval '2 hours' order by l.at desc limit 1) as avail),
@@ -21,7 +22,7 @@ AS $function$
            from public.complexes c cross join ok
            cross join lateral (select h.address from public.housing_units h
                                 where h.complex_id = c.id and h.address ~ '[0-9]'
-                                  and not exists (select 1 from public.complex_geo g2 where g2.matched_from = h.address)
+                                  and not exists (select 1 from public.complex_geo g2 where g2.matched_from = btrim(h.address))
                                 group by h.address order by count(*) desc, h.address limit 1) a
            cross join lateral (select exists (select 1 from public.housing_units h2 join public.announcements an on an.announcement_id = h2.announcement_id
                                                where h2.complex_id = c.id and an.apply_end >= (now() at time zone 'Asia/Seoul')::date) as open_) o
@@ -30,13 +31,16 @@ AS $function$
             --    complex_sigungu_fill 이 채운 뒤 대상이 된다.
             and nullif(btrim(c.sigungu_nm), '') is not null
             and not exists (select 1 from public.complex_geo g where g.complex_id = c.id)
-            and not exists (select 1 from public.complex_geo_attempts t where t.matched_from = a.address
+            and not exists (select 1 from public.complex_geo_attempts t where t.matched_from = btrim(a.address)
                               and (t.outcome in ('picked', 'multi')
-                                   or (t.outcome = 'none' and t.tried_at > now() - interval '30 days')
+                                   -- 🔵 2026-12-08(다섯째 1) — 'none' 은 기록 키워드·규칙 판이 지금과 같을 때만 30일 막는다(칸 NULL 인 옛 행은 종전대로).
+                                   or (t.outcome = 'none' and t.tried_at > now() - interval '30 days'
+                                       and (t.keyword is null or t.keyword = public.complex_geo_keyword(c.sido_nm, c.sigungu_nm, c.road_key))
+                                       and (t.rule_ver is null or t.rule_ver = public.complex_geo_rule_ver()))
                                    or (t.outcome = 'error' and t.tried_at > now() - interval '50 minutes')))
           order by o.open_ desc, c.id desc limit greatest(0, (select n from lim) - (select count(*) from rf)))
   select jsonb_build_object(
-    'mem_ok', (select mem_ok from ok), 'mem_available_mb', (select mb from ok),
+    'mem_ok', (select mem_ok from ok), 'mem_available_mb', (select mb from ok), 'rule_ver', public.complex_geo_rule_ver(),
     'refill', coalesce((select jsonb_agg(to_jsonb(rf) order by rf.id) from rf), '[]'::jsonb),
     'complexes', coalesce((select jsonb_agg(jsonb_build_object('complex_id', cx.id, 'address', cx.address, 'sido_nm', cx.sido_nm, 'sigungu_nm', cx.sigungu_nm,
                                     'road_key', cx.road_key,

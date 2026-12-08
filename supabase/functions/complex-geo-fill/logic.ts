@@ -125,6 +125,7 @@ export const utmkToWgs84 = (x: number, y: number): { lat: number; lng: number } 
 
 // 🔵 2026-11-22(우편함 「코드·운영 — 셋째 묶음」 A 1) — 단지 단위 키워드 = 시도 + 시군구 + road_key 의 도로명·번호(앞 약칭 시도 뺌).
 //   조사 「단지 좌표」(docs/complex-geo-sample.md B 갈래 — 표본 100 중 road_key 키워드로 정확 100/100)와 같은 꼴.
+// 🔴 SQL 거울 public.complex_geo_keyword(sido, sgg, road_key) 와 같아야 한다(2026-12-08 다섯째 1) — 여기를 바꾸면 그 함수와 complex_geo_rule_ver() 판을 같은 PR 에서 고친다(판이 바뀌어야 옛 'none' 기록이 다시 시도된다).
 export const keywordOfComplex = (sido: string | null, sgg: string | null, roadKey: string): string => {
   const t = (roadKey ?? '').trim().split(/\s+/)
   const road = t.length >= 3 ? t.slice(1).join(' ') : t.join(' ')
