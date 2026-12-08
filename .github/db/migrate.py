@@ -642,7 +642,7 @@ def cmd_check():
             if bm is None:
                 speed = f'{after} · 전 — 못 잼({str(b.get("err", "기록 없음"))[:120]})'
             else:
-                speed = f'전 {int(bm)}ms({runs(b.get("runs"))}) · {b.get("node")} → {after} · **{ratio:.2f}배**'
+                speed = f'전 {int(bm)}ms({runs(b.get("runs"))}) · {b.get("node")} → {after} · **{"비율 못 셈(전 0ms)" if ratio is None else f"{ratio:.2f}배"}**'
             lines.append(f'- {"✅" if good else "❌"} anon 역할 {speed} · {a.get("rows")}행 — `{q[:160]}`'
                          f' (한도 {ANON_LIMIT_MS}ms · 실패 = {ANON_RATIO_FAIL}배 넘음 ∧ {ANON_DELTA_MIN_MS}ms 넘게 늘어남 · 중앙값 {ANON_RUNS}회)')
             if b.get('node') and a.get('node') == 'Function Scan' and b.get('node') != 'Function Scan':

@@ -77,6 +77,11 @@
    "why": "내부 표(2026-11-17 · 단지 도로명·좌표 자동 채움 시도 기록) — anon·authenticated 권한 0 · 화면 참조 0 · EF complex-geo-fill(service_role)·DB 함수·운영 점검(postgres)만 쓰고 읽는다. 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
   },
   {
+   "key": "rls_enabled_no_policy_public_complex_lh_coords",
+   "kind": "intended",
+   "why": "내부 표(2026-12-08 · 여덟째 ① · LH 공고 페이지 탭 좌표 원값) — anon·authenticated 권한 0 · 화면 참조 0 · EF collect-lh-images(service_role · complex_lh_coords_put)·운영 점검(postgres)만 쓰고 읽는다. 원값은 칸째 내주지 않는다(일곱째 S1 원칙) · 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
+  },
+  {
    "key": "rls_enabled_no_policy_public_gh_complex_images",
    "kind": "intended",
    "why": "내부 표(2026-11-18 · GH 상세 「단지 관련 이미지 정보」 탭 목록) — anon·authenticated 권한 0 · 화면 참조 0 · EF collect-gh-announcements(service_role)·분석 회차(postgres)만 쓰고 읽는다. 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
