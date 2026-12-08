@@ -26,6 +26,9 @@ AS $function$
            cross join lateral (select exists (select 1 from public.housing_units h2 join public.announcements an on an.announcement_id = h2.announcement_id
                                                where h2.complex_id = c.id and an.apply_end >= (now() at time zone 'Asia/Seoul')::date) as open_) o
           where ok.mem_ok and c.road_key is not null
+            -- 🔵 2026-12-08(우편함 「코드·운영 — 12-08 둘째 묶음」 3 A) — 시군구가 빈 단지는 미룬다(키워드에 시군구가 없으면 logic.ts isExact 가 정확 0 → 'none' 30일 막힘 · 12-08 갈래 A 10).
+            --    complex_sigungu_fill 이 채운 뒤 대상이 된다.
+            and nullif(btrim(c.sigungu_nm), '') is not null
             and not exists (select 1 from public.complex_geo g where g.complex_id = c.id)
             and not exists (select 1 from public.complex_geo_attempts t where t.matched_from = a.address
                               and (t.outcome in ('picked', 'multi')
