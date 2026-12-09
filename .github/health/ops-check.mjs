@@ -35,6 +35,7 @@ import { thisRoundSql, judgeThisRound } from './this-round.mjs'
 import { URBAN_TOP_SQL, judgeIncomeYear } from './income-year.mjs'
 import { GROUP_MEMBER_GAP_SQL, judgeGroupMemberGap } from './group-member-gap.mjs'
 import { createHash } from 'node:crypto'
+import { ROBOTS_CLOSED_HOSTS } from './robots-closed.mjs'
 import { TRIGGER_COPY_SQL, parseTriggerCopy, judgeTriggerCopy } from './trigger-copy.mjs'
 import { BACKLOG_DB, MAILBOX_DB, DOC_PAGES, KIND_NAME, notionClient, judgeStale, staleValue, mergedSet, prsIn, docFindings } from './notion-stale.mjs'
 
@@ -871,6 +872,25 @@ try {
       !tableHosts ? '표를 읽지 못함' : hs.length ? `${hs.length}: ${hs.map(h => `${h.h}(${h.n}행 · 열린 ${h.open_n})`).join(', ')}` : 0,
       '기록 — announcements(source MYHOME · url 호스트 · LH·SH·마이홈 밖) ∖ board-hosts.ts HOSTS · 새 이름이 보이면 그 호스트를 표에 「관측만」으로 더할지 정한다(이슈 없음)')
   }
+  // ⑧-2a″ robots 사이트 전체 막힘 호스트의 열린 미분석 공고(2026-12-09 · 우편함 「코드·운영 — 12-09 일곱째 묶음」 덧 2 · 다운님 판정 17:33) —
+  //    그 호스트(robots-closed.mjs = board-hosts.ts robotsSiteBlocked)는 자동 받기를 닫았다. 열린 공고가 오면 다운님 업로드 길(강원 gdco · 21653 과 같은 길)로 받는다 —
+  //    claude.ai 가 이 줄을 보고 다운님 업로드 안내로 잇는다. ℹ️ 기록만(판정 0 · 이슈 없음). 미분석 = 묶음(get_announcement_group_ids) 어디에도 완료 분석 없음.
+  try {
+    const [x] = await sqlRead(`select coalesce(json_agg(json_build_object('h', t.h, 'id', t.announcement_id, 'end', t.apply_end) order by t.h, t.apply_end, t.announcement_id), '[]'::json) j
+      from (select substring(a.url from '^https?://([^/:?#]+)') h, a.announcement_id, a.apply_end
+              from public.announcements a
+             where a.url ~ '^https?://' and substring(a.url from '^https?://([^/:?#]+)') = any($1::text[])
+               and a.apply_end >= (now() at time zone 'Asia/Seoul')::date and a.hidden_from_listing is not true
+               and not exists (select 1 from public.get_announcement_group_ids(a.announcement_id) g(gid)
+                                 join public.announcement_analysis aa on aa.announcement_id = g.gid
+                                where public.analysis_status_done(aa.status))) t`.replace('$1::text[]', `array[${ROBOTS_CLOSED_HOSTS.map(h => `'${h}'`).join(',')}]::text[]`))
+    const xs = x.j || []
+    add('robots_closed_open', 'robots 사이트 전체 막힘 호스트의 열린 미분석 공고(다운님 업로드 길)', 'info',
+      xs.length ? `${xs.length}: ${xs.map(r => `${r.h} ${r.id}(마감 ${r.end})`).join(', ')}` : 0,
+      `기록 — 호스트 ${ROBOTS_CLOSED_HOSTS.join(' · ')}(robots \`*\` Disallow: / — 자동 받기 닫음) · 열린(마감 ≥ 오늘 KST · 목록 숨김 아님) ∧ 묶음에 완료 분석 없음 · 있으면 claude.ai 가 다운님 업로드 안내로 잇는다(이슈 없음)`)
+  } catch (e) {
+    add('robots_closed_open', 'robots 사이트 전체 막힘 호스트의 열린 미분석 공고(다운님 업로드 길)', 'info', `읽지 못함: ${String(e).slice(0, 160)}`, '기록 — 못 읽어도 ℹ️')
+  }
   // ⑧-2b 판정 대기 잔존(2026-10-15 · 우편함 「코드 — 불변식 … · health-ops-soft 「판정완료인데 판정 대기」 감지」 2).
   //    🔴 ⚠️ 경고만이다(이슈를 열지 않는다 — revision_gap·followup_unreported 와 같은 처리) — 고치는 길이 코드가 아니라 「운영 — 데이터 쓰기」(상태만)라
   //    이슈로 열면 판정과 데이터 쓰기 사이 내내 열린 채 회차마다 ②에 걸린다. 결과 파일·요약 표·ops_health_findings 에 남는다.
@@ -1468,6 +1488,29 @@ try {
     `모드 ${c.mode} · 24시간 받기 ${c.fetched} · 차단 꼴 결과 ${c.blocky}${gaps} · 간격 ${c.pol?.gap_ms}ms · 10분 상한 ${c.pol?.cap_10min} · 연속 ${c.pol?.block_streak}`, rule)
 } catch (e) {
   addBlind('lh_file_block', 'LH 첨부(lhFile.do) 차단 감지 — 점검 불능', 'warn', String(e).slice(0, 200), '설정 · 받기 기록 표를 읽는다(못 읽으면 ⚠️)')
+}
+
+// ㉞′ 지방공사·시 받기 문지기 차단 감지(2026-12-09 · 우편함 「코드·운영 — 12-09 일곱째 묶음」 덧 할 일 0 · 다운님 결정 17:24 「LH 선례대로」) —
+//    board_file_gate_done 이 문지기 대상 호스트(_shared/board-hosts.ts gate: true)의 최근 허락 3번이 모두 차단 꼴이면 그 호스트를 board_file_host_stop 에 적고 멈춘다.
+//    그 행이 있는 동안 ❌(안 멈춤 · gate.mjs HARD 밖 → health-ops-soft 이슈 — lh_file_block 과 같다) · 다시 켜기는 사람(그 행 지움 — 데이터 쓰기).
+//    값에 24시간 기록(문지기 대상 받기 · 기록만 행 · robots 막힘 판정 호스트 — 사이트 전체 막힘은 EF 가 거절)을 싣는다. 못 읽으면 ⚠️ 점검 불능.
+try {
+  const [x] = await sqlRead(`with l as (select * from public.board_file_fetch_log where at > now() - interval '24 hours')
+  select json_build_object(
+      'stops', (select coalesce(json_agg(json_build_object('host', s.host, 'at', s.stopped_at, 'reason', s.reason) order by s.stopped_at), '[]'::json) from public.board_file_host_stop s),
+      'gated', (select count(*) from l where gated and allowed and purpose = 'fetch'),
+      'waitless_refused', (select count(*) from l where gated and not allowed and purpose = 'fetch'),
+      'logged', (select count(*) from l where not gated),
+      'blocky', (select count(*) from l where gated and outcome ~ '^(upstream_(403|429)|conn_error|html_response)'),
+      'robots_blocked', (select coalesce(json_agg(distinct host), '[]'::json) from l where robots = '막힘')) j`)
+  const c = x.j
+  const rule = '차단 감지로 멈춘 호스트(board_file_host_stop) 0 — 있으면 ❌(안 멈춤 · 이슈) · 다시 켜기는 사람(그 행 지움) · 몰림 막기 = 호스트마다 동시 1 · 받기 사이 3000ms · 10분 상한 40(board_file_gate) · robots 사이트 전체 막힘은 막음 · 경로 일부 막힘은 기록만'
+  const tail = `24시간 문지기 받기 ${c.gated} · 막음 ${c.waitless_refused} · 차단 꼴 결과 ${c.blocky} · 기록만 ${c.logged}${c.robots_blocked.length ? ` · robots 막힘 판정 호스트: ${c.robots_blocked.join(', ')}` : ''}`
+  if (c.stops.length) add('board_file_block', '지방공사·시 받기 차단 감지 — 스스로 멈춤', 'fail',
+    `${c.stops.map(s => `${s.host} ${s.at} 멈춤 · ${s.reason}`).join(' / ')} · ${tail}`.slice(0, 400), rule)
+  else add('board_file_block', '지방공사·시 받기 차단 감지 — 스스로 멈춤', 'pass', tail, rule)
+} catch (e) {
+  addBlind('board_file_block', '지방공사·시 받기 차단 감지 — 점검 불능', 'warn', String(e).slice(0, 200), '받기 기록 · 멈춤 표를 읽는다(못 읽으면 ⚠️)')
 }
 
 // ㉟ 공고끼리 같은 요약 정책 행 묶음(2026-11-10 · 우편함 「코드·운영 — 꼭 볼 것 key_rank 칸 … · 0장」 4 · 역전파 4회차 1 「의심 꼴」) — ℹ️ 셈만(판정하지 않는다).

@@ -30,7 +30,7 @@ const requireEnv = (key: string): string => {
   return v
 }
 
-import { allowedPaths, startPathsOf, startPathReject, seoulOnlyHosts, probeHosts, extraCaOf } from '../_shared/board-hosts.ts'
+import { allowedPaths, startPathsOf, startPathReject, seoulOnlyHosts, probeHosts, gateHosts, extraCaOf } from '../_shared/board-hosts.ts'
 import { looksLikeHtml, isContentTypeHtml } from './sniff.ts'
 import { robotsRulesFrom, robotsAllows, pickDocLinks, isExecName, isExecHead, type RobotsVerdict } from './probe-pick.ts'
 import { ghImageKey, pickGhImageLabel, ghImageFileName } from './gh-image-name.ts'
@@ -242,6 +242,50 @@ const LH_GATE_BODY = (u: URL, g: LhGate) => ({
 })
 // 허락한 lhFile.do 받기의 기록 행 — 요청마다 하나(응답 직전 결과를 적는다).
 const lhGateOf = new WeakMap<Request, number>()
+
+// 🔵 2026-12-09(우편함 「코드·운영 — 12-09 일곱째 묶음」 덧 할 일 0·2 · 다운님 결정 17:24 「LH 선례(11-10)대로 진행」) — LH(apply.lh.or.kr) 밖 호스트 본 받기 길.
+//   ① 받기 전에 그 호스트 robots.txt 판정(robotsFor — host_probe 와 같은 함수 · 같은 실행 안 6시간 캐시)을 내고 DB board_file_gate 에 한 행으로 적는다.
+//      🔴 사이트 전체 막힘(`User-agent: *` `Disallow: /` — 루트 「/」가 막힘)이면 바깥 요청 전에 거절한다(403 robots_site_blocked · 덧 2 · 다운님 판정 17:33 —
+//      그런 호스트의 열린 공고는 다운님 업로드 길로 받는다). 경로 일부만 막힌 호스트는 LH 선례(11-10)대로 받고 판정은 기록만.
+//      기록을 못 하면(DB 오류) 종전대로 받는다(사이트 전체 막힘 거절은 기록과 무관하게 선다).
+//   ② _shared/board-hosts.ts gate: true 호스트(충북 · 창원 · 군산)는 LH normal 과 같은 몰림 막기 · 차단 감지를 탄다 — 기다림은 쉬고 다시 묻고(BOARD_GATE_WAIT_MAX_MS 까지 ·
+//      넘으면 429 board_file_busy) · 멈춘 호스트는 423 gate_refused · 🔴 문지기를 못 부르면 받지 않는다(닫힌 쪽 — LH 와 같다). 결과는 응답 직전 board_file_gate_done.
+const GATE_HOSTS = gateHosts()
+const BOARD_GATE_WAIT_MAX_MS = 45_000
+type BoardGate = { allow: boolean; reason: string; host: string | null; gated: boolean; robots: string | null; log_id: number | null; wait_ms?: number | null }
+const boardFileGate = async (u: URL, robots: string, announcementId: string | null, refuse: string | null = null): Promise<BoardGate> => {
+  const gated = GATE_HOSTS.has(u.hostname)
+  if (refuse) {
+    let logId: number | null = null
+    try { logId = ((await rpcPost('board_file_gate', { p_url: u.toString(), p_purpose: 'fetch', p_announcement_id: announcementId, p_robots: robots, p_gated: gated, p_refuse: refuse }) as BoardGate)?.log_id) ?? null } catch { /* 기록 실패여도 거절 */ }
+    return { allow: false, reason: refuse, host: u.hostname, gated, robots, log_id: logId }
+  }
+  let waited = 0
+  for (;;) {
+    let g: BoardGate
+    try {
+      g = await rpcPost('board_file_gate', { p_url: u.toString(), p_purpose: 'fetch', p_announcement_id: announcementId, p_robots: robots, p_gated: gated }) as BoardGate
+      if (!g || typeof g.allow !== 'boolean') throw new Error('문지기 응답을 읽지 못함')
+    } catch (e) {
+      const why = String(e instanceof Error ? e.message : e).slice(0, 80)
+      return gated
+        ? { allow: false, reason: `문지기를 부르지 못함 — 받지 않음(${why})`, host: u.hostname, gated, robots, log_id: null }
+        : { allow: true, reason: `기록 실패 — 종전대로 받음(${why})`, host: u.hostname, gated, robots, log_id: null }
+    }
+    const w = typeof g.wait_ms === 'number' && g.wait_ms > 0 ? Math.min(g.wait_ms, 15_000) : 0
+    if (g.allow || !w) return g
+    if (waited + w > BOARD_GATE_WAIT_MAX_MS) return { ...g, wait_ms: w }
+    await new Promise(r => setTimeout(r, w))
+    waited += w
+  }
+}
+const BOARD_GATE_BODY = (u: URL, g: BoardGate) => ({
+  ok: false, status: 'board_file_gate', reason: g.wait_ms ? 'board_file_busy' : 'gate_refused', self_refusal: !g.wait_ms,
+  retry_after_ms: g.wait_ms ?? null, robots: g.robots,
+  error: `꼭집 문지기 자체 거절(${u.hostname} 응답 아님 · 받기 호출 0) — ${g.reason}`,
+})
+// 본 받기 길 기록 행 — 요청마다 하나(응답 직전 결과를 board_file_gate_done 으로 적는다 · 결과 이름은 lhOutcome 과 같다).
+const boardGateOf = new WeakMap<Request, number>()
 
 // 이미지 경로의 형식 검사. 최종 URL(리다이렉트를 다 따라간 뒤)이 `/upload/Files/`일 때만 건다.
 // 통과하면 null, 막히면 사유 문자열.
@@ -737,12 +781,15 @@ const streamResumable = async (
   token: string,
   s: DriveSecrets,
   signal: AbortSignal,
-): Promise<{ file: Record<string, unknown> | null; sent: number; chunks: number; exceeded: boolean }> => {
+): Promise<{ file: Record<string, unknown> | null; sent: number; chunks: number; exceeded: boolean; exec?: boolean }> => {
   const reader = body.getReader()
   const buf = new Uint8Array(RESUMABLE_CHUNK_BYTES)
   let fill = 0
   let sent = 0
   let chunks = 0
+  // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 일곱째 묶음」 3 · 다섯째 회신 ②) — 분할 업로드도 머리 검사: 첫 청크를 Drive 에 보내기 전에
+  //   머리 2바이트가 MZ(실행 파일)면 받기를 끊고 exec 로 돌려준다(부른 쪽이 세션을 버리고 422 executable). 이름 거름(isExecName)은 앞에서 이미 건다.
+  let headChecked = false
   // 중간 청크 — Drive가 전부 받았는지 308의 Range로 확인하고, 덜 받았으면 나머지를 다시 보낸다.
   const flush = async () => {
     let off = 0
@@ -769,6 +816,10 @@ const streamResumable = async (
       buf.set(v.subarray(0, n), fill)
       fill += n
       v = v.subarray(n)
+      if (!headChecked && sent === 0 && fill >= 2) {
+        headChecked = true
+        if (isExecHead(buf.subarray(0, fill))) { await reader.cancel(); return { file: null, sent: 0, chunks, exceeded: false, exec: true } }
+      }
       if (fill === RESUMABLE_CHUNK_BYTES) await flush()
     }
   }
@@ -978,6 +1029,11 @@ const handleResumable = async (
     const t0 = Date.now()
     const r = await streamResumable(res.body, session, token, secrets, ac.signal)
     const transferMs = Date.now() - t0
+    if (r.exec) {
+      await cancelResumable(session)
+      return finish({ ok: false, body_included: false, uploaded: false, reason: 'executable',
+        detail: '실행 파일 머리(MZ)라 올리지 않는다(분할 업로드 · 첫 청크 전에 끊음)' }, 422)
+    }
     if (r.exceeded) {
       await cancelResumable(session)
       return finish({
@@ -1427,6 +1483,11 @@ const handleRequest = async (req: Request): Promise<Response> => {
       }
       const r = await streamResumable(body, session, token, secrets, ac.signal)
       const transferMs = Date.now() - t0
+      if (r.exec) {
+        await cancelResumable(session)
+        return json({ ok: false, mode, zip: zipInfo, entry: zipEntryView(e), uploaded: false, reason: 'executable',
+          detail: '실행 파일 머리(MZ)라 올리지 않는다(zip 항목)', transfer_ms: transferMs, memory: memoryNow() }, 422)
+      }
       const uploaded = (r.file ?? {}) as Record<string, unknown>
       if (r.exceeded || r.sent !== e.size) {
         if (!r.exceeded && uploaded.id) await deleteDriveFile(uploaded.id as string, token, secrets)
@@ -1504,6 +1565,20 @@ const handleRequest = async (req: Request): Promise<Response> => {
     if (!g.allow) return json(LH_GATE_BODY(current, g), lhGateStatus(g))
     if (g.log_id != null) lhGateOf.set(req, g.log_id)
   }
+  // 🔵 2026-12-09 — LH 밖 호스트: robots 판정(사이트 전체 막힘이면 거절 · 그 밖은 기록) + gate: true 호스트 문지기(위 boardFileGate 주석).
+  let robotsNote: { robots: string; robots_note: string } | null = null
+  if (current.hostname !== 'apply.lh.or.kr') {
+    const rb = await robotsFor(current)
+    const robots = robotsVerdict(rb.rules, current)
+    robotsNote = { robots, robots_note: rb.note }
+    // 사이트 전체 막힘 = 루트 「/」가 막힘(robotsAllows 와 같은 규칙 — 우리 봇 묶음 우선 · 긴 Allow 가 이김).
+    const siteBlocked = rb.rules !== null && !robotsAllows(rb.rules, '/')
+    const g = await boardFileGate(current, robots, announcementId,
+      siteBlocked ? `robots 사이트 전체 막힘(${current.hostname}/robots.txt — Disallow: /) — 받지 않음 · 열린 공고는 다운님 업로드 길` : null)
+    if (siteBlocked) return json({ ...BOARD_GATE_BODY(current, g), reason: 'robots_site_blocked', robots_note: rb.note }, 403)
+    if (!g.allow) return json({ ...BOARD_GATE_BODY(current, g), robots_note: rb.note }, g.wait_ms ? 429 : 423)
+    if (g.log_id != null) boardGateOf.set(req, g.log_id)
+  }
 
   const started = Date.now()
   const ac = new AbortController()
@@ -1567,6 +1642,7 @@ const handleRequest = async (req: Request): Promise<Response> => {
       status: res.status,
       final_url: current.toString(),
       redirect_hops: hops,
+      ...(robotsNote ?? {}),
       content_type: res.headers.get('content-type'),
       content_disposition: res.headers.get('content-disposition'),
       header_content_length: declared,
@@ -1861,6 +1937,12 @@ const lhOutcome = (res: Response, j: Record<string, unknown> | null): string => 
 }
 Deno.serve(async (req: Request) => {
   const res = await handleRequest(req)
+  const boardLogId = boardGateOf.get(req)
+  if (boardLogId != null) {
+    let j: Record<string, unknown> | null = null
+    try { j = await res.clone().json() as Record<string, unknown> } catch { /* 본문이 json 이 아니면 상태로만 */ }
+    try { await rpcPost('board_file_gate_done', { p_log_id: boardLogId, p_outcome: lhOutcome(res, j).slice(0, 60) }) } catch { /* 기록 실패는 응답을 바꾸지 않는다 */ }
+  }
   const logId = lhGateOf.get(req)
   if (logId != null) {
     let j: Record<string, unknown> | null = null
