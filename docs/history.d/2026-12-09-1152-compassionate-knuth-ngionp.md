@@ -29,3 +29,7 @@
 ## 가지
 
 - 지정 가지에 판 E 시안(초안 PR #1516 · 39f8b06 · d9b1f59)이 있어, 강제 push 없이 판 E 두 커밋을 되돌리는 커밋 + 이 고침을 올림(보관 ref `pan-e-backup`). 판 E는 이 병합 뒤 새 main 위에 다시 올림.
+
+## 시각 회귀 고정본
+
+- 첫 visual check 실패 = 「고정본 밖 요청」(complex_geo select에 `source`가 붙어 URL이 바뀜). `--record-missing`으로 새 URL 6을 운영 anon에서 받은 뒤, juso 좌표 행을 늘리지 않으려고 새 응답 대신 옛 항목 6(같은 matched_from·complex_id)을 새 URL로 옮기고 `source`(6 모두 juso)만 더했다 — 고정본 항목 120 그대로 · 좌표 행 6 그대로(#1486 때 들어간 것 — 회신 ②에 적음).
