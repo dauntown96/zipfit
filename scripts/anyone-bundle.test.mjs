@@ -18,7 +18,7 @@ function grab(name) {
   }
   throw new Error(`${name} 끝을 못 찾음`)
 }
-const src = ['classifyDemographics', 'classifyNoticeType', 'zfOpenSupplyForm', 'zfAnyoneState'].map(grab).join('\n')
+const src = ['classifyDemographics', 'zfSubType', 'zfClassifyText', 'classifyNoticeType', 'zfOpenSupplyForm', 'zfAnyoneState'].map(grab).join('\n')   // 2026-12-09 — classifyNoticeType 이 zfSubType·zfClassifyText 를 부르게 바뀌어(main 에서 zfSubType is not defined) 둘을 함께 뜬다
 const zfEcByKey = new Map()
 const zfDedupKey = t => String(t || '').trim()
 const { zfAnyoneState, zfOpenSupplyForm } = new Function('zfEcByKey', 'zfDedupKey', `${src}\nreturn { zfAnyoneState, zfOpenSupplyForm }`)(zfEcByKey, zfDedupKey)

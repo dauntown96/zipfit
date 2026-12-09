@@ -50,7 +50,7 @@ if (process.env.LW_RAN !== '1') {
 // ①′ 페르소나 여정 항목(2026-11-19 · 우편함 「코드·운영 — 14장」 ②) — 판정 ℹ️·⚠️만(실패로 세지 않는다 · 이슈를 열지 않는다)
 //   입력 persona-walk.json(scripts/target-persona-check.mjs --rules 의 PERSONA_WALK_JSON) · 환경 PW_RAN=1(단계가 돌았다).
 const PW_NAME = '페르소나 여정(P1~P5 진단 → 매칭 · 제목 규칙 · 하루 1회)'
-const PW_RULE = '규칙(scripts/target-persona-rules.json) 위반이 화면 「맞음」이면 ⚠️ · 확인·판정 없음이면 ℹ️(화면이 거르지 못함 — 관찰) · 못 돌면 ⚠️ · 실패 0'
+const PW_RULE = '규칙(scripts/target-persona-rules.json) 위반이 화면 「맞음」이면 ⚠️ · 확인·판정 없음이면 ℹ️(화면이 거르지 못함 — 관찰) · 못 돌면 ⚠️ · 실패 0 · 「대상 표지 없음 n/m」(P1·P2·P4 매칭 결과 중 공급대상 판정값 없는 카드)은 셈만(판정 0)'
 let persona
 if (process.env.PW_RAN !== '1') {
   persona = { id: 'persona_walk', name: PW_NAME, status: 'skip', value: '이 실행은 페르소나 여정을 돌지 않는다(병합 뒤 실행 · 하루 1회 발송·수동만)', rule: PW_RULE }
@@ -64,11 +64,13 @@ if (process.env.PW_RAN !== '1') {
   } else {
     const okHits = w.hits.filter(h => h.screen === 'ok')
     const kept = Object.entries(w.kept || {}).map(([p, n]) => `${p} ${n}`).join(' · ')
+    // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 셋째 묶음」 2) — 대상 표지 없음 n/m(P1·P2·P4 매칭 결과 중 공급대상 판정값 없는 카드) · ℹ️ 셈만(판정 0)
+    const untagged = Object.entries(w.untagged || {}).map(([p, [n, m]]) => `${p} ${n}/${m}`).join(' · ')
     const list = w.hits.slice(0, 6).map(h => `${h.rule} ${h.persona} …${String(h.id).slice(-6)} ${h.title}(화면 ${h.screen})`).join(' / ')
     persona = { id: sim ? 'simulate_persona_walk' : 'persona_walk', name: PW_NAME + (sim ? ' — 시험 위반(simulate=persona_walk)' : ''),
       status: okHits.length ? 'warn' : 'info',
-      value: `남은 카드 ${kept} · 규칙 ${w.rules} · 위반 ${w.hits.length}(화면 맞음 ${okHits.length})${list ? ' — ' + list : ''}${w.page_errors ? ` · 페이지 오류 ${w.page_errors}` : ''}`, rule: PW_RULE }
-    extra.persona_walk = { hits: w.hits.length, screen_ok: okHits.length, kept: w.kept || null }
+      value: `남은 카드 ${kept}${untagged ? ` · 대상 표지 없음 ${untagged}` : ''} · 규칙 ${w.rules} · 위반 ${w.hits.length}(화면 맞음 ${okHits.length})${list ? ' — ' + list : ''}${w.page_errors ? ` · 페이지 오류 ${w.page_errors}` : ''}`, rule: PW_RULE }
+    extra.persona_walk = { hits: w.hits.length, screen_ok: okHits.length, kept: w.kept || null, untagged: w.untagged || null }
   }
 }
 // ①″ 화면 퍼즈 항목(2026-11-19 · 우편함 「코드·운영 — 18장」 2) — 브랜치 점검(PR · ref)만 돈다 · 입력 screen-fuzz.json(scripts/screen-fuzz.mjs 의 FUZZ_JSON) · 환경 FZ_RAN=1.
