@@ -9485,10 +9485,11 @@ function zfTargetNoteHtml(v){
 }
 // 🔵 2026-12-09(우편함 「표시층 — 작은 고침 둘째 판」 ② · 다운님 승인 2026-12-09 14:39 안 1) — 대상 표지 없는 매칭 결과 카드에 📄 한 줄.
 //    공급대상 판정(_zfTarget)도 제목 📄(_zfSupplyCheck)도 없는 카드만 — 종전에는 아무 말 없이 떠 「대상 조건에 맞는다」로 읽힐 수 있었다.
-//    유형 기준 없음 📄(_zfTypeCheck) 카드에도 선다(요청서 조건 그대로 — 그 줄은 유형 축 · 이 줄은 대상 축).
+//    유형 기준 없음 📄(_zfTypeCheck) 카드에도 선다(요청서 조건 그대로 — 그 줄은 유형 축 · 이 줄은 대상 축). 단 대상 판정이 「맞음」인데 유형 기준이 없어
+//    숨긴 카드(_zfTargetHid · 판 X 2)는 판정을 했으므로 세우지 않는다.
 //    카드 겉 👥 자리에는 세우지 않는다(결과 카드 📄 자리 한 곳). 문구는 다운님이 고른 글자 그대로.
 function zfTargetNoneHtml(n){
-  if(!n || n._zfTarget || (n._zfSupplyCheck || []).length) return '';
+  if(!n || n._zfTarget || n._zfTargetHid || (n._zfSupplyCheck || []).length) return '';
   return `<p class="zf-check-note zf-target-none" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 이 공고는 꼭집이 대상 조건을 아직 확인하지 못했어요 — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
 }
 function zfTargetExcludedHtml(list){
@@ -9610,7 +9611,7 @@ async function matchHouses(){
       r._zfTarget = v;
       // 🔴 2026-12-01(판 X 2) — 진단 기준이 없는 유형(_zfTypeCheck · 전세임대 …19551 · …19546)에 「대상 조건에 맞아요」를 함께 세우지 않는다 —
       //    「📄 이 유형 기준이 없어요」와 어긋난다. 기준 없는 유형이면 그 쪽 한 줄만(✓ 배지·👥 줄·제목 📄 없음 · 'check'·'no' 갈래는 종전).
-      if(r._zfTypeCheck && v && v.state === 'ok'){ r._zfTarget = null; r._zfSupplyCheck = []; }
+      if(r._zfTypeCheck && v && v.state === 'ok'){ r._zfTarget = null; r._zfSupplyCheck = []; r._zfTargetHid = true; }   // _zfTargetHid — 판정은 했다(📄 「아직 확인 못 함」 줄을 세우지 않는다 · zfTargetNoneHtml)
       if(v && v.state === 'no'){ lastTargetOut.push({ id: r.announcement_id, title: r.title, v }); return false; }
       return true;
     });
