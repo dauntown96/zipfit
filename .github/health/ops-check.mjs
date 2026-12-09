@@ -548,7 +548,8 @@ try {
            'rows', coalesce(json_agg(json_build_object('host', l.host, 'http', l.http_status, 'harvested', l.harvested_at is not null,
                      'lost', coalesce((l.result ->> 'lost')::boolean, false), 'timed_out', coalesce((l.result ->> 'timed_out')::boolean, false),
                      'detail_status', l.result -> 'detail_status', 'detail_error', l.result ->> 'detail_error', 'file_status', l.result -> 'file_status',
-                     'file_error', l.result ->> 'file_error', 'region', l.result ->> 'region') order by l.host), '[]'::json))
+                     'file_error', l.result ->> 'file_error', 'region', l.result ->> 'region', 'robots', l.robots,
+                     'file_exec', coalesce((l.result ->> 'file_exec_blocked')::boolean, false)) order by l.host), '[]'::json))
            from zipfit_ops.host_probe_log l where l.run_date = (select d from d) and l.out_of_scope is not true),
       'attach0_unanalyzed', (with lm as (select distinct on (l.linked_announcement_id) l.linked_announcement_id aid, announcement_dedup_key(lh.title) lh_key
              from announcement_post_links l join announcements lh on lh.announcement_id = l.lh_announcement_id
@@ -584,6 +585,13 @@ try {
       'done_wait_left', (select coalesce(json_agg(a.announcement_id order by a.announcement_id), '[]'::json) from announcement_analysis a
           where a.status = '완료' and exists (select 1 from unnest(a.pending_fields) e where e ~ '^\\s*\\[판정대기\\]')
             and not exists (select 1 from unnest(a.pending_fields) e where e ~ '^\\s*\\[판정완료\\]')),
+      -- 🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 4) — MYHOME url 호스트(LH · SH · 마이홈 밖) · 행 수 · 열린 행 수 — 표(board-hosts.ts) 밖은 JS 가 가른다.
+      'myhome_hosts', (select coalesce(json_agg(x order by x.h), '[]'::json) from (
+          select substring(url from '^https?://([^/:?#]+)') h, count(*) n,
+                 count(*) filter (where apply_end >= (now() at time zone 'Asia/Seoul')::date and hidden_from_listing is not true) open_n
+            from announcements where source = 'MYHOME' and url ~ '^https?://'
+             and substring(url from '^https?://([^/:?#]+)') not in ('apply.lh.or.kr', 'www.i-sh.co.kr', 'housing.seoul.go.kr', 'www.myhome.go.kr')
+           group by 1) x),
       'myhome_root_url', (select coalesce(json_agg(x order by x.n desc, x.org), '[]'::json) from (
           select coalesce(supply_org, '(기관 없음)') org, count(*) n, count(distinct title_dedup_key) groups,
                  count(distinct title_dedup_key) filter (where created_at > now() - interval '30 days') groups_30d, min(announcement_id) ex
@@ -804,15 +812,17 @@ try {
     const rows = hp.rows || []
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
     const ageDays = hp.run_date ? Math.round((Date.parse(today) - Date.parse(hp.run_date)) / 864e5) : null
-    const bad = rows.filter(r => r.harvested && (r.lost || r.timed_out || r.http !== 200 || r.detail_error || (r.detail_status ?? 0) >= 400 || r.file_error || (r.file_status ?? 0) >= 400))
+    // 🔵 2026-12-09(다섯째 1) — robots 「막힘」은 길 요청 0 으로 끝난 정상(셈 밖 · 따로 센다) · 「미측정」은 아무것도 못 쟀으니 안 열림.
+    const blocked = rows.filter(r => r.harvested && r.robots === '막힘')
+    const bad = rows.filter(r => r.harvested && r.robots !== '막힘' && (r.robots === '미측정' || r.lost || r.timed_out || r.http !== 200 || r.detail_error || (r.detail_status ?? 0) >= 400 || r.file_error || (r.file_status ?? 0) >= 400 || r.file_exec))
     const pending = rows.filter(r => !r.harvested)
-    const why = r => r.lost ? '응답 없음' : r.timed_out ? '시간 초과' : r.http !== 200 ? `EF ${r.http}` : r.detail_error ? r.detail_error : (r.detail_status ?? 0) >= 400 ? `상세 ${r.detail_status}` : r.file_error ? `첨부 ${r.file_error}` : `첨부 ${r.file_status}`
+    const why = r => r.robots === '미측정' ? 'robots 미측정' : r.file_exec ? '첨부가 실행 파일' : r.lost ? '응답 없음' : r.timed_out ? '시간 초과' : r.http !== 200 ? `EF ${r.http}` : r.detail_error ? r.detail_error : (r.detail_status ?? 0) >= 400 ? `상세 ${r.detail_status}` : r.file_error ? `첨부 ${r.file_error}` : `첨부 ${r.file_status}`
     const stale = ageDays !== null && ageDays > 1
     const st = !hp.run_date ? 'info' : (bad.length || stale) ? 'warn' : 'pass'
     add('host_probe', '지방공사 호스트 매일 관측(서울 · 읽기만)', st,
       !hp.run_date ? '기록 없음(첫 회차 전)'
-        : `${hp.run_date} · 관측 ${rows.length} · 열림 ${rows.length - bad.length - pending.length} · 안 열림 ${bad.length}${bad.length ? ': ' + bad.slice(0, 6).map(r => `${r.host}(${why(r)})`).join(', ') : ''}${pending.length ? ` · 거두기 전 ${pending.length}` : ''}${stale ? ` · ⚠️ 최근 회차 ${ageDays}일 전` : ''}`,
-      '0 — zipfit_ops.host_probe_log 가장 최근 회차(KST 10:07 쏘기 · 10:37 거두기)의 관측 대상 호스트 중 EF 200 ∧ 상세 < 400 ∧ 첨부 < 400 ∧ 오류 없음이 아닌 것 · 최근 회차가 1일 넘게 앞이면 ⚠️ · 넘으면 ⚠️ 경고만(이슈를 열지 않는다 — 바깥 기관 축)')
+        : `${hp.run_date} · 관측 ${rows.length} · 열림 ${rows.length - bad.length - pending.length - blocked.length} · 안 열림 ${bad.length}${blocked.length ? ` · robots 막힘(길 요청 0) ${blocked.length}: ${blocked.map(r => r.host).join(', ')}` : ''}${bad.length ? ': ' + bad.slice(0, 6).map(r => `${r.host}(${why(r)})`).join(', ') : ''}${pending.length ? ` · 거두기 전 ${pending.length}` : ''}${stale ? ` · ⚠️ 최근 회차 ${ageDays}일 전` : ''}`,
+      '0 — zipfit_ops.host_probe_log 가장 최근 회차(KST 10:07 쏘기 · 10:37 거두기)의 관측 대상 호스트 중 robots 막힘(길 요청 0 · 따로 셈)을 뺀 나머지에서 robots 미측정 ∨ EF 200 ∧ 상세 < 400 ∧ 첨부 < 400 ∧ 오류 없음 ∧ 첨부가 실행 파일 아님이 아닌 것 · 최근 회차가 1일 넘게 앞이면 ⚠️ · 넘으면 ⚠️ 경고만(이슈를 열지 않는다 — 바깥 기관 축)')
   }
   // ⑧-2a′ 첨부 0 · 미분석 열린 대표(2026-10-28 · 우편함 「코드·운영 — 런칭 뒤 첫 주 DB 쪽 묶음」 2) — 발송기·dispatch_orphan 이 둘 다 「묶음 첨부 > 0」을 보아
   //    첨부를 못 받는 호스트(나라키움 kohom · 제천 cbdc — 그 기관의 DB 첫 행)의 공고는 조용히 미분석으로 남았다(화면은 「꼭집 미분석」 표지).
@@ -844,6 +854,22 @@ try {
     add('myhome_root_url', 'MYHOME 열린 행 중 url 이 사이트 첫 화면뿐(게시글 주소 없음) · 공급기관별', g30 > 2 ? 'warn' : 'info',
       ys.length ? ys.map(y => `${y.org} ${y.n}행·${y.groups}묶음(30일 새 ${y.groups_30d} · 예 ${y.ex})`).join(' / ') : 0,
       '기록 — 30일 안 새 묶음 합 > 2 면 ⚠️(안양 POST 게시판 받기 길 재검토 트리거 · 서른여덟째 ②) · 이슈 없음')
+  }
+  // ⑧-2a′ 표 밖 호스트(2026-12-09 · 우편함 「코드·운영 — 12-09 다섯째 묶음」 4) — MYHOME url 호스트 ∖ supabase/functions/_shared/board-hosts.ts 호스트.
+  //    표 밖이면 받기도 관측(host_probe 400 「관측 밖」)도 없다 — 새 공급기관이 들어온 것을 이름으로 알린다. ℹ️ 기록만(판정 0 · 이슈 없음).
+  //    🔴 board-hosts.ts 는 TS 라 node 20(이 워크플로)이 가져오지 못한다 — 표 구역(HOSTS 배열)의 따옴표 호스트 이름을 글자로 뽑는다.
+  {
+    let tableHosts = null
+    try {
+      const src = readFileSync(new URL('../../supabase/functions/_shared/board-hosts.ts', import.meta.url), 'utf8')
+      const a = src.indexOf('export const HOSTS'), b = src.indexOf('// ── 표에서 뽑는 꼴')
+      const body = src.slice(a, b).split('\n').map(l => l.replace(/\/\/.*$/, '')).join('\n')
+      tableHosts = new Set([...body.matchAll(/'([a-z0-9-]+(?:\.[a-z0-9-]+)+)'/g)].map(m => m[1]))
+    } catch { /* 아래 값이 사유 */ }
+    const hs = (d.myhome_hosts || []).filter(h => tableHosts && !tableHosts.has(h.h))
+    add('board_hosts_outside', 'MYHOME url 호스트 중 board-hosts.ts 표 밖(받기·관측 없음)', 'info',
+      !tableHosts ? '표를 읽지 못함' : hs.length ? `${hs.length}: ${hs.map(h => `${h.h}(${h.n}행 · 열린 ${h.open_n})`).join(', ')}` : 0,
+      '기록 — announcements(source MYHOME · url 호스트 · LH·SH·마이홈 밖) ∖ board-hosts.ts HOSTS · 새 이름이 보이면 그 호스트를 표에 「관측만」으로 더할지 정한다(이슈 없음)')
   }
   // ⑧-2b 판정 대기 잔존(2026-10-15 · 우편함 「코드 — 불변식 … · health-ops-soft 「판정완료인데 판정 대기」 감지」 2).
   //    🔴 ⚠️ 경고만이다(이슈를 열지 않는다 — revision_gap·followup_unreported 와 같은 처리) — 고치는 길이 코드가 아니라 「운영 — 데이터 쓰기」(상태만)라
