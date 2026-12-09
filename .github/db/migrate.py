@@ -314,6 +314,55 @@ def fingerprint():
     return read(SNAPSHOT_SQL)[0]['fp']
 
 
+# 🔵 2026-12-09(우편함 「코드·운영 — 12-09 둘째 묶음」 1 · 백업 승인 회신 ⑦ 1 · zipfit-backup #54 꼴) — 사라질 이름을 PR 요약에 미리 찍는다.
+#    zipfit-backup schema_guard(scripts/schema_objects.py)가 덤프에서 뽑는 이름과 같은 표기(종류 머리 + 이름)로 적용 전·후를 견준다:
+#    POLICY `<스키마>.<표>.<정책>` · FUNCTION `<스키마>.<함수>`(인자 없이 — 겹이름 하나가 남으면 사라짐 아님) · TRIGGER `<이름>` ·
+#    TABLE `<스키마>.<표>`(relkind r·p — 덤프의 CREATE TABLE) · COLUMN `<스키마>.<표>.<칸>`(표째 사라지면 칸은 따로 적지 않는다 — schema_guard 와 같다).
+#    스키마 = public · zipfit_ops(덤프 둘). 🔴 찍기만 한다 — apply 동작·판정은 바뀌지 않는다(⚠️ · 실패 아님). 문자열을 그대로 backup.yml allow_removed 에 넣는다.
+NAMES_SQL = r"""(select coalesce(array_agg(x order by x), '{}'::text[]) from (
+  select 'POLICY ' || schemaname || '.' || tablename || '.' || policyname x from pg_policies where schemaname in ('public','zipfit_ops')
+  union
+  select 'FUNCTION ' || n.nspname || '.' || p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('public','zipfit_ops') and p.prokind = 'f'
+     and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+  union
+  select 'TRIGGER ' || t.tgname from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname in ('public','zipfit_ops') and not t.tgisinternal
+  union
+  select 'TABLE ' || n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname in ('public','zipfit_ops') and c.relkind in ('r','p')
+  union
+  select 'COLUMN ' || n.nspname || '.' || c.relname || '.' || a.attname from pg_attribute a join pg_class c on c.oid = a.attrelid
+    join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname in ('public','zipfit_ops') and c.relkind in ('r','p') and a.attnum > 0 and not a.attisdropped
+) z)"""
+
+
+def prune_columns(gone):
+    """사라진 이름 → schema_guard 가 「사라짐」으로 적을 이름(표가 통째로 사라지면 그 칸은 따로 적지 않는다)."""
+    tables = {g[len('TABLE '):] for g in gone if g.startswith('TABLE ')}
+    return sorted(g for g in gone if not (g.startswith('COLUMN ') and g[len('COLUMN '):].rsplit('.', 1)[0] in tables))
+
+
+def removed_lines(res):
+    """check 결과의 names_net · names_steps → PR 요약 줄. 사라지는 이름이 없으면 줄 0."""
+    if 'names_net' not in res:
+        return []
+    net = prune_columns(res['names_net'])
+    per = [(stp['file'], prune_columns(stp['gone'])) for stp in res.get('names_steps') or [] if stp['gone']]
+    out = []
+    if net:
+        out.append(f'- ⚠️ **병합하면 백업 스키마 대조(zipfit-backup schema_guard)가 사라짐으로 잡을 이름 {len(net)}** — 병합한 날(UTC) 18:00 정기 백업 전에 '
+                   'zipfit-backup Actions *Supabase Backup* → *Run workflow* 의 `allow_removed` 에 아래 한 줄을 그대로 넣어 승인 실행(안 하면 그날 백업이 실패한다 — #54):')
+        out += ['', '```', ', '.join(net), '```']
+    for name, g in per:
+        if [x for x in g if x not in net]:
+            out.append(f'- ℹ️ `{name}` 이 걷는 이름 {len(g)}(뒤 파일이 되살려 전체로는 사라지지 않는 것 포함): ' + ', '.join(f'`{x}`' for x in g))
+        elif len(per) > 1:
+            out.append(f'- ℹ️ `{name}` 이 걷는 이름 {len(g)}')
+    return out
+
+
 # 적용 기록 자리 — 따로 파일을 두지 않고 check·apply 트랜잭션 맨 앞에서 매번 만든다(있으면 그대로).
 # 🔴 public 밖(zipfit_ops)에 둔다 — zipfit-backup 의 덤프(--schema=public)·schema_guard 가 보지 않고, REST 로도 노출되지 않는다.
 BOOTSTRAP_SQL = f"""create schema if not exists zipfit_ops;
@@ -442,6 +491,7 @@ def build_check_sql(pending, inv_base):
     inv = invariants_sql()
     parts = []
     parts.append(BOOTSTRAP_SQL)
+    parts.append(f"DO $zz_nm0$ begin perform set_config('zipfit.names_before', ({NAMES_SQL})::text, true); end $zz_nm0$;\n")
     anon_all = [q for f in pending for q in f['anon']]
     if anon_all:
         # 적용 **전** — 파일이 새로 만드는 함수·표를 부르는 질의는 전에는 돌지 못한다(오류를 남기고 비율을 재지 않는다).
@@ -456,6 +506,14 @@ def build_check_sql(pending, inv_base):
     multi = len(pending) > 1
     for f in pending:
         parts.append(f'-- ▼ {f["name"]}\n{f["sql"].rstrip()}\n')
+        parts.append(f"""DO $zz_nm$ declare prev text[] := coalesce(nullif(current_setting('zipfit.names_prev', true), ''), current_setting('zipfit.names_before'))::text[];
+  cur text[] := {NAMES_SQL};
+begin
+  perform set_config('zipfit.names_steps', (coalesce(nullif(current_setting('zipfit.names_steps', true), ''), '[]')::jsonb
+    || jsonb_build_array(jsonb_build_object('file', {lit(f['name'])}, 'gone', to_jsonb(array(select unnest(prev) except select unnest(cur) order by 1))))) ::text, true);
+  perform set_config('zipfit.names_prev', cur::text, true);
+end $zz_nm$;
+""")
         if multi:
             parts.append(f"""DO {dq(f'''
 declare n bigint; c jsonb := coalesce(nullif(current_setting('zipfit.inv_steps', true), ''), '[]')::jsonb;
@@ -492,7 +550,10 @@ end
     parts.append(f"""DO $zz_end$ begin raise exception '{CHECK_TAG} %', (current_setting('zipfit.check')::jsonb
   || jsonb_build_object('inv_steps', coalesce(nullif(current_setting('zipfit.inv_steps', true), ''), '[]')::jsonb,
                         'anon_before', coalesce(nullif(current_setting('zipfit.anon_before', true), ''), '{{}}')::jsonb,
-                        'anon_after', coalesce(nullif(current_setting('zipfit.anon_after', true), ''), '{{}}')::jsonb))::text; end $zz_end$;
+                        'anon_after', coalesce(nullif(current_setting('zipfit.anon_after', true), ''), '{{}}')::jsonb,
+                        'names_net', to_jsonb(array(select unnest(current_setting('zipfit.names_before')::text[])
+                                                    except select unnest(coalesce(nullif(current_setting('zipfit.names_prev', true), ''), current_setting('zipfit.names_before'))::text[]) order by 1)),
+                        'names_steps', coalesce(nullif(current_setting('zipfit.names_steps', true), ''), '[]')::jsonb))::text; end $zz_end$;
 """)
     return '\n'.join(parts), names, anon_all
 
@@ -596,6 +657,10 @@ def cmd_check():
         res = None
     else:
         res = json.loads(m.group(1))
+        rl = removed_lines(res)
+        data['removed_names'] = prune_columns(res.pop('names_net', []))
+        res.pop('names_steps', None)
+        lines += rl
     if fp0 != fp1:
         lines.append(f'- ❌ **운영 DB 지문이 바뀌었다** {fp0[:12]}… → {fp1[:12]}… — 되돌리기 전용이 아니었다. 즉시 확인할 것')
         ok = False
