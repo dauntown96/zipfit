@@ -11794,12 +11794,12 @@ function zfPolBlkHtml(p, opts, skipHead){
     + (skipHead && !site ? '' : `<div class="pol-blk-h">${site}${skipHead ? '' : escapeHtml(p.category || '')}</div>`) + body + `</div>`;
 }
 // 🔵 2026-12-02(판정 반영 2 · 회신 ⑦ 3) — 탭 이름 = 번호 + 원문 장 이름 앞 12자(자르기만 · 새 말 0). 번호는 원문 장 번호(「4.」·「Ⅱ.」·「3」)가 있으면 그것 ·
-//    없으면 화면 차례(i+1). 잘렸으면 끝에 「…」 · 전체 이름은 title 과 장 머리(h4)에 그대로.
+//    없으면 번호 없이 이름만(2026-12-09 작은 고침 판 ③ — 종전 화면 차례(i+1)가 원문 번호와 겹쳤다). 잘렸으면 끝에 「…」 · 전체 이름은 title 과 장 머리(h4)에 그대로.
 const ZF_POL_CHAP_NO = /^\s*((?:\d+|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+)(?:\s*[.)]|\s(?=\S))|[가나다라마바사아자차카타파하][.)])\s*/;
 function zfPolTabName(name, i){
   const m = ZF_POL_CHAP_NO.exec(String(name || ''));
-  const no = m ? m[1].trim() : (i + 1) + '.', rest = Array.from(m ? String(name).slice(m[0].length) : String(name || ''));
-  return no + ' ' + rest.slice(0, 12).join('') + (rest.length > 12 ? '…' : '');
+  const no = m ? m[1].trim() + ' ' : '', rest = Array.from(m ? String(name).slice(m[0].length) : String(name || ''));
+  return no + rest.slice(0, 12).join('') + (rest.length > 12 ? '…' : '');
 }
 // 🔵 2026-12-02(우편함 「표시층 — 다음 판」 2 · 다운님 승인 14:33) — 탭 줄 끝 바로가기 「임대조건」(표준 분류 이름) · 「서류」(고정 절 이름 — ZF_POL_SECS).
 //    원문 장 이름은 공고마다 달라(「임대조건」·「임대보증금 및 임대료」·「공급주택」 …) 찾는 말이 갈렸다 — 행의 표준 분류로 그 행에 바로 간다.
@@ -11819,6 +11819,7 @@ function zfPolGoRow(btn){
   const want = new Set(String(btn.dataset.pids || '').split(','));
   const row = [...list.querySelectorAll('[data-pid]')].find(el => want.has(el.getAttribute('data-pid')));   // 화면 차례에서 첫 행
   if(!row) return;
+  zfPolNavTop(nav.closest('.policy-wrap'));
   const sc = zfPolScroller(nav), off = (parseFloat(nav.style.top) || 0) + nav.offsetHeight + 6;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   if(sc) sc.scrollBy({ top: row.getBoundingClientRect().top - sc.getBoundingClientRect().top - off, behavior: reduce });
@@ -11847,7 +11848,8 @@ document.addEventListener('scroll', () => { if(!zfPolSpyQ){ zfPolSpyQ = true; re
 const zfPolPathParts = p => String(p.section_path || '').split(/\s*›\s*/).map(x => x.trim()).filter(Boolean);
 function zfPolReadAHtml(id, rows, open, rawOpen){
   const sid = k => 'polsec-' + String(id).replace(/[^\w-]/g, '_') + '-a' + k;
-  const chaps = [], etc = { name: (ZF_POL_SECS[ZF_POL_SECS.length - 1] || [])[1] || '', rows: [] };   // 장 앞에 온 경로 없는 행 → 맨 끝 「그 밖의 안내」(지금 고정 절 이름 그대로)
+  // 🔵 2026-12-09(작은 고침 판 ③) — 첫 장 앞에 온 경로 없는 행은 원문 차례대로 맨 앞 「그 밖의 안내」(고정 절 이름 그대로 · 종전 맨 끝).
+  const chaps = [], etc = { name: (ZF_POL_SECS[ZF_POL_SECS.length - 1] || [])[1] || '', rows: [] };
   let cur = null;
   rows.forEach(p => {
     const parts = zfPolPathParts(p);
@@ -11856,7 +11858,7 @@ function zfPolReadAHtml(id, rows, open, rawOpen){
     if(!cur || cur.name !== name){ cur = chaps.find(c => c.name === name) || null; if(!cur){ cur = { name, rows: [] }; chaps.push(cur); } }
     cur.rows.push(p);
   });
-  if(etc.rows.length) chaps.push(etc);
+  if(etc.rows.length) chaps.unshift(etc);
   let out = `<nav class="pol-nav pol-nav-a" aria-label="정책 안내 절"><span class="pol-nav-ai pol-nav-src">공고문에 적힌 차례 그대로예요</span>`
     + chaps.map((c, i) => `<button type="button" data-target="${zfAttr(sid(i))}" title="${zfAttr(c.name)}" onclick="event.stopPropagation();zfPolGoSec(this)">${escapeHtml(zfPolTabName(c.name, i))} <b>${c.rows.length}</b></button>`).join('') + zfPolJumpHtml(id, rows) + `</nav>`;
   chaps.forEach((c, i) => {
@@ -11979,6 +11981,7 @@ function zfPolRerender(id){
   });
   const t = document.querySelector(`.pol-toggle-all[data-pol-id="${CSS.escape(id)}"]`);
   if(t) t.textContent = '모두 펼치기';
+  if(el) zfPolNavTop(el.closest('.policy-wrap'));   // 🔵 2026-12-09(작은 고침 판 ②) — 다시 그리면 탭 줄이 새로 생겨 인라인 top 이 사라졌다
   zfPolHighlight(id);
 }
 // 정책 안내 검색어 강조 — 고정 행(⚠️·정정·모집 일정)과 목록 모두. 맞은 글자를 품은 접힌 칸은 연다.
@@ -12011,16 +12014,22 @@ function zfPolSeqToggle(btn){
   zfPolRerender(id);
   zfPolNavTop(btn.closest('.policy-wrap'));
 }
-// 붙는 절 탭의 top — 상세 판(넓은 화면 오른쪽 패널)은 위 고정 머리(.zf3-dtop) 높이 · 좁은 화면은 위 고정 줄(.zf3-sticky) 높이.
+// 붙는 절 탭의 top — 상세 판(넓은 화면 오른쪽 패널)은 위 고정 머리(.zf3-dtop) 높이 · 좁은 화면은 위 고정 줄(.zf3-sticky) 높이
+//    + 그 위에 붙는 공고 탭 줄(.maintabs — sticky 일 때만 · 721~1199px · 2026-12-09 작은 고침 판 ②).
 function zfPolNavTop(wrap){
   const nav = wrap && wrap.querySelector('.pol-nav');
   if(!nav) return;
   const sc = zfPolScroller(nav);
   let top = 0;
   if(sc){ const dt = sc.querySelector(':scope > .zf3-dtop'); top = dt ? dt.offsetHeight : 0; }
-  else { const st = document.getElementById('zf3Sticky'); top = st ? (st.offsetHeight || 52) : 0; }
+  else {
+    const st = document.getElementById('zf3Sticky'), tb = document.querySelector('.maintabs');
+    top = (st ? (st.offsetHeight || 52) : 0) + (tb && getComputedStyle(tb).position === 'sticky' ? Math.round(tb.getBoundingClientRect().height) : 0);
+  }
   nav.style.top = top + 'px';
 }
+// 머리 높이가 바뀌는 폭 바꿈 — 펼친 정책 절의 탭 줄 top 을 다시 셈.
+addEventListener('resize', () => { clearTimeout(zfPolNavTop._t); zfPolNavTop._t = setTimeout(() => document.querySelectorAll('details.policy-wrap[open]').forEach(zfPolNavTop), 150); });
 function zfPolScroller(el){
   for(let e = el && el.parentElement; e && e !== document.body; e = e.parentElement){
     const o = getComputedStyle(e).overflowY;
@@ -12032,6 +12041,7 @@ function zfPolGoSec(btn){
   const head = document.getElementById(btn.dataset.target || '');
   const nav = btn.closest('.pol-nav');
   if(!head || !nav) return;
+  zfPolNavTop(nav.closest('.policy-wrap'));   // 이동 전 top 을 지금 머리로 다시 셈 — 절 머리가 탭 줄·공고 탭 머리 밑에 숨지 않게
   const sc = zfPolScroller(nav);
   const off = (parseFloat(nav.style.top) || 0) + nav.offsetHeight + 6;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -12304,9 +12314,19 @@ function zfRelaxRenewal(cardEl, rows){
 //    셈 = 원문 계산식 그대로(증감액 × 이율 ÷ 12) · 원 단위 내림 없이 반올림 0 — 결과는 「꼭집 계산」 표지 · 한도·하한·10만원 단위는 원문 문장 그대로 아래 접기.
 function zfConvRates(rows){
   const up = new Set(), down = new Set(), src = [], limUp = new Set(), limDown = new Set();
+  let warnUp = false, warnDown = false;
   (rows || []).forEach(p => {
     const c = String(p.category || ''), t = String(p.content_raw || '').replace(/\s+/g, ' ');
-    if(/^⚠️/.test(c)) return;
+    if(/^⚠️/.test(c)){
+      // 🔵 2026-12-09(작은 고침 판 덧 3) — ⚠️ 「…이율…」 행이 있으면 그 방향은 셈하지 않는다(원문 두 곳 이율이 다름 · …21179 원문 표 7% ↔ 문장 6%).
+      //    방향은 그 행 첫 문장의 「월임대료를 임대보증금으로」(올림) · 「임대보증금을 월임대료로」(내림) — 못 가리면 둘 다.
+      if(/이율/.test(c)){
+        const h = t.split(/어느\s*쪽/)[0], u = /월임대료를\s*(?:임대)?보증금으로/.test(h), d = /(?:임대)?보증금을\s*월임대료로/.test(h);
+        if(u || !d) warnUp = true;
+        if(d || !u) warnDown = true;
+      }
+      return;
+    }
     let hit = false;
     const add = (set, m) => { if(m){ set.add(Number(m[1])); hit = true; } };
     add(up, t.match(/보증금으로\s*전환\s*시\s*이율\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*%/));
@@ -12321,7 +12341,7 @@ function zfConvRates(rows){
     }
     if(hit) src.push(p);
   });
-  return { up: up.size === 1 ? [...up][0] : null, down: down.size === 1 ? [...down][0] : null, src,
+  return { up: up.size === 1 && !warnUp ? [...up][0] : null, down: down.size === 1 && !warnDown ? [...down][0] : null, src,
            lim: { up: limUp.size === 1 ? [...limUp][0] : '', down: limDown.size === 1 ? [...limDown][0] : '' } };
 }
 function zfConvCalc(id, rows){
@@ -14181,7 +14201,7 @@ function zfComplexGeoGet(kind, v){
   const k = kind + ':' + v;
   if(zfComplexGeoKeyP.has(k)) return zfComplexGeoKeyP.get(k);
   const q = kind === 'a' ? 'matched_from=like.' + encodeURIComponent('*' + v + '*') : 'complex_id=eq.' + encodeURIComponent(v);
-  const p = fetch(`${SUPABASE_URL}/rest/v1/complex_geo?select=matched_from,complex_id,lat,lng&lat=not.is.null&lng=not.is.null&${q}&order=id`, { headers: zfAnonHeaders() })
+  const p = fetch(`${SUPABASE_URL}/rest/v1/complex_geo?select=matched_from,complex_id,lat,lng,source&lat=not.is.null&lng=not.is.null&${q}&order=id`, { headers: zfAnonHeaders() })
     .then(r => { if(!r.ok) throw new Error('complex_geo HTTP ' + r.status); return r.json(); })
     .then(list => {
       if(!Array.isArray(list)) throw new Error('complex_geo 응답 형식');
@@ -14267,7 +14287,7 @@ function initMapForHouse(h,id){
     if(zf3Exact) lblKeep();
     zfMapApproxShape(huMapState[id], coords, approx);
     setMapApproxNote(mapEl, approx);
-    setMapSrcNote(mapEl, !!(result[0] && result[0]._zfJuso));
+    setMapSrcNote(mapEl, !!(result[0] && result[0]._zfJuso), result[0] && result[0]._zfSrc);
     buildPoiTabs(id, coords);
   };
   // 🔵 2026-11-17(우편함 「표시층 — 3판」 1) — 단지 도로명·좌표 표(complex_geo · 공식 공공 API 값)에 이 주소(matched_from = 세대·블록 주소 원문 그대로)의
@@ -14275,7 +14295,7 @@ function initMapForHouse(h,id){
   //    화면 주소 글자는 원문 그대로(이 표는 핀 자리만) · 표는 그 주소·단지 번호의 행만 키마다 한 번 받는다(zfComplexGeoFor · 2026-12-08).
   Promise.all([loadKakao(), h.approx ? null : zfComplexGeoFor(h.addr, h.cid)]).then(([, cg])=>{
     // 순서 = 주소 길(matched_from) → 단지 번호 길(complex_id · 2026-11-22) → 카카오 지오코딩 → 시군구 중심 · 대략 핀(h.approx)은 표를 묻지 않는다(종전도 쓰지 않았다)
-    if(cg && cg.lat != null && cg.lng != null){ renderMap([{ x: String(cg.lng), y: String(cg.lat), address_type: 'ROAD_ADDR', _zfJuso: true }], false); return; }
+    if(cg && cg.lat != null && cg.lng != null){ renderMap([{ x: String(cg.lng), y: String(cg.lat), address_type: 'ROAD_ADDR', _zfJuso: true, _zfSrc: cg.source }], false); return; }
     const geocoder = new kakao.maps.services.Geocoder();
     // 쉼표로 이어붙은 복수 지번("지번1 , 지번2")은 지오코딩 API가 파싱하지 못해
     // 상위 행정구역 대표좌표로 튀는 문제가 있어, Lv1부터 첫 번째 지번만 남겨 사용
@@ -14435,9 +14455,14 @@ function setMapApproxNote(mapEl, approx){
 //    핀이 단지 좌표 표(complex_geo · 주소정보 좌표)로 그려졌을 때만 지도 아래 한 줄 · 카카오 지오코딩 · 시군구 중심(대략)이면 숨긴다.
 //    글자는 행안부 답의 출처 표기 그대로(우편함 「조사 — 단지 좌표」). 한 상자의 핀은 하나라(건물 클릭 = 핀 옮김) 줄은 지금 핀을 따른다.
 const ZF_MAP_JUSO_SRC = '주소 좌표: 주소정보 관리기관(행정안전부, 시도, 시군구)';
-function setMapSrcNote(mapEl, on){
+// 🔵 2026-12-09(작은 고침 판 덧 4) — 표 행의 출처(complex_geo.source)로 글자를 가른다: juso = 위 행안부 표기 · lh_page = LH 공고 페이지 지도 좌표(2026-12-08_07) ·
+//    그 밖(모르는 값)은 출처를 지어 달지 않고 줄을 숨긴다.
+const ZF_MAP_SRC_TEXT = { juso: ZF_MAP_JUSO_SRC, lh_page: '주소 좌표: LH 공고 페이지 지도' };
+function setMapSrcNote(mapEl, on, src){
   const box = mapEl && mapEl.parentElement;
   if(!box) return;
+  const txt = ZF_MAP_SRC_TEXT[src || 'juso'] || '';
+  on = on && !!txt;
   let note = box.querySelector(':scope > .map-src');
   if(!note){
     if(!on) return;                  // 지울 것이 없으면 만들지 않는다
@@ -14447,6 +14472,7 @@ function setMapSrcNote(mapEl, on){
     const ap = mapEl.nextElementSibling;
     (ap && ap.classList && ap.classList.contains('map-approx') ? ap : mapEl).insertAdjacentElement('afterend', note);
   }
+  if(on) note.textContent = txt;   // 같은 상자에서 핀이 다른 출처 행으로 옮겨 갈 수 있다(건물 클릭)
   note.hidden = !on;
 }
 
