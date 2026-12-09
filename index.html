@@ -9483,6 +9483,14 @@ function zfTargetNoteHtml(v){
   }
   return '';
 }
+// 🔵 2026-12-09(우편함 「표시층 — 작은 고침 둘째 판」 ② · 다운님 승인 2026-12-09 14:39 안 1) — 대상 표지 없는 매칭 결과 카드에 📄 한 줄.
+//    공급대상 판정(_zfTarget)도 제목 📄(_zfSupplyCheck)도 없는 카드만 — 종전에는 아무 말 없이 떠 「대상 조건에 맞는다」로 읽힐 수 있었다.
+//    유형 기준 없음 📄(_zfTypeCheck) 카드에도 선다(요청서 조건 그대로 — 그 줄은 유형 축 · 이 줄은 대상 축).
+//    카드 겉 👥 자리에는 세우지 않는다(결과 카드 📄 자리 한 곳). 문구는 다운님이 고른 글자 그대로.
+function zfTargetNoneHtml(n){
+  if(!n || n._zfTarget || (n._zfSupplyCheck || []).length) return '';
+  return `<p class="zf-check-note zf-target-none" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 이 공고는 꼭집이 대상 조건을 아직 확인하지 못했어요 — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
+}
 function zfTargetExcludedHtml(list){
   if(!list || !list.length) return '';
   const items = list.map(x => {
@@ -14649,7 +14657,7 @@ function renderMatchResults(rows){
       ${pairKeyM?`<div class="zf-warn-box" style="font-size:var(--t-xs);border-radius:var(--r-2);padding:5px 10px;margin-bottom:6px">⚠️ 동일 회차 짝공고와 <b>중복 신청 시 자동 탈락</b>될 수 있어요. 공고문을 반드시 확인하세요.</div>`:''}
       <div data-sum-for="${(n.announcement_id||'').toString().replace(/"/g,'&quot;')}" data-sum-url="${(n.url||'').replace(/"/g,'&quot;')}" data-sum-key="${zfAttr(zfDedupKey(n.title))}" data-sum-org="${zfAttr(n.supply_org || n.source || '')}"></div>
       <p class="zf-dateline" style="font-size:12px;color:var(--ink-3);margin-bottom:8px">${dateLine}</p>
-      ${n._zfTarget ? zfTargetNoteHtml(n._zfTarget) + zfCheckNoteHtml([], n._zfTypeCheck) : zfCheckNoteHtml(n._zfSupplyCheck, n._zfTypeCheck)}
+      ${n._zfTarget ? zfTargetNoteHtml(n._zfTarget) + zfCheckNoteHtml([], n._zfTypeCheck) : zfCheckNoteHtml(n._zfSupplyCheck, n._zfTypeCheck) + zfTargetNoneHtml(n)}
       ${zfRouteSlotHtml(n, n.title)}
       ${zfNoticesSlotHtml(n)}
       ${detailHTML}
