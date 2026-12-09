@@ -1723,6 +1723,7 @@ html[data-ui="d3"] #zf3NoticeHead .zf3-tq .zf3-oq-b:disabled{opacity:.45;cursor:
 .zf-amt-go .zf12-wp{text-decoration:underline dotted;text-underline-offset:3px}
 .zf-amt-flash{outline:2px solid var(--focus);outline-offset:4px;border-radius:var(--r-s);transition:outline-color 1.2s}
 .zf-cv-lim{margin:4px 0 0;font-size:var(--t-sub);color:var(--ink-2)}
+.zf-cv2-d{margin:6px 0 2px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--paper)}.zf-cv2-d>summary{cursor:pointer;padding:6px 10px;font-size:var(--t-sm);font-weight:600}.zf-cv2-b{padding:2px 10px 10px}.zf-cv2-step{display:flex;align-items:center;gap:8px;margin:8px 0}.zf-cv2-step button{min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--paper);font-size:var(--t-md);color:var(--ink)}.zf-cv2-step button:disabled{opacity:.4}.zf-cv2-step .zf-cv2-max{font-size:var(--t-sm);padding:0 12px;white-space:nowrap;flex:none}.zf-cv2-amt{flex:1;min-width:0;text-align:center;font-weight:700;white-space:nowrap}.zf-cv2-in>summary{cursor:pointer;font-size:var(--t-xs);color:var(--ink-2)}.zf-cv2-in input{width:7em}.zf-cv2-res{font-size:var(--t-md);margin:8px 0 2px}.zf-cv2-sub,.zf-cv2-warn{font-size:var(--t-xs);color:var(--ink-2);margin:2px 0}   /* 🧪 시안 ?cv=1 */
 .zf-cv{margin:10px 0;border:1px solid var(--line);border-radius:var(--r-s);background:var(--paper)}   /* 판 B ⑥ 전환 계산기 */
 .zf-cv>summary{min-height:var(--hit);display:flex;align-items:center;gap:8px;padding:0 12px;cursor:pointer;font-weight:700;font-size:var(--t-body)}
 .zf-cv-tag{font-size:var(--t-xs);font-weight:600;color:var(--ink-3);border:1px solid var(--line);border-radius:var(--r-pill);padding:1px 6px}
@@ -12406,11 +12407,12 @@ function zfConvRates(rows){
     }
     if(hit) src.push(p);
   });
-  return { up: up.size === 1 && !warnUp ? [...up][0] : null, down: down.size === 1 && !warnDown ? [...down][0] : null, src,
+  return { up: up.size === 1 && !warnUp ? [...up][0] : null, down: down.size === 1 && !warnDown ? [...down][0] : null, src, warn: { up: warnUp, down: warnDown },
            lim: { up: limUp.size === 1 ? [...limUp][0] : '', down: limDown.size === 1 ? [...limDown][0] : '' } };
 }
 function zfConvCalc(id, rows){
   const old = document.getElementById('zf-cv-' + id); if(old) old.remove();
+  if(ZF_CV2) return zfCv2Set(id, rows);   // 🧪 시안(?cv=1) — 세대 행마다 바꿔 보기(아래 zfCv2*) · 종전 카드 하나 계산기는 그리지 않는다
   const r = zfConvRates(rows), hu = document.getElementById('hu-slot-' + id);
   if(!hu || (r.up == null && r.down == null)) return;
   const dirs = [r.up != null ? ['up', '올리면', r.up, '줄어요'] : null, r.down != null ? ['down', '내리면', r.down, '늘어요'] : null].filter(Boolean);
@@ -12436,6 +12438,136 @@ function zfConvCalc(id, rows){
   el.addEventListener('input', paint);
   hu.after(el); paint();
 }
+// 🧪 2026-12-09(우편함 「표시층 — 작은 고침 둘째 판」 ③ · 시안 · 병합 0 · 백로그 4318aaa7e15581de8fd0 · 조사 회신 4318aaa7e15581c49378 권하는 안 B+A)
+//    스위치 ?cv=1 일 때만 — 기본 화면 바뀜 0. 세대 행마다 「🧮 바꿔 보기」 펼침: 그 행의 기본 보증금·월세(원문 칸)에서 시작해
+//    원문 단위 계단(−/＋ · 정책 행 「N만원 단위」) + 「끝까지」 + 접힌 금액 칸 → 최종 보증금 · 최종 월세.
+//    🔴 끝 = 원문 한도(비고 「한도 L」·「(+)L원 →」·「전환 보증금 L」 · 없으면 원문 결과 보증금 B와 기본의 차) ∧ 물리 끝(보증금 0 · 월세 0) — 지어낸 한도 0.
+//    🔴 끝에서는 원문 표 값(결과 보증금·월임대료 — extracted_facts.최대전환 또는 비고)을 보인다 · 사이 값은 「꼭집 계산」(× 연 이율 ÷ 12 · 반올림).
+//    🔴 한도도 결과도 없는 행 · 이율 못 읽은 방향은 단추 0 · ⚠️ 이율 행이 막은 방향은 한 줄만.
+//    비고 파서는 .github/health/rent-arith.mjs(segment · parseConv · parseDirless — #1518)와 같은 규칙의 사본이다(단일 파일 원칙 — 고치면 둘 다).
+const ZF_CV2 = (() => { try{ return new URLSearchParams(location.search).get('cv') === '1'; }catch(e){ return false; } })();
+const zfCv2Info = {};
+const ZF_CV2_AMT = '([0-9][0-9,]*)\\s*(천\\s*)?원';
+const zfCv2Money = (n, k) => Number(String(n).replace(/,/g, '')) * (k ? 1000 : 1);
+const ZF_CV2_INC = /증액|\(\+\)/, ZF_CV2_DEC = /감액|\(-\)|\(−\)/;
+function zfCv2Seg(note, startRe, stopRe){
+  const m = startRe.exec(note); if(!m) return null;
+  const rest = note.slice(m.index + m[0].length), stop = rest.search(new RegExp(`${stopRe.source}|;|/`));
+  return stop < 0 ? rest : rest.slice(0, stop);
+}
+function zfCv2Conv(seg){
+  if(seg == null) return null;
+  let L = null;
+  const arrow = new RegExp(`^\\s*(?:\\([+\\-−]\\)|[+\\-−])?\\s*${ZF_CV2_AMT}\\s*→`).exec(seg);
+  if(arrow) L = zfCv2Money(arrow[1], arrow[2]);
+  else {
+    const lim = /한도(?:액)?\s*:?\s*(?:[+\-−]\s*)?([0-9][0-9,]*)(\s*천)?|한도(?:액)?\s*:?\s*-/.exec(seg);
+    if(lim) L = lim[1] == null ? 0 : zfCv2Money(lim[1], lim[2]);
+    else { const cv = new RegExp(`전환\\s*보증금\\s*${ZF_CV2_AMT}`).exec(seg); if(cv) L = zfCv2Money(cv[1], cv[2]); }
+  }
+  const res = new RegExp(`(?<!전환\\s?)보증금\\s*${ZF_CV2_AMT}`).exec(seg);
+  const rr = new RegExp(`월(?:\\s*임대료)?\\s*:?\\s*${ZF_CV2_AMT}`).exec(seg);
+  const B = res ? zfCv2Money(res[1], res[2]) : null, R = rr ? zfCv2Money(rr[1], rr[2]) : null;
+  if(L == null && B == null && R == null) return null;
+  return { L, B, R };
+}
+function zfCv2Dirless(note){
+  const m = /최대\s*전환\s*시?/.exec(note); if(!m) return [];
+  const rest = note.slice(m.index).split(';')[0];
+  const re = new RegExp(`(?<!전환\\s?)보증금\\s*${ZF_CV2_AMT}[^;/]{0,12}?월(?:\\s*임대료)?\\s*:?\\s*${ZF_CV2_AMT}`, 'g');
+  return [...rest.matchAll(re)].map(x => ({ L: null, B: zfCv2Money(x[1], x[2]), R: zfCv2Money(x[3], x[4]) }));
+}
+function zfCv2Slot(u){
+  if(!ZF_CV2 || !u || u.deposit == null || u.monthly_rent == null) return '';
+  const mc = u.extracted_facts && u.extracted_facts['최대전환'];
+  return `<div class="zf-cv2" data-cv2="${zfAttr(JSON.stringify({ d: Number(u.deposit), r: Number(u.monthly_rent), n: u.extra_note || '', f: Array.isArray(mc) && mc.length === 1 ? mc[0] : null }))}"></div>`;
+}
+// 원문 전환 단위(정책 행 「100만원 단위」·「10만원 단위」·「백만원 단위」) — 만 원 · 둘 이상 다르면 null(계단 없이 금액 칸만)
+function zfCv2Unit(rows){
+  const set = new Set();
+  (rows || []).forEach(p => { if(/^⚠️/.test(String(p.category || ''))) return; for(const m of String(p.content_raw || '').matchAll(/(\d+|백)\s*만\s*원\s*단위/g)) set.add(m[1] === '백' ? 100 : Number(m[1])); });
+  return set.size === 1 ? [...set][0] : null;
+}
+function zfCv2Set(id, rows){
+  const r = zfConvRates(rows);
+  zfCv2Info[id] = { up: r.up, down: r.down, warn: r.warn || {}, unit: zfCv2Unit(rows) };
+  zfCv2Deco();
+}
+// 한 세대 행의 계획 — [{dir, rate, max, L, endB, endR}] · 막힌 방향은 {dir, off:'warn'}
+function zfCv2Plan(u, info){
+  const n = u.n || '';
+  const inc = zfCv2Conv(zfCv2Seg(n, ZF_CV2_INC, ZF_CV2_DEC)), dec = zfCv2Conv(zfCv2Seg(n, ZF_CV2_DEC, ZF_CV2_INC));
+  const dl = !inc && !dec ? zfCv2Dirless(n) : [];
+  const fromF = o => o && o['보증금'] != null ? { L: null, B: Number(o['보증금']), R: o['월임대료'] != null ? Number(o['월임대료']) : null } : null;
+  const f = u.f || {};
+  const srcOf = { up: fromF(f['증액']) || (inc && (inc.L != null || inc.B != null) ? inc : null) || (dl[0] && dl[0].B >= u.d ? dl[0] : null),
+                  down: fromF(f['감액']) || (dec && (dec.L != null || dec.B != null) ? dec : null) || (dl[0] && dl[0].B < u.d ? dl[0] : null) };
+  return ['up', 'down'].map(dir => {
+    const s = srcOf[dir]; if(!s) return null;
+    const rate = info[dir];
+    if(rate == null) return info.warn[dir] ? { dir, off: 'warn' } : null;
+    const L = s.L != null ? s.L : (s.B != null ? Math.abs(s.B - u.d) : null);
+    if(L == null || !(L > 0)) return null;
+    const phys = dir === 'down' ? u.d : Math.floor(u.r * 1200 / rate);
+    return { dir, rate, L, max: Math.min(L, phys), endB: s.B, endR: s.R };
+  }).filter(Boolean);
+}
+let zfCv2Q = false;
+function zfCv2Deco(){
+  zfCv2Q = false;
+  if(!ZF_CV2) return;
+  document.querySelectorAll('.zf-cv2[data-cv2]:not([data-cv2-done])').forEach(el => {
+    // 단지 블록(hu-slot-<subId>)의 행은 이율을 카드 대표 id 로 찾는다 — 정책은 카드 단위로 읽힌다.
+    const slot = el.closest('[id^="hu-slot-"]'), card = el.closest('[id^="ncard-"]');
+    const info = (slot && zfCv2Info[slot.id.slice(8)]) || (card && zfCv2Info[card.id]);
+    if(!info) return;
+    el.dataset.cv2Done = '1';
+    let u; try{ u = JSON.parse(el.dataset.cv2); }catch(e){ return; }
+    const plan = zfCv2Plan(u, info), live = plan.filter(p => p.rate != null);
+    const warnHtml = plan.some(p => p.off === 'warn') ? `<p class="zf-cv2-warn">⚠️ 공고문 두 곳의 이율이 달라 ${plan.filter(p => p.off === 'warn').map(p => p.dir === 'up' ? '보증금 올리기' : '보증금 내리기').join('·')}는 셈하지 않았어요</p>` : '';
+    if(!live.length){ el.innerHTML = warnHtml; return; }
+    const unit = info.unit ? info.unit * 10000 : null;
+    el.innerHTML = `<details class="zf-cv2-d"><summary>🧮 바꿔 보기 <span class="zf-cv-tag">꼭집 계산</span></summary><div class="zf-cv2-b">`
+      + `<span class="zf-cv-dir" role="group" aria-label="방향">${live.map((p, i) => `<button type="button" data-cv2-dir="${p.dir}" aria-pressed="${i === 0}">${p.dir === 'up' ? '보증금 올리기' : '보증금 내리기'}</button>`).join('')}</span>`
+      + `<div class="zf-cv2-step">${unit ? `<button type="button" data-cv2-s="-1" aria-label="${info.unit}만 원 덜">−</button>` : ''}<output class="zf-cv2-amt" aria-live="polite"></output>${unit ? `<button type="button" data-cv2-s="1" aria-label="${info.unit}만 원 더">＋</button>` : ''}<button type="button" class="zf-cv2-max" data-cv2-s="max">끝까지</button></div>`
+      + `<details class="zf-cv2-in"><summary>금액 직접 넣기</summary><label>보증금을 <input type="number" inputmode="numeric" min="0" data-cv2-in aria-label="바꿀 보증금(만원)"> 만 원</label></details>`
+      + `<p class="zf-cv2-res"></p><p class="zf-cv2-sub"></p>${warnHtml}`
+      + `<p class="zf-cv-note">${unit ? `공고문은 ${info.unit}만 원 단위로 바꿔요 · ` : ''}끝은 공고문 한도예요. 계약 때 이율·단위는 공고문을 따라요.</p></div></details>`;
+    let x = 0;
+    const cur = () => { const on = el.querySelector('[data-cv2-dir][aria-pressed="true"]'); return live.find(p => p.dir === (on && on.dataset.cv2Dir)) || live[0]; };
+    const won = v => Math.round(v).toLocaleString() + '원';
+    const paint = () => {
+      const p = cur(); x = Math.max(0, Math.min(p.max, x));
+      const up = p.dir === 'up', end = x === p.max && p.max === p.L;
+      const B = up ? u.d + x : u.d - x, Rc = up ? u.r - x * p.rate / 1200 : u.r + x * p.rate / 1200;
+      const showB = end && p.endB != null ? p.endB : B, showR = end && p.endR != null ? p.endR : Rc;
+      const tag = end && p.endR != null ? '<span class="zf-cv-tag zf-cv2-src">공고문 표 값</span>' : '<span class="zf-cv-tag">꼭집 계산</span>';
+      el.querySelector('.zf-cv2-amt').textContent = x ? `${up ? '+' : '−'}${(x / 10000).toLocaleString()}만 원` : '0원';
+      el.querySelector('.zf-cv2-res').innerHTML = `최종 보증금 <b>${won(showB)}</b> · 최종 월세 <b>${won(showR)}</b> ${tag}`;
+      const offR = end && p.endR != null && Math.abs(Rc - p.endR) >= (p.endR % 100 === 0 ? 100 : 10), offB = end && p.endB != null && p.endB !== B;
+      const diff = offR || offB ? ` · 꼭집 셈(보증금 ${won(B)} · 월 ${won(Rc)})과 달라요 — 공고문 확인` : '';
+      el.querySelector('.zf-cv2-sub').textContent = x ? `기본 보증금 ${won(u.d)} · 월 ${won(u.r)}에서 보증금 ${(x / 10000).toLocaleString()}만 원 ${up ? '올림' : '내림'} (연 ${p.rate}%)` : `기본 보증금 ${won(u.d)} · 월 ${won(u.r)} 그대로예요 (연 ${p.rate}%)`; el.querySelector('.zf-cv2-sub').textContent += `${end ? ' · 공고문 한도 끝' : ''}${diff}`;
+      const inp = el.querySelector('[data-cv2-in]'); inp.max = String(p.max / 10000); if(unit) inp.step = String(info.unit);
+      if(document.activeElement !== inp) inp.value = String(x / 10000);
+      el.querySelectorAll('[data-cv2-s="-1"]').forEach(b => b.disabled = x <= 0);
+      el.querySelectorAll('[data-cv2-s="1"],[data-cv2-s="max"]').forEach(b => b.disabled = x >= p.max);
+    };
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      const d = e.target.closest('[data-cv2-dir]');
+      if(d){ el.querySelectorAll('[data-cv2-dir]').forEach(b => b.setAttribute('aria-pressed', String(b === d))); x = 0; return paint(); }
+      const s = e.target.closest('[data-cv2-s]'); if(!s) return;
+      const p = cur();
+      if(s.dataset.cv2S === 'max') x = p.max;
+      else if(s.dataset.cv2S === '1') x = Math.min(p.max, (Math.floor(x / unit) + 1) * unit);
+      else x = Math.max(0, (Math.ceil(x / unit) - 1) * unit);
+      paint();
+    });
+    el.addEventListener('input', e => { if(e.target.matches('[data-cv2-in]')){ x = Math.round((Number(e.target.value) || 0) * 10000); paint(); } });
+    paint();
+  });
+}
+if(ZF_CV2) new MutationObserver(() => { if(!zfCv2Q){ zfCv2Q = true; setTimeout(zfCv2Deco, 80); } }).observe(document.documentElement, { childList: true, subtree: true });
 function loadAnnouncementPolicies(annId, detailEl, id, useGroup){
   if(!annId) return;
   const ownerAnn = zfCardAnn(id);
@@ -13882,7 +14014,7 @@ function renderHousingUnitGroup(g, mode){
       </div>
       ${dual}
       ${floor}
-      ${zfMaxConvHtml(u)}
+      ${zfMaxConvHtml(u)}${zfCv2Slot(u)}
       ${renderHuDiffHtml(u.zfDiff)}
       ${note}
     </div>`;
@@ -14051,7 +14183,7 @@ function renderHousingUnitRow(u){
       ${unitType}
       ${elevator}
     </div>
-    ${zfMaxConvHtml(u)}
+    ${zfMaxConvHtml(u)}${zfCv2Slot(u)}
     ${diffHtml}
     ${extraNote}
   </div>`;
