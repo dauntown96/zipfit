@@ -18,7 +18,7 @@ import { waveNoticeSql, judgeWaveNotice } from './wave-notice.mjs'
 import { LH_LEASE_MATCH_SQL, judgeLhLeaseMatch } from './lh-lease-match.mjs'
 import { chainMatchSql, judgeChainMatch } from './chain-match.mjs'
 import { judgeCronNames } from './cron-names.mjs'
-import { RENT_ARITH_SQL, rentArith, rentArithValue, rentWarnMissingSql } from './rent-arith.mjs'
+import { RENT_ARITH_SQL, RENT_RATE_SQL, ratesByAnn, rentArith, rentArithValue, rentWarnMissingSql } from './rent-arith.mjs'
 import { judgeApiExpiry } from './api-expiry.mjs'
 import { screenRunSql, judgeScreenRun } from './screen-run.mjs'
 import { INCOME_ROWS_SQL, judgeIncome } from './income-table.mjs'
@@ -1657,15 +1657,19 @@ try {
 //    고치기 전 같은 데이터 SQL 판 85행(20공고).
 try {
   const [x] = await sqlRead(RENT_ARITH_SQL)
-  const c = rentArith(x.j)
+  // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 둘째 묶음」 2) — 천원 · 「전환 보증금 L」 · 월세 축(이율 = 정책 행 · 화면 zfConvRates 규칙) · 방향 없는 꼴.
+  //    월세 축 다름 공고도 어긋남 공고에 넣는다(⚠️ 문턱 「⚠️ 정책 행 없는 어긋남 공고 0」은 그대로).
+  //    첫 값 2026-12-09 전체 7,555구간 중 맞음 6,799 · 다름 140(39공고) · 이율 못 읽음 616 / 열린 카드 55 축 880구간 중 다름 6(…21036 · …21145 · …21179).
+  const [xr] = await sqlRead(RENT_RATE_SQL)
+  const c = rentArith(x.j, ratesByAnn(xr.j))
   // 🔵 2026-11-12(우편함 「코드·운영 — 서울 실행 EF 공용 길 …」 5 · claude.ai 판정) — 어긋남 공고(합·5%·전환) 중 ⚠️ 「임대조건 표기」 계열 정책 행이
   //    없는 공고 > 0 이면 ⚠️(안 멈춤 · gate.mjs HARD 밖). 원문 결손이면 분석이 ⚠️ 정책 행을 달고, 옮김 실수면 고친다 — 둘 다 아니면 사람이 볼 자리.
-  const badIds = [...new Set([...c.ann, ...c.conv_ids])]
+  const badIds = [...new Set([...c.ann, ...c.conv_ids, ...c.mon_ids])]
   const [y] = badIds.length ? await sqlRead(rentWarnMissingSql(badIds)) : [{ j: [] }]
   const noWarn = y.j
-  add('rent_terms_arith', '임대조건 한 줄 산술 — 계약금 + 잔금 = 임대보증금 · 계약금 5% · 전환 칸 · 결손 칸 후보 · ⚠️ 없는 어긋남 공고', noWarn.length ? 'warn' : 'info',
+  add('rent_terms_arith', '임대조건 한 줄 산술 — 계약금 + 잔금 = 임대보증금 · 계약금 5% · 전환 칸(보증금·월세) · 결손 칸 후보 · ⚠️ 없는 어긋남 공고', noWarn.length ? 'warn' : 'info',
     `⚠️ 정책 행 없는 어긋남 공고 ${noWarn.length}/${badIds.length}${noWarn.length ? '(' + noWarn.slice(0, 6).map(i => '…' + String(i).slice(-5)).join(' · ') + ')' : ''} · ` + rentArithValue(c),
-    '⚠️ 정책 행 없는 어긋남 공고 0 — 넘으면 ⚠️(안 멈춤) · 나머지 셈은 정보 · rent-arith.mjs · 두 벌 비고는 deposit·deposit_priority1 둘 다 · 5% 는 같은 공고에 5% 꼴 줄이 있을 때만 · 천 원 미만 차이 무시 · 전환 = 계 ± 한도 = 결과 보증금(한도·결과 둘 다 있는 구간만) · 결손 칸 후보 = 합 어긋남∧전환 맞음 → 계약금·잔금 칸 / 합 맞음∧전환 어긋남 → 전환 결과 칸')
+    '⚠️ 정책 행 없는 어긋남 공고 0 — 넘으면 ⚠️(안 멈춤) · 나머지 셈은 정보 · rent-arith.mjs · 두 벌 비고는 deposit·deposit_priority1 둘 다 · 5% 는 같은 공고에 5% 꼴 줄이 있을 때만 · 천 원 미만 차이 무시 · 전환 = 계 ± 한도 = 결과 보증금(한도·결과 둘 다 있는 구간만) · 월세 축 = 기본 월세 ∓ 한도 × 이율 ÷ 12 ≈ 결과 월임대료(차 < 10원 · R 끝 00 이면 100원 · 한도 없으면 B − 기본 · 이율 = 정책 행 · 천원 단위 읽음) · 결손 칸 후보 = 합 어긋남∧전환 맞음 → 계약금·잔금 칸 / 합 맞음∧전환 어긋남 → 전환 결과 칸')
 } catch (e) {
   add('rent_terms_arith', '임대조건 한 줄 산술 — 계약금 + 잔금 = 임대보증금 · 계약금 5% · 전환 칸 · 결손 칸 후보(정보)', 'info', String(e).slice(0, 200), '세대 표를 읽는다(실패면 ℹ️)')
 }
@@ -2624,7 +2628,7 @@ if (process.env.SIMULATE === 'fail') add('simulate', '실패 흉내(수동 입�
       const j = judgeStale(b.rows, { today, mail, merged: gh.merged })
       add('stale_trigger', '낡은 트리거(백로그 — 우편 검증 완료 · PR 병합 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만)', 'info',
         staleValue(j, !!mail, live.length) + (gh.fail ? ` · PR 못 읽음 ${gh.fail}` : ''),
-        'ℹ️ 셈만(판정 0 · Notion 쓰기 0) — 종결 아닌 행 · 우편 id = 글 속 20자 hex(우편함 DB 상태 「검증 완료」) · PR = 「#」 세 자리 이상 · 날짜 = 「트리거 날짜」 또는 「재검토 트리거」 글 날짜가 모두 오늘(KST) 앞 · 런칭 뒤만 = 「런칭 직후/뒤」 ∧ 날짜·PR·우편 id 없음 · 전체 목록 = 실행 요약 · 첫 값 2026-12-08')
+        'ℹ️ 셈만(판정 0 · Notion 쓰기 0) — 값에 서는 행 = 사건 끝난 행(우편 검증 완료 · PR 병합됨)만 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만은 꼴별 요약 수(2026-12-09) · 종결 아닌 행 · 우편 id = 글 속 20자 hex(우편함 DB 상태 「검증 완료」) · PR = 「#」 세 자리 이상 · 날짜 = 「트리거 날짜」 또는 「재검토 트리거」 글 날짜가 모두 오늘(KST) 앞 · 런칭 뒤만 = 「런칭 직후/뒤」 ∧ 날짜·PR·우편 id 없음 · 전체 목록 = 실행 요약 · 첫 값 2026-12-08')
       summary(['### 낡은 트리거 — 전체 목록', '', '| 항목 | 상태 | 걸린 꼴 | 근거 |', '|---|---|---|---|',
         ...j.items.map(o => `| [${o.title.replace(/\|/g, '/')}](${o.url}) | ${o.state} | ${o.kinds.map(k => KIND_NAME[k]).join(' + ')} | ${o.why.replace(/\|/g, '/')} |`), ''])
     } catch (e) {

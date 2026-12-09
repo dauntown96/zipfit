@@ -554,7 +554,7 @@ alter table public.housing_units drop constraint housing_units_extracted_pair,
                                  drop column extracted_by, drop column extracted_facts;
 ```
 
-⚠️ 표·칸 삭제는 `zipfit-backup` `schema_guard`가 **삭제로 읽는다** — 그날 백업을 `allow_removed` 입력으로 승인해야 한다.
+⚠️ 표·칸·정책·함수·트리거 삭제는 `zipfit-backup` `schema_guard`가 **삭제로 읽는다** — 그날 백업을 `allow_removed` 입력으로 승인해야 한다. 🔵 넣을 문자열은 DB check(`db-migrations.yml` `check`)가 PR 요약에 「⚠️ … 사라짐으로 잡을 이름 n」 아래 한 줄로 찍는다(2026-12-09 · `migrate.py` `NAMES_SQL` — 되돌리기 전용 실행 안에서 적용 전·후 이름을 schema_guard 표기로 견준다 · 사라지는 것이 없으면 줄 0) — 그 줄을 그대로 붙여 넣는다.
 
 ### 2026-09-28 (B59) — `supply_org_period_trust` 신설 (공사 단위 접수기간 신뢰)
 

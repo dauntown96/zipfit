@@ -22,6 +22,7 @@
    - 🔵 2026-10-14 — 같은 트랜잭션에서 **적용 전·후**를 각각 3번 재 중앙값을 견준다: 후/전 > 1.5배 ∧ 100ms 넘게 늘면 실패 · 최상위 노드(EXPLAIN)가 `Function Scan`으로 바뀌면 ⚠️(SQL 함수 인라인이 막힌 표지 — PR #507 `SET search_path` 330 → 815ms가 「3초 안」으로는 초록이었다). 새 함수를 부르는 줄은 전에 돌지 못해 비율 없이 3초만 본다.
 6. 파일이 건드린 함수마다: DB 정의 md5 = `supabase/rpc/<이름>.sql` 사본(`zipfit_ops` 함수는 `supabase/rpc/zipfit_ops/<이름>.sql` · 선언은 `zipfit_ops.<이름>(인자)`) · ACL·SECURITY DEFINER = 파일 머리의 선언 · 같은 이름 함수 1개.
 - ⚠️(실패 아님 · 2026-10-17) 역할·DB 설정을 바꾸는 꼴(`ALTER ROLE/USER/GROUP` · `ALTER DATABASE … SET` · `pg_db_role_setting`) — PostgREST가 요청마다 다시 거는 설정이라 이 체크(관리 API)로는 재지 못한다. 값은 단위 없는 수로 쓴다(`work_mem = 4096`) — `'4MB'`는 PostgREST가 `4mb`로 걸어 22023이 났다(2026-10-17_08 → _09).
+- ⚠️(실패 아님 · 2026-12-09) **사라질 이름** — 되돌리기 전용 실행 안에서 적용 전·후 정책·함수·트리거·표·칸 이름(public · zipfit_ops)을 `zipfit-backup` `schema_guard` 표기(`POLICY public.t.pol` · `FUNCTION public.fn` · `TRIGGER trg` · `TABLE public.t` · `COLUMN public.t.c`)로 견줘, 사라지는 것이 있으면 PR 요약에 개수와 「병합한 날 백업 `allow_removed`에 넣을 한 줄」을 찍는다(표가 사라지면 그 칸은 따로 적지 않는다 · 겹이름 함수는 이름이 하나라도 남으면 사라짐 아님 — schema_guard와 같다). 병합한 날(UTC) 18:00 정기 백업 전에 그 줄로 백업을 승인 실행한다 — 안 하면 그날 백업이 실패한다(#54 · 2026-12-08_06). apply는 바뀌지 않는다.
 
 ### apply 가 보는 것
 - 적용 기록 `zipfit_ops.schema_migrations`(파일명 · sha256 · 적용 시각 · 커밋 · 실행 URL)에 있는 파일은 건너뛴다 — **같은 커밋을 다시 돌려도 다시 적용되지 않는다.**

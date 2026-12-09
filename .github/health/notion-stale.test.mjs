@@ -36,7 +36,13 @@ t('보류 까닭 빈 · 있는 것은 안 걸림', has('까닭 빈 보류', 'rea
 t('런칭 뒤만 · 날짜 있으면 아님', has('런칭 뒤만', 'launch') && !has('런칭 + 날짜', 'launch'))
 const j2 = judgeStale(rows, { ...ctx, mail: null })
 t('우편함 못 읽으면 우편 꼴 0 · 값 「못 봄」', j2.by.mail === 0 && /우편 검증 완료 못 봄/.test(staleValue(j2, false, 10)) && /우편 id 든 행 1/.test(staleValue(j2, false, 10)))
-t('값 머리', /^걸린 행 \d+\/10 — /.test(staleValue(j, true, 10)))
+t('값 머리 — 사건 끝난 행만', /^사건 끝난 행 \d+\/10\(우편 검증 완료 · PR 병합됨\) · 꼴별 요약 — /.test(staleValue(j, true, 10)))
+{
+  const jj = { items: [{ title: '날짜만', kinds: ['date'] }, { title: '미룸', kinds: ['reason'] }, { title: '우편끝', kinds: ['mail', 'date'] }, { title: '병합', kinds: ['pr'] }],
+               by: { mail: 1, pr: 1, date: 2, reason: 1, launch: 0 }, mailSeen: 1 }
+  const v = staleValue(jj, true, 9)
+  t('날짜·미룬 까닭 행은 값 목록에 안 섬 · 요약 수는 남음', /^사건 끝난 행 2\/9/.test(v) && !/날짜만|미룸/.test(v) && /우편끝\(우편 검증 완료\)/.test(v) && /날짜 지남 2/.test(v) && /미룬 까닭 빈 1/.test(v) && /어느 꼴이든 걸린 행 4/.test(v))
+}
 const d = docFindings('⑦', [{ type: 'heading_2', text: '2026-10-08 — 문서 현행화' }, { type: 'heading_2', text: '개정 이력' }, { type: 'paragraph', text: 'x'.repeat(100) }], 50)
 t('문서 — 날짜 제목 · 개정 이력 · 급증', d.dated.length === 1 && d.rev.length === 1 && d.jump === true)
 t('문서 — 기준 없으면 급증 아님', docFindings('L1', [], undefined).jump === false)

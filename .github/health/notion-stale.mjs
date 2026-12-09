@@ -56,10 +56,15 @@ export function judgeStale(rows, ctx) {
   return { items: out, by, mailSeen }
 }
 
+// 🔵 2026-12-09(우편함 「코드·운영 — 12-09 둘째 묶음」 4 · 12-09 묶음 회신 ② 2 — claude.ai 판단 동의) — 값에 서는 행 = 사건이 끝난 행(우편 검증 완료 · PR 병합됨)만.
+//    날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만은 꼴별 요약 수로만 남긴다(첫 값 「걸린 행 138/148」 — 날짜 꼴이 대부분이라 값이 읽히지 않았다).
+export const EVENT_KINDS = ['mail', 'pr']
 export function staleValue(j, mailOk, nRows) {
+  const ev = j.items.filter(o => o.kinds.some(k => EVENT_KINDS.includes(k)))
   const kinds = Object.entries(KIND_NAME).map(([k, n]) => `${n} ${k === 'mail' && !mailOk ? '못 봄' : j.by[k]}`).join(' · ')
-  const top = j.items.slice(0, 10).map(o => `${o.title.slice(0, 18)}(${o.kinds.map(k => KIND_NAME[k]).join('+')})`).join(' / ')
-  return `걸린 행 ${j.items.length}/${nRows} — ${kinds}${mailOk ? '' : ` · 우편 id 든 행 ${j.mailSeen}(우편함 DB 가 통합 연결 밖 — 상태 못 봄)`}${top ? ' · 앞 10: ' + top : ''}`
+  const top = ev.slice(0, 10).map(o => `${o.title.slice(0, 18)}(${o.kinds.filter(k => EVENT_KINDS.includes(k)).map(k => KIND_NAME[k]).join('+')})`).join(' / ')
+  return `사건 끝난 행 ${ev.length}/${nRows}(우편 검증 완료 · PR 병합됨) · 꼴별 요약 — ${kinds} · 어느 꼴이든 걸린 행 ${j.items.length}`
+    + `${mailOk ? '' : ` · 우편 id 든 행 ${j.mailSeen}(우편함 DB 가 통합 연결 밖 — 상태 못 봄)`}${top ? ' · 앞 10: ' + top : ''}`
 }
 
 // 현행 문서: blocks = [{type, text, depth}] → 날짜 제목 · 개정 이력 제목 · 글자 수
