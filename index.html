@@ -14457,7 +14457,8 @@ function setMapApproxNote(mapEl, approx){
 const ZF_MAP_JUSO_SRC = '주소 좌표: 주소정보 관리기관(행정안전부, 시도, 시군구)';
 // 🔵 2026-12-09(작은 고침 판 덧 4) — 표 행의 출처(complex_geo.source)로 글자를 가른다: juso = 위 행안부 표기 · lh_page = LH 공고 페이지 지도 좌표(2026-12-08_07) ·
 //    그 밖(모르는 값)은 출처를 지어 달지 않고 줄을 숨긴다.
-const ZF_MAP_SRC_TEXT = { juso: ZF_MAP_JUSO_SRC, lh_page: '주소 좌표: LH 공고 페이지 지도' };
+// 🔵 2026-12-09(작은 고침 둘째 판 ① · 다운님 승인 14:01) — lh_page 글자 「주소 좌표: …」 → 「위치: LH 공고 페이지 지도」(juso 줄 그대로).
+const ZF_MAP_SRC_TEXT = { juso: ZF_MAP_JUSO_SRC, lh_page: '위치: LH 공고 페이지 지도' };
 function setMapSrcNote(mapEl, on, src){
   const box = mapEl && mapEl.parentElement;
   if(!box) return;
