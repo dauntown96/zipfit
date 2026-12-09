@@ -27,7 +27,6 @@
 | 도메인 | 쓰는 작업 | 묶음 | 축(허용 목록 / 해외 IP) | 마지막 실측 | 결과 |
 |---|---|---|---|---|---|
 | `api.supabase.com` | DB 쓰기·조회(관리 API) 🔑 | 지금(network secret) | 허용 목록 무관 | 2026-10-14 | 열림 404(루트) |
-| `khdpjjyspmlqtzperoqg.supabase.co` | anon REST 확인(원칙 29) · 배포본 렌더 | 지금 | — | 2026-10-14 | 열림 404(루트) |
 | `apply.lh.or.kr` | 분석 · LH 공고 페이지 원문 | 지금 | 해외 IP 허용(실측) | 2026-10-14 | 열림 200 |
 | `kkokzip.com` | 배포본 렌더(Playwright) · 점검 | 지금 | — | 2026-10-14 | 열림 200 |
 | `apply.gh.or.kr` | GH 수집기 시험(`collect-gh-announcements` 로컬 probe) · GH 공고 상세 | 지금 | 해외 IP 미상(컨테이너 실측만) | 2026-10-28 | 열림 200 · robots `Allow: /*` |
