@@ -72,6 +72,16 @@
    "why": "내부 표(2026-11-22 · 첨부 (공고, LH fileid) 내용 sha) — anon·authenticated 권한 0 · 화면 참조 0 · EF fetch-attachment(service_role · attachment_sha_put)·DB 함수 attachment_change_candidates·운영 점검(postgres)만 쓰고 읽는다. 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
   },
   {
+   "key": "rls_enabled_no_policy_public_board_file_fetch_log",
+   "kind": "intended",
+   "why": "내부 표(2026-12-09 · #1536 · LH 밖 지방공사·시 본 받기 길 기록 · robots 판정) — anon·authenticated 권한 0 · 화면 참조 0 · EF fetch-attachment(service_role · board_file_gate·board_file_gate_done)·운영 점검(postgres)만 쓰고 읽는다. lh_file_fetch_log 와 같은 꼴 · 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_public_board_file_host_stop",
+   "kind": "intended",
+   "why": "내부 표(2026-12-09 · #1536 · 차단 감지로 멈춘 지방공사·시 호스트 · 다시 켜기는 사람이 행 지움) — anon·authenticated 권한 0 · 화면 참조 0 · DB 함수 board_file_gate·board_file_gate_done(service_role)·운영 점검(postgres)만 쓰고 읽는다. lh_file_host_stop 과 같은 꼴 · 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
+  },
+  {
    "key": "rls_enabled_no_policy_public_complex_geo_attempts",
    "kind": "intended",
    "why": "내부 표(2026-11-17 · 단지 도로명·좌표 자동 채움 시도 기록) — anon·authenticated 권한 0 · 화면 참조 0 · EF complex-geo-fill(service_role)·DB 함수·운영 점검(postgres)만 쓰고 읽는다. 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
