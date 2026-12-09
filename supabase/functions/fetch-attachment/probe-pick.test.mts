@@ -20,6 +20,12 @@ t('다른 봇 묶음만 막음 → 허용', allow('User-agent: Googlebot\nDisall
 t('우리 봇 묶음이 있으면 그것', allow('User-agent: *\nAllow: /\n\nUser-agent: ZipFitBot\nDisallow: /\n', '/x'), false)
 t('빈 Disallow → 허용', allow('User-agent: *\nDisallow:\n', '/x'), true)
 t('여러 user-agent 한 묶음', allow('User-agent: a\nUser-agent: *\nDisallow: /p\n', '/p/1'), false)
+t('jpdc `*` Disallow: / → 본 받기 길 막힘', allow('User-agent: *\nDisallow: /\n', '/open/news/notice.htm?mode=view&idx=1'), false)
+// 사이트 전체 막힘(EF 본 받기 길 거절 — 루트 「/」 판정 · 2026-12-09 덧 2) — 재측정 robots 꼴 그대로
+t('ansanuc 루트 막힘(사이트 전체)', allow('User-agent: *\nDisallow: /\nUser-agent: Yeti\nAllow: /$\n', '/'), false)
+t('sjfmc 루트 막힘(사이트 전체)', allow('User-agent: *\nDisallow: /\n\nUser-agent: Yeti\nAllow: /\n', '/'), false)
+t('gimje 루트 허용(경로 일부만 — 거절 아님)', allow('user-agent: *\nDisallow: /search \nDisallow: /board\nAllow: /\n', '/'), true)
+t('cbdc 루트 허용(FileDown 만 막힘)', allow('User-agent: *\nAllow: /\nDisallow: /cmm/fms/FileDown.do\n', '/'), true)
 t('robots 404 → 규칙 0(허용)', robotsRulesFrom(404, 'text/html', 'not found'), [])
 t('robots 가 첫 화면 HTML(창원) → 규칙 0', robotsRulesFrom(200, 'text/html;charset=utf-8', '<!DOCTYPE html><html>'), [])
 t('robots 5xx → 미측정(null)', robotsRulesFrom(503, null, ''), null)

@@ -25,6 +25,15 @@ export type HostConf = {
   extraCaPem?: string
   // 게시판 상세 → 첨부 목록(collect-announcements 게시판 단계). viewPath = MYHOME url 이 가리키는 상세 경로 접두.
   board?: { viewPath: string; parser: BoardParser }
+  // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 일곱째 묶음」 덧 할 일 0 · 다운님 결정 17:24 「LH 선례대로」) — 받기 문지기 대상.
+  //   fetch-attachment 가 받기 전에 DB board_file_gate 를 부른다(호스트마다 동시 1 · 받기 사이 3000ms · 10분 상한 40 · 차단 신호 연속이면 멈춤 —
+  //   LH 문지기 lh_file_gate 와 같은 꼴). 🔴 문지기를 못 부르면 받지 않는다(닫힌 쪽). 키 없음 = 기록만(종전 동작 그대로).
+  gate?: boolean
+  // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 일곱째 묶음」 덧 2 · 다운님 판정 17:33) — robots 가 사이트 전체를 막는 호스트(`User-agent: *` `Disallow: /`).
+  //   자동 받기를 닫고(paths · board 없음) 열린 공고가 오면 다운님 업로드 길로 받는다. health-ops 「robots_closed_open」 ℹ️ 가 그 공고를 찍는다
+  //   (목록 사본 = .github/health/robots-closed.mjs — node 20 이 .ts 를 못 읽어서 · scripts/board-hosts.test.mjs 가 둘이 같은지 본다).
+  //   EF fetch-attachment 본 받기 길도 실행 때 robots 를 읽어 사이트 전체 막힘이면 받지 않는다(이 표와 따로 — 표에 없는 호스트도).
+  robotsSiteBlocked?: boolean
 }
 
 // 광주광역시도시공사(www.gmcc.co.kr) — 서버가 리프 인증서 하나만 보낸다(사슬 1 · 2026-10-26 조사 실측).
@@ -81,16 +90,16 @@ export const HOSTS: HostConf[] = [
   { host: 'apply-cdn.gh.or.kr', paths: ['/sr/sr7150/selectFileDown.do', '/sr/sr7155/selectFileDown.do',
     '/sb/sr/sr7150/selectAtchImage.do', '/sb/sr/sr7155/selectAtchImage.do',
     '/sr/sr7150/selectCtlgFileDown.do', '/sr/sr7155/selectCtlgFileDown.do'] },
-  // ── 지방공사(MYHOME url 호스트 — 2026-10-13 전수 17 + 광주) ──
+  // ── 지방공사(MYHOME url 호스트 — 2026-10-13 전수 17 + 광주 · 2026-12-09 충북 더함) ──
   //   🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 4) — 「전수」는 그날 값이다. MYHOME 에 표 밖 호스트가 새로 들어오면
-  //   health-ops 「board_hosts_outside」 ℹ️ 가 이름을 찍는다(2026-12-09 auchome · cbdc · kohom).
-  //   🔴 2026-12-09 16:28 claude.ai 멈춤 — 충북·창원·군산 받기 길은 이용 범위 판정(공공누리 4유형 등) 전까지 열지 않는다(PR #1529 로 들어간 세 줄을 걷음).
+  //   health-ops 「board_hosts_outside」 ℹ️ 가 이름을 찍는다(2026-12-09 auchome · cbdc · kohom → 충북은 아래 줄로 들어옴).
   // 부산도시공사 — 해외 IP 에 403(2026-10-12) · 게시판 상세·받기 둘만.
   { host: 'www.bmc.busan.kr', paths: ['/board/download.do', '/board/view.do'], seoulOnly: true, probe: true,
     board: { viewPath: '/board/view.do', parser: 'bmc' } },
-  // 제주특별자치도개발공사 — 상세(act=view)·받기(act=download)가 같은 경로(2026-10-22).
-  { host: 'www.jpdc.co.kr', paths: ['/open/news/notice.htm'], probe: true,
-    board: { viewPath: '/open/news/notice.htm', parser: 'jpdc' } },
+  // 제주특별자치도개발공사 — 상세(act=view)·받기(act=download)가 같은 경로(2026-10-22 열림).
+  //   🔴 2026-12-09 닫음(우편함 「코드·운영 — 12-09 일곱째 묶음」 덧 2 · 다운님 판정 17:33): robots.txt `User-agent: *` `Disallow: /`
+  //   (12-09 조사 회신 · claude.ai 국내 측정 · 컨테이너 재측정 같음). 받기 경로·게시판 파서(jpdc)를 걷고 관측만 — probe 는 robots 단계에서 멈춘다(길 요청 0).
+  { host: 'www.jpdc.co.kr', probe: true, robotsSiteBlocked: true },
   // 🔵 2026-10-26 ⓒ 광주광역시도시공사 — 상세 /board.es?…&act=view&list_no=N · 받기 /boardDownload.es?bid=&list_no=&seq=.
   //   robots.txt 는 Googlebot 에만 「/」 막음(우리 UA 규칙 없음 · 2026-10-26 확인).
   //   🔵 2026-11-04(#873 배포 뒤 실측) — 해외 IP 를 끊는다: 같은 글 fetch 모드 기본 지역(ap-southeast-1) 3/3 502 「Connection reset by peer」 ·
@@ -103,12 +112,27 @@ export const HOSTS: HostConf[] = [
     board: { viewPath: '/boardview/boardview.do', parser: 'cms_download' } },
   { host: 'www.gndc.co.kr', paths: ['/boardview/boardview.do', '/common/download.do'], probe: true,
     board: { viewPath: '/boardview/boardview.do', parser: 'cms_download' } },
+  // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 3 · 조사 「국면 B′ 재료」 물음 3 초안 그대로) — 받기 허용(경로 접두)만 · 파서(board:)는 없다.
+  //   관문 셋(robots 통과 · 받기 200 · 꼼수 0)을 통과한 셋. 이용 약관 문장은 보지 않았다(조사 물음 4 — 미확인).
+  //   🔵 12-09 17:24 다운님 결정 — LH 선례대로 진행(영리 목적 아님 · LH 11-10 판단 선례 · 기관 문의 안 함). 16:28 claude.ai 멈춤(#1530)을 풀고 #1529 줄 그대로 되살림
+  //   (우편함 「코드·운영 — 12-09 일곱째 묶음」 덧 할 일 0).
+  // 충북개발공사 — robots(2026-12-09 조사 · 컨테이너): `*` Allow / · Disallow /cmm/fms/FileDown.do(이 길 아님) · /zboard/ 는 Googlebot 에만 막음 ·
+  //   해외 출구에서도 글 200 · 받기 200 hwpx(서울 전용 아님).
+  { host: 'www.cbdc.co.kr', paths: ['/zboard/read.do', '/zboard/printFileDown.do'], probe: true, gate: true },
+  // 창원시 포털(경남개발공사 공고 게시) — robots(2026-12-09 15:52~15:54 claude.ai 국내 IP): 파일 없음(첫 화면으로 돌림) → 막는 규칙 0 ·
+  //   서울 host_probe 상세 200 · 첨부 200 PDF · 해외 출구 TLS reset → seoulOnly. 글 경로는 「새소식」 게시판 하나(1행 표본).
+  { host: 'www.changwon.go.kr', paths: ['/cwportal/10310/10429/10430.web', '/cwportal/cmsfile/download.do'], seoulOnly: true, probe: true, gate: true },
+  // 군산시 — robots(2026-12-09 15:52~15:54 claude.ai 국내 IP): `User-agent: *` `Allow:/`(Amazonbot · GPTBot · Sogou 만 막음) ·
+  //   서울 host_probe 상세 200 · 첨부 200 PDF · 해외 출구 TLS reset → seoulOnly.
+  { host: 'www.gunsan.go.kr', paths: ['/main/m140/view/', '/_cms/board/eFileDownload/'], seoulOnly: true, probe: true, gate: true },
   // 관측만(받기 닫힘 · 파서 없음 — 열린 공고가 오면 한 줄씩 연다 · 조사 「지방공사 호스트 17 분류」 1절)
   ...[
     'apply.cndc.kr', 'www.ih.co.kr', 'www.sjfmc.or.kr', 'house.gmuc.co.kr', 'www.ansanuc.net', 'apply.ansanuc.net',
-    'www.gdco.co.kr', 'www.gimje.go.kr', 'www.gunsan.go.kr', 'www.jbdc.co.kr', 'happydorm.or.kr', 'www.dcco.kr',
-    'www.changwon.go.kr',
-  ].map((host): HostConf => ({ host, probe: true })),
+    'www.gdco.co.kr', 'www.gimje.go.kr', 'www.jbdc.co.kr', 'happydorm.or.kr', 'www.dcco.kr',
+  ].map((host): HostConf => ({ host, probe: true,
+    // 🔴 2026-12-09(일곱째 묶음 덧 2) robots `User-agent: *` `Disallow: /` 재측정(컨테이너 · 12-09 17:38 KST): 안산 www.ansanuc.net · 세종 www.sjfmc.or.kr.
+    //   김제 www.gimje.go.kr 는 `Disallow: /board` · `Allow: /` — 사이트 전체 막힘이 아니라 넣지 않음 · apply.ansanuc.net robots 는 302(미측정).
+    ...(['www.ansanuc.net', 'www.sjfmc.or.kr'].includes(host) ? { robotsSiteBlocked: true } : {}) })),
 ]
 
 // ── 표에서 뽑는 꼴(두 함수가 종전 상수 대신 쓴다) ──
@@ -125,6 +149,8 @@ export const startPathReject = (u: URL, table: Record<string, string[]> = startP
 }
 export const seoulOnlyHosts = (): Set<string> => new Set(HOSTS.filter(h => h.seoulOnly).map(h => h.host))
 export const probeHosts = (): Set<string> => new Set(HOSTS.filter(h => h.probe).map(h => h.host))
+export const robotsSiteBlockedHosts = (): Set<string> => new Set(HOSTS.filter(h => h.robotsSiteBlocked).map(h => h.host))
+export const gateHosts = (): Set<string> => new Set(HOSTS.filter(h => h.gate).map(h => h.host))
 export const extraCaOf = (host: string): string | null => HOSTS.find(h => h.host === host)?.extraCaPem ?? null
 export const boardSourceList = (): { host: string; viewPath: string; parser: BoardParser }[] =>
   HOSTS.filter(h => h.board).map(h => ({ host: h.host, viewPath: h.board!.viewPath, parser: h.board!.parser }))

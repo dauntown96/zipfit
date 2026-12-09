@@ -59,6 +59,15 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash scripts/cache-bump-check.sh
+      # 🔵 2026-12-09(우편함 「코드·운영 — 12-09 일곱째 묶음」 4 · 다섯째 회신 ⑦ 2) — 지방공사 받기 표 · 첨부 고르기(robots · 실행 파일 거름) 단위 시험.
+      #    DB 를 부르지 않는다 · 모든 PR 에서 돈다(몇 초). 받기 길을 여닫는 PR 이 표 시험을 안 고치면 여기서 빨강.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: 단위 시험(받기 표 · 첨부 고르기)
+        run: |
+          node --experimental-strip-types scripts/board-hosts.test.mjs
+          node --experimental-strip-types supabase/functions/fetch-attachment/probe-pick.test.mts
       - name: DB 파일을 건드렸나
         id: scope
         env:
