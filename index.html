@@ -9490,7 +9490,8 @@ function zfTargetNoteHtml(v){
 //    카드 겉 👥 자리에는 세우지 않는다(결과 카드 📄 자리 한 곳). 문구는 다운님이 고른 글자 그대로.
 // 🔵 2026-12-09(우편함 「표시층 — 작은 고침 셋째 판」 ② · 다운님 판정 15:49 권장 ①) — 표지 없는 카드를 셋으로 가른다.
 //    'anyone' = 누구나 묶음 판정(zfAnyoneState — 공고 탭 계층 칩과 같은 함수 · 자격 행 있음 ∧ 공급대상 키 갈래 0 ∧ 나이 칸 0 ∧ 일반 꼴 supply_form)이 선 카드 →
-//               공고 탭 누구나형 카드의 기존 글자 그대로(zf12Front 「계층 구분 없음 · 누구나 신청하는 공고예요」 — 새 문구 0).
+//               공고 탭 누구나형 카드와 같은 글자(zf12Front 「계층 구분 없음 · 누구나 신청하는 공고예요 — 소득·자산 기준은 공고문에서 확인해 주세요」 —
+//               꼬리는 다운님 판정 2026-12-09 17:00 ㉢ · 「누구나 = 나도 됨」으로 읽히지 않게 두 탭 함께).
 //    'merge'  = 그 밖이면서 유형 기준 없음(_zfTypeCheck) 카드 → 📄 두 줄을 한 줄로.
 //    'none'   = 그 밖(분석 전 · 자격 행 0 · 누구나 판정이 서지 않음 · 자격 행 못 받음) → 둘째 판 안 1 그대로.
 function zfTargetNoneKind(n){
@@ -9502,7 +9503,7 @@ function zfTargetNoneHtml(n){
   const k = zfTargetNoneKind(n);
   if(!k) return '';
   //    누구나 줄은 .zf13-tcond 를 달지 않는다 — 그 클래스는 카드 겉에 남는 목록(ZF12_FRONT_KEEP)이라 📄 자리(펼친 층) 한 곳 규칙(둘째 판)을 깬다 · 꼴은 같게 인라인으로.
-  if(k === 'anyone') return '<p class="zf13-anyc zf-target-anyone" style="margin:0 0 8px;font-size:var(--t-sub);color:var(--ink-2);line-height:1.45"><span class="zf13-anyc-k">계층 구분 없음</span> 누구나 신청하는 공고예요</p>';
+  if(k === 'anyone') return '<p class="zf13-anyc zf-target-anyone" style="margin:0 0 8px;font-size:var(--t-sub);color:var(--ink-2);line-height:1.45"><span class="zf13-anyc-k">계층 구분 없음</span> 누구나 신청하는 공고예요 — 소득·자산 기준은 공고문에서 확인해 주세요</p>';
   const t = k === 'merge'
     ? `자격 진단에 이 유형(${escapeHtml(n._zfTypeCheck)}) 기준이 없고, 대상 조건도 꼭집이 아직 확인하지 못했어요`
     : '이 공고는 꼭집이 대상 조건을 아직 확인하지 못했어요';
@@ -18617,7 +18618,7 @@ function zf12Front(card, n){
   const orig = activeNoticeTarget ? (onNotice ? zfTargetOrig(n) : true) : null;
   const tc = orig ? zfTightCondOf(n) : '';
   if(tc){ const t = document.createElement('p'); t.className = 'zf13-tcond'; t.innerHTML = `<span class="zf13-tcond-k">원문 조건</span> ${escapeHtml(tc)}`; who.after(t); }
-  else if(orig === false){ const t = document.createElement('p'); t.className = 'zf13-tcond zf13-anyc'; t.innerHTML = '<span class="zf13-anyc-k">계층 구분 없음</span> 누구나 신청하는 공고예요'; who.after(t); }
+  else if(orig === false){ const t = document.createElement('p'); t.className = 'zf13-tcond zf13-anyc'; t.innerHTML = '<span class="zf13-anyc-k">계층 구분 없음</span> 누구나 신청하는 공고예요 — 소득·자산 기준은 공고문에서 확인해 주세요'; who.after(t); }
   const when = zf12WhenHTML(n);
   const sum = card.querySelector('[data-sum-for]');
   if(when){
