@@ -830,9 +830,9 @@ html[data-ui="d3"] .zf3-card .haddr{font-size:12px;color:var(--ink-3);margin-bot
 .zf3-off{display:none!important}
 .zf3-dl-tags{margin:0 0 6px;font-size:12px}
 html[data-ui="d3"] .zf3-card .chip-row{margin:4px 0 8px!important;gap:6px!important}
-html[data-ui="d3"] .zf3-card .chip-row .chip{font-size:var(--t-xs)!important;padding:3px 9px!important;border-radius:var(--r-pill)!important;background:var(--surface)!important;border:1px solid var(--line)!important;color:var(--ink-2)!important;font-weight:600}
+html[data-ui="d3"] .zf3-card :is(.chip-row,.zf-ana-warn,.zf12-odd-c) .chip{font-size:var(--t-xs)!important;padding:3px 9px!important;border-radius:var(--r-pill)!important;background:var(--surface)!important;border:1px solid var(--line)!important;color:var(--ink-2)!important;font-weight:600}
 html[data-ui="d3"] .zf3-card .chip-row .chip.zf-chip-new{background:var(--ink)!important;border-color:var(--ink)!important;color:var(--paper)!important}
-html[data-ui="d3"] .zf3-card .chip-row .chip.zf-chip-warn{background:var(--warn-bg)!important;border-color:var(--warn)!important;color:var(--warn)!important}
+html[data-ui="d3"] .zf3-card :is(.chip-row,.zf-ana-warn,.zf12-odd-c) .chip.zf-chip-warn{background:var(--warn-bg)!important;border-color:var(--warn)!important;color:var(--warn)!important}
 html[data-ui="d3"] .zf3-card [data-sum-for]>div{background:var(--surface)!important;border-color:var(--line-2)!important;color:var(--ink)!important;font-variant-numeric:tabular-nums}
 html[data-ui="d3"] .zf3-card [data-sum-for] a{color:var(--ink)!important;text-decoration:underline;text-underline-offset:2px}
 html[data-ui="d3"] .zf3-card [data-sum-for]>div.zf-sum-stale{background:var(--warn-bg)!important;border-color:var(--warn)!important;color:var(--warn)!important}
@@ -1475,7 +1475,7 @@ html.zf12 .zf12-l2 > .zf12-basis.zf12-inq{order:90}   /* 판 G O3 ① — 문의
 html.zf12 .zf12-l2 > .zf12-must{order:2}
 html.zf12 .zf12-l2 > .zf12-odd{order:2}   /* 🧪 판 E 2 — 꼭 볼 것 바로 다음 */
 html.zf12 .zf12-odd h4{margin:0 0 6px;font-size:var(--t-s);font-weight:700;color:var(--ink)}
-html.zf12 .zf12-odd-c{display:flex;flex-wrap:wrap;gap:5px}
+html.zf12 .zf12-odd-c{display:flex;flex-wrap:wrap;gap:5px;margin:0!important}
 html.zf12 .zf12-odd-c:empty,html.zf12 .zf12-odd-i:empty{display:none}
 html.zf12 .zf12-odd-i{margin-top:8px}
 html.zf12 .zf12-odd-i .policy-item{font-size:var(--t-s)}
@@ -19172,7 +19172,7 @@ function zfOddTidy(card){
   if(!ZF_DRAFT.odd || !card) return;
   const l2 = card.querySelector('.zf12-l2'), det = document.getElementById(card.getAttribute('data-card-id'));
   if(!l2) return;
-  const chips = [...l2.querySelectorAll('.chip-row [data-zf-odd], .chip-row .zf-rentlow-slot')];
+  const chips = [...l2.querySelectorAll(':scope > .chip-row [data-zf-odd], :scope > .chip-row .zf-rentlow-slot')];   // 이미 옮긴 칩 줄(.zf12-odd-c)은 빼고
   const wrap = det && det.querySelector('[id^="notes-slot-"] details.policy-wrap');
   const items = wrap ? [...wrap.querySelectorAll(':scope > div.policy-item')] : [];
   let sec = l2.querySelector(':scope > .zf12-odd');
