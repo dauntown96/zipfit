@@ -90,3 +90,53 @@ export function parseComplexImages(html: string): ParseResult {
   const imageArea = IMAGE_AREA_MARKERS.some(k => html.includes(k))
   return { pageOk, floorplanLine, imageArea, files: out }
 }
+
+// 🔵 2026-12-08(우편함 「코드·운영 — 12-08 여덟째」 ①) — 「단지 관련 위치 정보」 탭 좌표(건설형 임대만 — 매입·전세·집주인 페이지에는 이 절이 없다).
+//   탭마다(같은 N): `<div id="wrtancSbdTabN"` → `<h4 class="tit2">단지명</h4>` → `<li class="w100">소재지 : …</li>`
+//   → 숨은 폼 `<input type="hidden" name="sbdLgoNo" value="D00056">`(단지지방자치단체번호) → `var lat_N = "…"; var lng_N = "…";`(naver LatLng(lat_N, lng_N)).
+//   탭 이름은 `<a href="javascript:changeTab('N');" id="tagAN">이름</a>`(단지 하나면 없을 수 있다).
+//   🔴 값은 원문 그대로 돌려준다(가공 0) — 좌표가 한국 범위(위도 33~39 · 경도 124~132)에 없으면 그 탭은 좌표 없음으로 둔다.
+//   접수처 지도(네이버 지오코딩 · `<!-- <li class="w100">소재지 :`)는 탭 구획 밖이라 읽지 않는다.
+export type MapTab = { tab_no: number; tab_name: string | null; complex_name: string | null; page_address: string | null; sbd_lgo_no: string | null; lat: number | null; lng: number | null }
+
+const stripTags = (s: string) => s.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
+
+export function parseMapTabs(html: string): MapTab[] {
+  const out: MapTab[] = []
+  const latRe = /var\s+lat_(\d+)\s*=\s*"([^"]*)"/g
+  let m: RegExpExecArray | null
+  let prevEnd = 0
+  const seen = new Set<number>()
+  while ((m = latRe.exec(html))) {
+    const n = Number(m[1])
+    if (seen.has(n)) continue
+    seen.add(n)
+    const lngM = new RegExp(`var\\s+lng_${n}\\s*=\\s*"([^"]*)"`).exec(html.slice(m.index, m.index + 2000))
+    const divAt = html.lastIndexOf(`id="wrtancSbdTab${n}"`, m.index)
+    const start = divAt >= 0 ? divAt : prevEnd
+    const chunk = html.slice(start, m.index)
+    prevEnd = m.index + m[0].length
+    // 구획 안 마지막 것을 쓴다(구획이 없는 꼴이면 앞 탭 좌표 뒤부터)
+    const lastOf = (re: RegExp) => { let x: RegExpExecArray | null, v: string | null = null; while ((x = re.exec(chunk))) v = x[1]; return v }
+    const addrRaw = lastOf(/<li[^>]*>\s*소재지\s*:\s*([\s\S]*?)<\/li>/g)
+    const sbd = lastOf(/name="sbdLgoNo"\s+value="([^"]*)"/g)
+    // 단지명 = 구획 첫 h4(뒤의 h4 는 「단지 관련 이미지·위치 정보」 절 제목 — 2026-12-08 백필에서 마지막 것을 잡아 61/61 이 절 제목이었다)
+    const nameM = /<h4 class="tit2">([\s\S]*?)<\/h4>/.exec(chunk)
+    const nameRaw = nameM ? nameM[1] : null
+    const tabM = new RegExp(`id="tagA${n}"[^>]*>([\\s\\S]*?)</a>`).exec(html)
+    let lat = Number(m[2]), lng = lngM ? Number(lngM[1]) : NaN
+    if (!(lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132)) {
+      if (lng >= 33 && lng <= 39 && lat >= 124 && lat <= 132) { const t = lat; lat = lng; lng = t } else { lat = NaN; lng = NaN }
+    }
+    const ok = Number.isFinite(lat) && Number.isFinite(lng)
+    out.push({
+      tab_no: n,
+      tab_name: tabM ? stripTags(tabM[1]) || null : null,
+      complex_name: nameRaw ? stripTags(nameRaw) || null : null,
+      page_address: addrRaw ? stripTags(addrRaw) || null : null,
+      sbd_lgo_no: sbd && /^[A-Z][0-9]{5}$/.test(sbd.trim()) ? sbd.trim() : null,
+      lat: ok ? lat : null, lng: ok ? lng : null,
+    })
+  }
+  return out
+}

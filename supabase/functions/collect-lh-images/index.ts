@@ -11,11 +11,12 @@
 //   ① 새 공고(announcement_complex_image_fetch 에 행 없음) ② 첨부가 바뀐 공고(announcement_attachment_history.seen_at > fetched_at)
 //   ③ 지난 시도가 실패하고 6시간이 지난 공고. 한 런은 시간 예산 안에서 앞에서부터 처리하고 남은 것은 다음 런이 이어 받는다.
 //
-// 모드: collect(기본) · probe(DB 미기록 — ?id=<PAN_ID> 한 건의 파싱 결과를 돌려준다) · authcheck.
+// 모드: collect(기본) · probe(DB 미기록 — ?id=<PAN_ID> 한 건의 파싱 결과를 돌려준다) · mapprobe(DB 미기록 — 지도 블록 글자 꼴 · 좌표 숫자 가림) · authcheck.
 //   collect 에 ?id=<PAN_ID>(여러 개는 쉼표)를 주면 대상 조건을 건너뛰고 그 공고만 다시 수집한다(역전파·재시도용).
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0'
-import { parseComplexImages, type ComplexImage } from './parse.ts'
+import { parseComplexImages, parseMapTabs, type ComplexImage, type MapTab } from './parse.ts'
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 const requireEnv = (key: string): string => {
   const v = Deno.env.get(key)
@@ -94,7 +95,7 @@ function pageUrlOf(t: Target): string {
   return `https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=${encodeURIComponent(t.announcement_id)}&ccrCnntSysDsCd=03&uppAisTpCd=06&mi=1026`
 }
 
-type OneResult = { files: ComplexImage[]; pageStatus: number; pageBytes: number }
+type OneResult = { files: ComplexImage[]; mapTabs: MapTab[]; pageStatus: number; pageBytes: number }
 
 async function fetchOne(t: Target): Promise<OneResult> {
   const ctl = new AbortController()
@@ -116,7 +117,7 @@ async function fetchOne(t: Target): Promise<OneResult> {
     if (r.imageArea) throw new Error('wrtancFloorplan 줄이 없다 — 페이지 꼴 바뀜')
     if (!html.includes(t.announcement_id)) throw new Error('이미지 영역도 이 공고 panId 도 없다 — 페이지 꼴 바뀜')
   }
-  return { files: r.files, pageStatus, pageBytes: html.length }
+  return { files: r.files, mapTabs: parseMapTabs(html), pageStatus, pageBytes: html.length }
 }
 
 async function saveOne(aid: string, r: OneResult, runAt: string, ms: number) {
@@ -144,6 +145,17 @@ async function saveOne(aid: string, r: OneResult, runAt: string, ms: number) {
     if (linkErr) console.warn(`[images] 단지 잇기 실패 ${aid}: ${linkErr.message}`)
     else if (data && ((data as Record<string, number>).code || (data as Record<string, number>).link)) console.log(`[images] 단지 잇기 ${aid} ${JSON.stringify(data)}`)
   } catch (e) { console.warn(`[images] 단지 잇기 예외 ${aid}: ${e instanceof Error ? e.message : e}`) }
+  // 🔵 2026-12-08(우편함 「코드·운영 — 12-08 여덟째」 ①) — 「단지 관련 위치 정보」 탭 좌표를 complex_lh_coords 에 남기고 단지에 짝짓는다
+  //    (단지 번호 → 도로명 키 → 같은 공고 세대 주소 · 이름 짝 0 · juso 좌표가 없는 단지만 complex_geo source lh_page 핀 — 규칙은 DB 함수 한 곳).
+  //    단지 잇기 뒤에 부른다(잇기가 단지를 새로 세울 수 있다). 🔴 실패해도 수집 결과는 그대로(던지지 않는다) · 로그에 좌표 값 0(개수만).
+  if (r.mapTabs.length) {
+    try {
+      const { data, error: geoErr } = await supabase.rpc('complex_lh_coords_put', { p_aid: aid, p_tabs: r.mapTabs })
+      if (geoErr) console.warn(`[images] 탭 좌표 실패 ${aid}: ${geoErr.message}`)
+      else return data
+    } catch (e) { console.warn(`[images] 탭 좌표 예외 ${aid}: ${e instanceof Error ? e.message : e}`) }
+  }
+  return null
 }
 
 async function saveFail(aid: string, msg: string, ms: number) {
@@ -167,8 +179,8 @@ async function collect(forceIds: string[]) {
     try {
       const r = await fetchOne(t)
       const ms = Date.now() - t0
-      await saveOne(t.announcement_id, r, new Date().toISOString(), ms)
-      done.push({ id: t.announcement_id, ok: true, files: r.files.length, ms })
+      const coords = await saveOne(t.announcement_id, r, new Date().toISOString(), ms)
+      done.push({ id: t.announcement_id, ok: true, files: r.files.length, map_tabs: r.mapTabs.length, coords, ms })
     } catch (e) {
       const ms = Date.now() - t0
       await saveFail(t.announcement_id, String(e), ms)
@@ -180,16 +192,46 @@ async function collect(forceIds: string[]) {
 }
 
 async function probe(id: string) {
-  const r = await fetchOne({ announcement_id: id, url: null })
+  // 🔵 2026-12-08 — 수집이 채운 url(유형 코드 포함)로 연다(panId 만으로는 2.5KB 빈 꼴 — mapProbe 와 같다).
+  const { data: a } = await supabase.from('announcements').select('url').eq('source', 'LH').eq('announcement_id', id).maybeSingle()
+  const r = await fetchOne({ announcement_id: id, url: (a?.url as string | undefined) ?? null })
   return {
     id, page_status: r.pageStatus, page_bytes: r.pageBytes, files: r.files.length,
     floorplans: r.files.filter(f => f.tab === '평면도').length, sample: r.files.slice(0, 5),
+    // 탭 좌표는 값 대신 있음 여부만(좌표 값 출력 0)
+    map_tabs: r.mapTabs.map(m => ({ tab_no: m.tab_no, tab_name: m.tab_name, sbd_lgo_no: m.sbd_lgo_no, page_address: m.page_address, has_xy: m.lat != null })),
   }
+}
+
+// 🔵 2026-12-08(우편함 「코드·운영 — 12-08 여덟째」 ① 0장) — 지도 블록 꼴 보기(DB 미기록 · 읽기만). 「단지 관련 위치 정보」의 탭별 좌표 변수·단지 번호·소재지가
+//    어떤 글자 꼴로 실렸는지 앞뒤 글자를 돌려준다. 🔴 좌표처럼 보이는 숫자(정수 2~3자리 + 소수 4자리 이상)는 「##.#」으로 가려 돌려준다(값 출력 0).
+const MAP_PROBE_RE = /lat_\d+|lng_\d+|sbdLgoNo|tagA\d+|wrtancSbdTab|소재지|단지 관련 위치/g
+const maskCoord = (s: string) => s.replace(/\d{2,3}\.\d{4,}/g, '##.#')
+async function mapProbe(id: string) {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), PAGE_TIMEOUT_MS)
+  let html = '', status = 0
+  try {
+    // 수집과 같은 주소(announcements.url — aisTpCd 가 실려 있어야 건설형 본문이 온다 · 없으면 panId 로 만든 주소)
+    const { data } = await supabase.from('announcements').select('url').eq('source', 'LH').eq('announcement_id', id).maybeSingle()
+    const res = await fetch(pageUrlOf({ announcement_id: id, url: (data?.url as string | undefined) ?? null }), { headers: { 'User-Agent': UA }, signal: ctl.signal })
+    status = res.status; html = await res.text()
+  } finally { clearTimeout(timer) }
+  const hits: { at: number; key: string; ctx: string }[] = []
+  let last = -400
+  for (const m of html.matchAll(MAP_PROBE_RE)) {
+    const at = m.index ?? 0
+    if (at - last < 160) continue
+    last = at
+    hits.push({ at, key: m[0], ctx: maskCoord(html.slice(Math.max(0, at - 160), at + 200)) })
+    if (hits.length >= 80) break
+  }
+  return { id, page_status: status, page_bytes: html.length, hits }
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
-  if (req.headers.get('x-cron-secret') !== CRON_SECRET) return json({ error: 'Unauthorized' }, 401)
+  if (!secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)) return json({ error: 'Unauthorized' }, 401)
   const params = new URL(req.url).searchParams
   const mode = params.get('mode') ?? 'collect'
   if (mode === 'authcheck') return json({ mode, ok: true })
@@ -198,6 +240,10 @@ Deno.serve(async (req: Request) => {
     if (mode === 'probe') {
       if (ids.length !== 1) return json({ error: 'probe 는 ?id= 하나' }, 400)
       return json({ mode, ...(await probe(ids[0])) })
+    }
+    if (mode === 'mapprobe') {
+      if (ids.length !== 1) return json({ error: 'mapprobe 는 ?id= 하나' }, 400)
+      return json({ mode, ...(await mapProbe(ids[0])) })
     }
     if (mode === 'collect') return json({ mode, ...(await collect(ids)) })
     return json({ error: `미구현 mode: ${mode}` }, 400)

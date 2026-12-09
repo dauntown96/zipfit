@@ -11,6 +11,9 @@ AS $function$
 --      키가 다르면 쓰지 않고 시도 기록을 multi(사람 판정)로 바꾼다 · 좌표는 한국 범위(위도 33~39 · 경도 124~132) 밖이면 비움.
 -- p.kind = coord: {id, outcome(picked|none|error), row{ent_x, ent_y, lat, lng}, note} — 좌표 빈 juso 행의 좌표만 채운다(범위 밖이면 비움) · 언제나 checked_at·note 갱신.
 -- 🔴 세대 행 주소(원문)는 건드리지 않는다 · 사람·소급 행(좌표 있는 행)을 덮지 않는다.
+-- 🔵 2026-12-08(여덟째 ①) — juso 먼저: lh_page 행(LH 공고 지도 좌표 · complex_lh_coords_put)은 juso 가 이긴다.
+--    complex picked 이고 그 단지에 lh_page 행이 있으면 그 행을 juso 값으로 바꾼다(juso 좌표가 비면 도로명 칸만 채우고 LH 좌표·source lh_page 는 남김 → refill 대상).
+--    coord picked(좌표 있음)면 lh_page 행도 juso 좌표 · source juso 로 · 좌표 못 찾으면 lh_page 행의 LH 좌표는 그대로.
 declare
   v_kind text := p->>'kind'; v_out text := p->>'outcome'; v_row jsonb := p->'row'; v_addr text := btrim(p->>'address'); v_cid bigint;
   v_c record; v_kw text; v_lat double precision; v_lng double precision; v_ok boolean; n int := 0; v_key text;
@@ -22,11 +25,13 @@ begin
     update public.complex_geo g
        set ent_x = case when v_out = 'picked' and v_ok then (v_row->>'ent_x')::double precision end,
            ent_y = case when v_out = 'picked' and v_ok then (v_row->>'ent_y')::double precision end,
-           lat = case when v_out = 'picked' and v_ok then v_lat end, lng = case when v_out = 'picked' and v_ok then v_lng end,
+           lat = case when v_out = 'picked' and v_ok then v_lat when g.source = 'lh_page' then g.lat end,
+           lng = case when v_out = 'picked' and v_ok then v_lng when g.source = 'lh_page' then g.lng end,
+           source = case when v_out = 'picked' and v_ok then 'juso' else g.source end,
            source_url = case when v_out = 'picked' and v_ok and coalesce(g.source_url, '') !~ 'addrCoordApi'
                              then concat_ws(' · ', g.source_url, 'https://business.juso.go.kr/addrlink/addrCoordApi.do') else g.source_url end,
            note = left(concat_ws(' · ', g.note, p->>'note'), 500), checked_at = now()
-     where g.id = (p->>'id')::bigint and g.source = 'juso' and g.lat is null;
+     where g.id = (p->>'id')::bigint and ((g.source = 'juso' and g.lat is null) or g.source = 'lh_page');
     get diagnostics n = row_count;
     return jsonb_build_object('kind', 'coord', 'outcome', v_out, 'updated', n, 'xy', v_out = 'picked' and v_ok and n > 0);
   end if;
@@ -57,14 +62,30 @@ begin
                                            keyword = excluded.keyword, rule_ver = excluded.rule_ver,
                                            tries = public.complex_geo_attempts.tries + 1, tried_at = now();
   if v_out = 'picked' then
-    insert into public.complex_geo (matched_from, complex_id, source, road_address, adm_cd, rn_mgt_sn, bd_mgt_sn, bd_nm, udrt_yn, buld_mnnm, buld_slno,
-                                    ent_x, ent_y, lat, lng, source_url, note)
-    values (v_addr, v_cid, 'juso', btrim(v_row->>'road_address'), v_row->>'adm_cd', v_row->>'rn_mgt_sn', v_row->>'bd_mgt_sn', nullif(btrim(v_row->>'bd_nm'), ''),
-            v_row->>'udrt_yn', (v_row->>'buld_mnnm')::int, (v_row->>'buld_slno')::int,
-            case when v_ok then (v_row->>'ent_x')::double precision end, case when v_ok then (v_row->>'ent_y')::double precision end,
-            case when v_ok then v_lat end, case when v_ok then v_lng end, v_row->>'source_url', left(v_row->>'note', 500))
-    on conflict do nothing;
+    -- 🔵 2026-12-08(여덟째 ①) — 그 단지에 lh_page 행이 있으면 그 행을 juso 로 바꾼다(단지당 한 행 · juso 먼저)
+    update public.complex_geo g
+       set matched_from = v_addr, road_address = btrim(v_row->>'road_address'), adm_cd = v_row->>'adm_cd', rn_mgt_sn = v_row->>'rn_mgt_sn',
+           bd_mgt_sn = v_row->>'bd_mgt_sn', bd_nm = nullif(btrim(v_row->>'bd_nm'), ''), udrt_yn = v_row->>'udrt_yn',
+           buld_mnnm = (v_row->>'buld_mnnm')::int, buld_slno = (v_row->>'buld_slno')::int,
+           ent_x = case when v_ok then (v_row->>'ent_x')::double precision end, ent_y = case when v_ok then (v_row->>'ent_y')::double precision end,
+           lat = case when v_ok then v_lat else g.lat end, lng = case when v_ok then v_lng else g.lng end,
+           source = case when v_ok then 'juso' else 'lh_page' end,
+           source_url = concat_ws(' · ', v_row->>'source_url', g.source_url),
+           note = left(concat_ws(' · ', g.note, case when v_ok then 'juso 가 찾음 → juso 좌표' else 'juso 도로명만(좌표 빈 값) — LH 좌표 유지' end, v_row->>'note'), 500),
+           checked_at = now()
+     where g.complex_id = v_cid and g.source = 'lh_page'
+       and not exists (select 1 from public.complex_geo g2 where g2.matched_from = v_addr);
     get diagnostics n = row_count;
+    if n = 0 then
+      insert into public.complex_geo (matched_from, complex_id, source, road_address, adm_cd, rn_mgt_sn, bd_mgt_sn, bd_nm, udrt_yn, buld_mnnm, buld_slno,
+                                      ent_x, ent_y, lat, lng, source_url, note)
+      values (v_addr, v_cid, 'juso', btrim(v_row->>'road_address'), v_row->>'adm_cd', v_row->>'rn_mgt_sn', v_row->>'bd_mgt_sn', nullif(btrim(v_row->>'bd_nm'), ''),
+              v_row->>'udrt_yn', (v_row->>'buld_mnnm')::int, (v_row->>'buld_slno')::int,
+              case when v_ok then (v_row->>'ent_x')::double precision end, case when v_ok then (v_row->>'ent_y')::double precision end,
+              case when v_ok then v_lat end, case when v_ok then v_lng end, v_row->>'source_url', left(v_row->>'note', 500))
+      on conflict do nothing;
+      get diagnostics n = row_count;
+    end if;
   end if;
   return jsonb_build_object('kind', 'complex', 'outcome', v_out, 'geo_inserted', n, 'xy', n > 0 and v_ok);
 end

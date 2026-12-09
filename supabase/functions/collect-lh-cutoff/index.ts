@@ -11,6 +11,7 @@
 // 인증: x-cron-secret(Vault cron_secret_v2) — JWT 없음(config.toml verify_jwt=false).
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0'
 import { filterCutoff } from './cutoff-filter.ts'
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 const requireEnv = (key: string): string => {
   const v = Deno.env.get(key)
@@ -141,7 +142,7 @@ async function collect(yearsAgo: number) {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.headers.get('x-cron-secret') !== CRON_SECRET) return new Response('unauthorized', { status: 401 })
+  if (!secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)) return new Response('unauthorized', { status: 401 })
   const p = new URL(req.url).searchParams
   if (p.get('mode') === 'authcheck') return Response.json({ mode: 'authcheck', ok: true })
   if (p.get('mode') !== 'collect') return Response.json({ error: 'mode=collect | authcheck' }, { status: 400 })

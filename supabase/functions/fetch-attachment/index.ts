@@ -34,11 +34,12 @@ import { allowedPaths, startPathsOf, startPathReject, seoulOnlyHosts, probeHosts
 import { looksLikeHtml, isContentTypeHtml } from './sniff.ts'
 import { ghImageKey, pickGhImageLabel, ghImageFileName } from './gh-image-name.ts'
 import { findEocd, parseCentralDirectory, refusalOf, dataOffsetFromLocalHeader, baseName, EOCD_TAIL_BYTES, type ZipEntry } from './zip.ts'
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 // 기존 수집 EF와 같은 기준 — verify_jwt=false + x-cron-secret 게이트.
 const CRON_SECRET = requireEnv('CRON_SECRET_V2')
 const matchCronSecret = (req: Request): boolean =>
-  req.headers.get('x-cron-secret') === CRON_SECRET
+  secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)
 
 // 🔴 이 함수는 다른 수집 EF와 성격이 다르다.
 // 다른 EF는 정해진 곳에서 가져오지만, 이 함수는 *호출자가 준 URL로* 나간다.
@@ -1319,7 +1320,9 @@ const handleRequest = async (req: Request): Promise<Response> => {
         pageToken = body.nextPageToken as string | undefined
         if (!pageToken) break
       }
-      return json({ ok: true, mode: 'list_folder', folder_id: folderIdParam, count: files.length, truncated: !!pageToken, files, elapsed_ms: Date.now() - startedAt })
+      // 🔵 2026-12-08(우편함 「코드·운영 — 12-08 여덟째」 ⑧) — 이 목록은 OAuth 범위 drive.file 안이다: 이 앱이 만든(올린) 파일만 보인다 ·
+      //    다운님이 Drive 화면에서 손으로 올린 파일은 0으로 나온다(맹점 — 다섯째 ⑤ 0장). 범위는 넓히지 않는다 — 응답에 그 사실을 함께 싣는다.
+      return json({ ok: true, mode: 'list_folder', folder_id: folderIdParam, count: files.length, truncated: !!pageToken, files, scope: 'drive.file', scope_note: '앱이 만든 파일만 — 손으로 올린 파일은 목록에 없다', elapsed_ms: Date.now() - startedAt })
     } catch (e) {
       return json({ ok: false, mode: 'list_folder', error: redact(String(e instanceof Error ? e.message : e), secrets), elapsed_ms: Date.now() - startedAt }, 502)
     }

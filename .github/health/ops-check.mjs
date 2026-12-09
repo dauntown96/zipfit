@@ -2456,6 +2456,39 @@ try {
   addBlind('geo_fill_blocked', '막힌 좌표 채움 — 점검 불능', 'warn', String(e).slice(0, 200), 'complex_geo · complex_geo_attempts 를 읽는다(못 읽으면 ⚠️)')
 }
 
+// ㊼ LH 공고 지도 좌표 ↔ juso 300m(2026-12-08 · 우편함 「코드·운영 — 12-08 여덟째」 ① ⓒ) — 같은 단지에 juso 좌표(complex_geo · lh_page 밖 · 좌표 있음)와
+//    LH 공고 페이지 탭 좌표(complex_lh_coords · 단지 짝 선 탭 · 가장 최근 것)가 둘 다 있고 거리가 300m 를 넘는 단지 수. 핀은 juso 먼저(그대로) — 어느 쪽이 맞는지 사람이 본다.
+//    🔴 값 칸에는 단지 id · 거리(m)만 — 좌표 값 0. 0 = 통과 · 그 밖 = ⚠️(안 멈춤 — gate.mjs HARD 밖).
+try {
+  const rows = await sqlRead(`with l as (select distinct on (c.complex_id) c.complex_id, c.lat, c.lng from public.complex_lh_coords c
+      where c.complex_id is not null and c.lat is not null order by c.complex_id, c.seen_at desc)
+    select l.complex_id as id, round(2 * 6371000 * asin(sqrt(power(sin(radians(g.lat - l.lat) / 2), 2)
+             + cos(radians(l.lat)) * cos(radians(g.lat)) * power(sin(radians(g.lng - l.lng) / 2), 2))))::int as m
+      from l join public.complex_geo g on g.complex_id = l.complex_id and g.source <> 'lh_page' and g.lat is not null and g.lng is not null
+     order by 2 desc`)
+  const far = rows.filter(r => r.m > 300)
+  add('lh_page_far', 'LH 공고 지도 좌표 ↔ juso 300m 넘음', far.length ? 'warn' : 'pass',
+    far.length ? `${far.length}단지 — ${far.slice(0, 10).map(r => `단지 ${r.id} ${r.m}m`).join(' · ')}(핀은 juso 그대로 · 대조 ${rows.length}단지)` : `0(대조 ${rows.length}단지 · 최대 ${rows[0]?.m ?? 0}m)`,
+    '같은 단지 juso 좌표와 LH 공고 페이지 탭 좌표가 둘 다 있을 때 거리 ≤ 300m — 넘으면 ⚠️(사람이 어느 쪽이 단지 자리인지 본다 · 안 멈춤)')
+} catch (e) {
+  addBlind('lh_page_far', 'LH 공고 지도 좌표 ↔ juso — 점검 불능', 'warn', String(e).slice(0, 200), 'complex_lh_coords · complex_geo 를 읽는다(못 읽으면 ⚠️)')
+}
+
+// ㊽ 키만 다른 같은 공고 쌍 ℹ️(2026-12-08 · 우편함 「코드·운영 — 12-08 여덟째」 9 · 여섯째 ⑦) — 같은 단지(announcement_complexes) · 같은 접수 시작일 ·
+//    같은 공급기관인데 title_dedup_key 가 다른 공고 쌍 수(숨김 공고 밖). 목록 RPC 가 한 카드로 묶지 못하는 후보 — 판정 0 · 이슈 0(ℹ️ 정보).
+try {
+  const [x] = await sqlRead(`with a as (select distinct a.announcement_id, a.title_dedup_key k, a.apply_start, a.apply_end, a.supply_org, ac.complex_id
+        from public.announcements a join public.announcement_complexes ac on ac.announcement_id = a.announcement_id
+       where a.title_dedup_key is not null and a.apply_start is not null and a.hidden_from_listing is not true)
+    select count(*)::int n, count(*) filter (where greatest(a1.apply_end, a2.apply_end) >= (now() at time zone 'Asia/Seoul')::date)::int open_n
+      from a a1 join a a2 on a1.complex_id = a2.complex_id and a1.apply_start = a2.apply_start and a1.supply_org = a2.supply_org
+       and a1.k <> a2.k and a1.announcement_id < a2.announcement_id`)
+  add('dedup_key_split', '키만 다른 같은 공고 쌍(정보)', 'info', `${x.n}쌍(마감 전 ${x.open_n})`,
+    '정보 — 판정하지 않는다 · 같은 단지 · 같은 접수 시작일 · 같은 공급기관 ∧ title_dedup_key 다름(숨김 밖)')
+} catch (e) {
+  add('dedup_key_split', '키만 다른 같은 공고 쌍(정보)', 'info', String(e).slice(0, 200), 'announcements · announcement_complexes 를 읽는다(실패면 ℹ️)')
+}
+
 // ㊵ 부하 규칙 근거 다시 재기(2026-11-19 · 17장 · 순위표 14위 · 💡 「부하 규칙(분 단위 줄 · 하루 회차 수 등)의 근거 실측을 주간 ℹ️로」) — ℹ️ 정보(판정 0).
 //    재료 = zipfit_ops.list_rpc_probe_log(공개 목록 RPC anon 탐침 · 10분마다 :05 :15 :25 :35 :45 :55 · 7일) — 탐침이 운영 점검 발송(:25 · :55) 자리와
 //    겹치는 칸(:25 · :55)과 나머지 칸의 중앙 · p90 · 2초 넘음 · 실패, 그리고 KST 시간대별 중앙이 가장 높은 시간.

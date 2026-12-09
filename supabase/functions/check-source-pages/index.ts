@@ -17,6 +17,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0'
 import { parseLhPage, parseLhUnits, compareLh, parseShList, parseShBoard, matchFollowups, type ShPost, type Phase } from './parse.ts'
+import { secretEquals } from '../_shared/secret-eq.ts'
 
 const requireEnv = (key: string): string => {
   const v = Deno.env.get(key)
@@ -205,7 +206,7 @@ async function probe(id: string) {
 
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
-  if (req.headers.get('x-cron-secret') !== CRON_SECRET) return json({ error: 'Unauthorized' }, 401)
+  if (!secretEquals(req.headers.get('x-cron-secret'), CRON_SECRET)) return json({ error: 'Unauthorized' }, 401)
   const params = new URL(req.url).searchParams
   const mode = params.get('mode') ?? 'collect'
   if (mode === 'authcheck') return json({ mode, ok: true })

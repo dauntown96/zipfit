@@ -77,6 +77,11 @@
    "why": "내부 표(2026-11-17 · 단지 도로명·좌표 자동 채움 시도 기록) — anon·authenticated 권한 0 · 화면 참조 0 · EF complex-geo-fill(service_role)·DB 함수·운영 점검(postgres)만 쓰고 읽는다. 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
   },
   {
+   "key": "rls_enabled_no_policy_public_complex_lh_coords",
+   "kind": "intended",
+   "why": "내부 표(2026-12-08 · 여덟째 ① · LH 공고 페이지 탭 좌표 원값) — anon·authenticated 권한 0 · 화면 참조 0 · EF collect-lh-images(service_role · complex_lh_coords_put)·운영 점검(postgres)만 쓰고 읽는다. 원값은 칸째 내주지 않는다(일곱째 S1 원칙) · 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
+  },
+  {
    "key": "rls_enabled_no_policy_public_gh_complex_images",
    "kind": "intended",
    "why": "내부 표(2026-11-18 · GH 상세 「단지 관련 이미지 정보」 탭 목록) — anon·authenticated 권한 0 · 화면 참조 0 · EF collect-gh-announcements(service_role)·분석 회차(postgres)만 쓰고 읽는다. 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
@@ -295,6 +300,16 @@
    "key": "authenticated_security_definer_function_executable_public_ops_listing_hide_p_announcement_id text, p_reason text, p_release_id bigint",
    "kind": "intended",
    "why": "관리자 목록 숨김 쓰기(2026-10-16) · auth.uid() ∈ zipfit_ops.admins 가 아니면 예외 42501 · 누가 = auth.uid()(인자로 받지 않는다) · 기록 표 GRANT 0 · anon 닫힘 · search_path 고정"
+  },
+  {
+   "key": "rls_enabled_no_policy_public_category_discovery_log",
+   "kind": "intended",
+   "why": "내부 표(카테고리 발견 기록) — anon·authenticated 권한 0 · 화면·EF·점검 참조 0 · 효력 0 SELECT 정책(public · true)을 걷음(2026-12-08 · 마이그레이션 2026-12-08_06 · 우편함 「코드·운영 — 12-08 일곱째」 S5) · RLS 켠 채 정책 0 = 의도"
+  },
+  {
+   "key": "rls_enabled_no_policy_public_data_categories",
+   "kind": "intended",
+   "why": "내부 표(데이터 카테고리) — anon·authenticated 권한 0 · 화면·EF·점검 참조 0 · 효력 0 SELECT 정책(public · true)을 걷음(2026-12-08 · 마이그레이션 2026-12-08_06 · 우편함 「코드·운영 — 12-08 일곱째」 S5) · RLS 켠 채 정책 0 = 의도"
   }
  ]
 }
