@@ -12,7 +12,7 @@ const cases = [
   ['HUG 30일 전(2027-10-13) — ❌', judgeApiExpiry(doc, at('2027-10-13')), j => j.status === 'fail' && j.hard.length === 1 && /30일\)/.test(j.value)],
   ['HUG 지남(2027-11-13) — ❌ 지남', judgeApiExpiry(doc, at('2027-11-13')), j => j.status === 'fail' && /1일 지남/.test(j.value)],
   ['data.go.kr 첫 만료 60일 전(2028-04-20) — 둘(HUG 지남 ❌ 포함)', judgeApiExpiry(doc, at('2028-04-20')), j => j.status === 'fail' && j.soon.length === 2 && j.hard.length === 1],
-  ['표시 없음 셈', judgeApiExpiry(doc, at('2026-11-12')), j => j.none.length === doc.entries.filter(e => !e.expires).length && /표시 없음 4/.test(j.value)],
+  ['표시 없음 · 만료 없음 셈(2026-12-09 juso 둘 = 만료 없음)', judgeApiExpiry(doc, at('2026-11-12')), j => j.none.length === doc.entries.filter(e => !e.expires && !e.no_expiry).length && j.never.length === doc.entries.filter(e => !e.expires && e.no_expiry).length && /만료 없음 2 · 표시 없음 2/.test(j.value)],
   ['가짜로 당긴 만료 19일(되돌리기 시험 — 사본만) — ❌', judgeApiExpiry({ ...doc, entries: doc.entries.map((e, i) => i === 0 ? { ...e, expires: '2026-12-01' } : e) }, at('2026-11-12')), j => j.status === 'fail' && /19일\)/.test(j.value)],
   ['가짜로 당긴 만료 45일(사본만) — ⚠️', judgeApiExpiry({ ...doc, entries: doc.entries.map((e, i) => i === 0 ? { ...e, expires: '2026-12-27' } : e) }, at('2026-11-12')), j => j.status === 'warn' && /45일\)/.test(j.value)],
 ]
