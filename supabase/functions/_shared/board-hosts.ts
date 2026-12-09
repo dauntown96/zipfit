@@ -81,7 +81,9 @@ export const HOSTS: HostConf[] = [
   { host: 'apply-cdn.gh.or.kr', paths: ['/sr/sr7150/selectFileDown.do', '/sr/sr7155/selectFileDown.do',
     '/sb/sr/sr7150/selectAtchImage.do', '/sb/sr/sr7155/selectAtchImage.do',
     '/sr/sr7150/selectCtlgFileDown.do', '/sr/sr7155/selectCtlgFileDown.do'] },
-  // ── 지방공사(MYHOME url 호스트 — 2026-10-13 전수 17 + 광주) ──
+  // ── 지방공사(MYHOME url 호스트 — 2026-10-13 전수 17 + 광주 · 2026-12-09 충북 더함) ──
+  //   🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 4) — 「전수」는 그날 값이다. MYHOME 에 표 밖 호스트가 새로 들어오면
+  //   health-ops 「board_hosts_outside」 ℹ️ 가 이름을 찍는다(2026-12-09 auchome · cbdc · kohom → 충북은 아래 줄로 들어옴).
   // 부산도시공사 — 해외 IP 에 403(2026-10-12) · 게시판 상세·받기 둘만.
   { host: 'www.bmc.busan.kr', paths: ['/board/download.do', '/board/view.do'], seoulOnly: true, probe: true,
     board: { viewPath: '/board/view.do', parser: 'bmc' } },
@@ -100,11 +102,21 @@ export const HOSTS: HostConf[] = [
     board: { viewPath: '/boardview/boardview.do', parser: 'cms_download' } },
   { host: 'www.gndc.co.kr', paths: ['/boardview/boardview.do', '/common/download.do'], probe: true,
     board: { viewPath: '/boardview/boardview.do', parser: 'cms_download' } },
+  // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 3 · 조사 「국면 B′ 재료」 물음 3 초안 그대로) — 받기 허용(경로 접두)만 · 파서(board:)는 없다.
+  //   관문 셋(robots 통과 · 받기 200 · 꼼수 0)을 통과한 셋. 이용 약관 문장은 보지 않았다(조사 물음 4 — 미확인).
+  // 충북개발공사 — robots(2026-12-09 조사 · 컨테이너): `*` Allow / · Disallow /cmm/fms/FileDown.do(이 길 아님) · /zboard/ 는 Googlebot 에만 막음 ·
+  //   해외 출구에서도 글 200 · 받기 200 hwpx(서울 전용 아님).
+  { host: 'www.cbdc.co.kr', paths: ['/zboard/read.do', '/zboard/printFileDown.do'], probe: true },
+  // 창원시 포털(경남개발공사 공고 게시) — robots(2026-12-09 15:52~15:54 claude.ai 국내 IP): 파일 없음(첫 화면으로 돌림) → 막는 규칙 0 ·
+  //   서울 host_probe 상세 200 · 첨부 200 PDF · 해외 출구 TLS reset → seoulOnly. 글 경로는 「새소식」 게시판 하나(1행 표본).
+  { host: 'www.changwon.go.kr', paths: ['/cwportal/10310/10429/10430.web', '/cwportal/cmsfile/download.do'], seoulOnly: true, probe: true },
+  // 군산시 — robots(2026-12-09 15:52~15:54 claude.ai 국내 IP): `User-agent: *` `Allow:/`(Amazonbot · GPTBot · Sogou 만 막음) ·
+  //   서울 host_probe 상세 200 · 첨부 200 PDF · 해외 출구 TLS reset → seoulOnly.
+  { host: 'www.gunsan.go.kr', paths: ['/main/m140/view/', '/_cms/board/eFileDownload/'], seoulOnly: true, probe: true },
   // 관측만(받기 닫힘 · 파서 없음 — 열린 공고가 오면 한 줄씩 연다 · 조사 「지방공사 호스트 17 분류」 1절)
   ...[
     'apply.cndc.kr', 'www.ih.co.kr', 'www.sjfmc.or.kr', 'house.gmuc.co.kr', 'www.ansanuc.net', 'apply.ansanuc.net',
-    'www.gdco.co.kr', 'www.gimje.go.kr', 'www.gunsan.go.kr', 'www.jbdc.co.kr', 'happydorm.or.kr', 'www.dcco.kr',
-    'www.changwon.go.kr',
+    'www.gdco.co.kr', 'www.gimje.go.kr', 'www.jbdc.co.kr', 'happydorm.or.kr', 'www.dcco.kr',
   ].map((host): HostConf => ({ host, probe: true })),
 ]
 
