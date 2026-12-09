@@ -18,7 +18,7 @@ import { waveNoticeSql, judgeWaveNotice } from './wave-notice.mjs'
 import { LH_LEASE_MATCH_SQL, judgeLhLeaseMatch } from './lh-lease-match.mjs'
 import { chainMatchSql, judgeChainMatch } from './chain-match.mjs'
 import { judgeCronNames } from './cron-names.mjs'
-import { RENT_ARITH_SQL, RENT_RATE_SQL, ratesByAnn, rentArith, rentArithValue, rentWarnMissingSql } from './rent-arith.mjs'
+import { RENT_BOTH_SQL, ratesByAnn, rentArith, rentArithValue, rentWarnMissingSql } from './rent-arith.mjs'
 import { judgeApiExpiry } from './api-expiry.mjs'
 import { screenRunSql, judgeScreenRun } from './screen-run.mjs'
 import { INCOME_ROWS_SQL, judgeIncome } from './income-table.mjs'
@@ -1656,12 +1656,11 @@ try {
 //    첫 값(고친 판) 2026-11-12 1,581행 중 합 어긋남 11 · 5% 0 · 전환 칸 1,166 중 어긋남 23(7공고 — 역전파 14회차 원문 결손 공고 안) ·
 //    고치기 전 같은 데이터 SQL 판 85행(20공고).
 try {
-  const [x] = await sqlRead(RENT_ARITH_SQL)
+  const [x] = await sqlRead(RENT_BOTH_SQL)   // 🔵 2026-12-09(셋째 묶음 4) — 임대조건 행(j)과 이율(jr)을 한 왕복으로
   // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 둘째 묶음」 2) — 천원 · 「전환 보증금 L」 · 월세 축(이율 = 정책 행 · 화면 zfConvRates 규칙) · 방향 없는 꼴.
   //    월세 축 다름 공고도 어긋남 공고에 넣는다(⚠️ 문턱 「⚠️ 정책 행 없는 어긋남 공고 0」은 그대로).
   //    첫 값 2026-12-09 전체 7,555구간 중 맞음 6,799 · 다름 140(39공고) · 이율 못 읽음 616 / 열린 카드 55 축 880구간 중 다름 6(…21036 · …21145 · …21179).
-  const [xr] = await sqlRead(RENT_RATE_SQL)
-  const c = rentArith(x.j, ratesByAnn(xr.j))
+  const c = rentArith(x.j, ratesByAnn(x.jr))
   // 🔵 2026-11-12(우편함 「코드·운영 — 서울 실행 EF 공용 길 …」 5 · claude.ai 판정) — 어긋남 공고(합·5%·전환) 중 ⚠️ 「임대조건 표기」 계열 정책 행이
   //    없는 공고 > 0 이면 ⚠️(안 멈춤 · gate.mjs HARD 밖). 원문 결손이면 분석이 ⚠️ 정책 행을 달고, 옮김 실수면 고친다 — 둘 다 아니면 사람이 볼 자리.
   const badIds = [...new Set([...c.ann, ...c.conv_ids, ...c.mon_ids])]
