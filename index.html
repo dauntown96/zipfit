@@ -948,6 +948,10 @@ html[data-ui="d3"] .zf-ana-box{background:var(--surface-2);border-color:var(--li
 html[data-ui="d3"] .zf-ana-pill{background:var(--ink);color:var(--paper)}
 html[data-ui="d3"] .zf-ana-org{color:var(--ink)}
 html[data-ui="d3"] .zf-ana-box a{color:var(--ink)!important}
+/* 🧪 판 E 1(?wb= · 병합 0) — 「분석 중」 상자 안 목록 칸 경고 칩 줄(상자 맨 아래 한 줄 · 칩 꼴은 분석된 카드 칩 그대로) */
+.zf-ana-warn{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:2px}
+.zf-ana-wk{font-size:var(--t-xs);font-weight:600;color:var(--ink-2,#444);margin-right:2px}
+html[data-ui="d3"] .zf-ana-box .zf-ana-warn a.chip{color:#fff!important}   /* 취소공고 링크 칩 — 상자 링크 색 규칙(위 줄) 밖으로 */
 /* 🔵 2026-10-22(우편함 「표시층 — A(G2): 「링크만」 카드에 사실대로의 표지」) — 첨부 0 · 분석 없음 카드(zf-lo): 머리 줄 상태 알약 앞에 「꼭집 미분석」 표지.
    카드 그림과 요약 도착 순서에 기대지 않게 CSS 로 단다(머리 줄은 flex — 표지 order 1 · 알약 order 2). 날짜·상태는 수집값 그대로 둔다. */
 .hcard:is(.zf-lo,.zf-lite) .zf3-ctop::after{content:'꼭집 미분석';order:1;font-size:var(--t-xs);font-weight:700;border-radius:var(--r-pill);padding:1px 8px;color:#fff;background:#6B6B63}
@@ -1469,6 +1473,17 @@ html.zf12 .zf12-l2 > .zf12-basis.zf12-inq{order:90}   /* 판 G O3 ① — 문의
 .zf12-inq .zf12-basis-raw{white-space:pre-line}
 .zf12-inq-cat{display:block;font-weight:600;color:var(--ink-3)}
 html.zf12 .zf12-l2 > .zf12-must{order:2}
+html.zf12 .zf12-l2 > .zf12-odd{order:2}   /* 🧪 판 E 2 — 꼭 볼 것 바로 다음 */
+html.zf12 .zf12-odd h4{margin:0 0 6px;font-size:var(--t-s);font-weight:700;color:var(--ink)}
+html.zf12 .zf12-odd-c{display:flex;flex-wrap:wrap;gap:5px}
+html.zf12 .zf12-odd-c:empty,html.zf12 .zf12-odd-i:empty{display:none}
+html.zf12 .zf12-odd-i{margin-top:8px}
+html.zf12 .zf12-odd-i .policy-item{font-size:var(--t-s)}
+/* 🧪 판 E 3 — 카드 겉 「꼭 볼 것」 한 줄(두 줄까지 · 넘치면 말줄임) · a 는 공고일 줄 · b 는 누가 줄을 접는다 */
+html.zf12 .zf12-kp{margin:2px 0 0;font-size:var(--t-s);line-height:1.5;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html.zf12 .zf12-kp-k{font-weight:700;margin-right:2px}
+html.zf12 .zf12-kp-a > .zf-post,html.zf12 .zf12-kp-b > .zf12-who{display:none!important}
+html.zf12 .hcard.zf-ana-pending .zf12-kp{display:none!important}
 html.zf12 .zf12-l2 > .zf12-sqm{order:3}
 html.zf12 .zf12-l2 > .chip-row{order:4}
 html.zf12 .zf12-l2 > .zf3-route{order:5}
@@ -2555,20 +2570,20 @@ const ZF_CONTRACT_VERIFY_TIP = '자격 검증 전에 먼저 계약을 체결합�
 function buildConvBadges(mymy, supplyForm, appMethod, recruitMult, isRelaxed, selectionMethod, title, relaxDetail){
   const badges = [];
   if(mymy === true || mymy === 'true'){
-    badges.push('<span class="chip sel zf-chip-info" style="cursor:default;padding:3px 8px;font-size:var(--t-xs)">📱 MyMy가능</span>');
+    badges.push('<span class="chip sel zf-chip-info" data-zf-odd="mymy" style="cursor:default;padding:3px 8px;font-size:var(--t-xs)">📱 MyMy가능</span>');
   }
   if(isRelaxed === true || isRelaxed === 'true'){
-    badges.push(`<span class="chip sel zf-chip-info" data-zf-relax="1" style="cursor:default;padding:3px 8px;font-size:var(--t-xs)">🔓 ${zfRelaxKind(title, relaxDetail).label}</span>`);
+    badges.push(`<span class="chip sel zf-chip-info" data-zf-relax="1" data-zf-odd="relax" style="cursor:default;padding:3px 8px;font-size:var(--t-xs)">🔓 ${zfRelaxKind(title, relaxDetail).label}</span>`);
   }
   if(supplyForm && supplyForm !== '일반'){
     const sfMap = {'전세형':'🏠 전세형','기숙사형':'🏢 기숙사형','공동거주형':'👥 공동거주형','건설형':'🏗 건설형','분양전환형':'🔑 분양전환형'};
     const label = sfMap[supplyForm] || supplyForm;
-    badges.push(`<span class="chip sel zf-chip-info" style="cursor:default;padding:3px 8px;font-size:var(--t-xs)">${label}</span>`);
+    badges.push(`<span class="chip sel zf-chip-info" data-zf-odd="supply_form" style="cursor:default;padding:3px 8px;font-size:var(--t-xs)">${label}</span>`);
   }
   if(appMethod && appMethod !== 'online'){
     const amMap = {'email':'📧 이메일신청','online_offline':'🏢 현장접수가능','local_gov':'🏛 지자체신청'};
     const label = amMap[appMethod] || appMethod;
-    badges.push(`<span class="chip sel" style="cursor:default;padding:3px 8px;font-size:var(--t-xs);background:#7F77DD;border-color:#7F77DD">${label}</span>`);
+    badges.push(`<span class="chip sel" data-zf-odd="application_method" style="cursor:default;padding:3px 8px;font-size:var(--t-xs);background:#7F77DD;border-color:#7F77DD">${label}</span>`);
   }
   if(selectionMethod === '선착순방문'){
     badges.push('<span class="chip sel zf-chip-warn" style="cursor:default;padding:3px 8px;font-size:var(--t-xs)">🏃 선착순 방문접수</span>');
@@ -2577,10 +2592,10 @@ function buildConvBadges(mymy, supplyForm, appMethod, recruitMult, isRelaxed, se
     //    zfWarnBadges(contract_before_verification 경로)와 같은 이름 · 같은 설명 글(title) · 같은 누름(data-zf-tip)으로 한 벌.
     badges.push('<span class="chip sel zf-chip-warn" title="' + ZF_CONTRACT_VERIFY_TIP + '" data-zf-tip tabindex="0" role="button" aria-expanded="false" style="cursor:pointer;padding:3px 8px;font-size:var(--t-xs);background:#EF9F27;border-color:#EF9F27">⚠️ 선계약 후검증</span>');
   } else if(selectionMethod === '우선순위추첨'){
-    badges.push('<span class="chip sel" style="cursor:default;padding:3px 8px;font-size:var(--t-xs);background:#7F77DD;border-color:#7F77DD">🎲 우선순위+추첨</span>');
+    badges.push('<span class="chip sel" data-zf-odd="selection_method" style="cursor:default;padding:3px 8px;font-size:var(--t-xs);background:#7F77DD;border-color:#7F77DD">🎲 우선순위+추첨</span>');
   }
   if(recruitMult){
-    badges.push(`<span class="chip sel zf-chip-mult" style="cursor:default;padding:3px 8px;font-size:var(--t-xs);background:#888;border-color:#888">모집${recruitMult}배수</span>`);
+    badges.push(`<span class="chip sel zf-chip-mult" data-zf-odd="recruit_multiplier" style="cursor:default;padding:3px 8px;font-size:var(--t-xs);background:#888;border-color:#888">모집${recruitMult}배수</span>`);
   }
   return badges.join('');
 }
@@ -6404,6 +6419,27 @@ async function zfAiLabelSync(){
 // 🔵 2026-12-08(판 C ⑤ · 백로그 4218 analysis_pending · 2026-12-09 병합) — 가격 요약이 오기 전, 목록 행 analysis_done(#1495)이 거짓이고 대표 행에 첨부가 있고
 //    같은 게시물 링크가 없고 닫혀 간단 줄로 갈 카드가 아니면 「분석 중」 꼴을 먼저 칠한다(수집값 날짜·알약이 잠깐 보였다 접히는 깜빡임 0).
 //    요약이 오면 zfFillSummarySlots 가 종전 판정(zfAnaPending)으로 덮는다 — 이 함수는 판정을 새로 만들지 않고 먼저 그릴 뿐이다.
+// 🧪 2026-12-09(우편함 「표시층 — 당긴 시안 판 E」 · 병합 0) — 시안 스위치(주소창 ?wb= · ?odd= · ?kp= — 기본은 모두 꺼짐 · 화면 바뀜 0).
+//    wb = 1 미분석 최소 경고 배지(㉠ 칩만 · ㉡ 머리말 붙임) · odd = 2 상세 「이 공고의 특이점」(㉠ · ㉡ 「이 공고만의 조건」) · kp = 3 카드 겉 「꼭 볼 것」 첫 줄(a 공고일 줄 대신 · b 누가 줄 대신).
+const ZF_DRAFT = (() => { try{ const q = new URLSearchParams(location.search); const g = k => q.get(k) || ''; return { wb: g('wb'), odd: g('odd'), kp: g('kp') }; }catch(e){ return {}; } })();
+function zfRowById(id){
+  return (noticeData || []).find(n => String(n['announcement_id']) === String(id)) || (typeof zfNoticeAll !== 'undefined' && zfNoticeAll || []).find(n => String(n['announcement_id']) === String(id)) || null;
+}
+// 판 E 1 — 「분석 중」 카드에도 목록 응답 칸만으로 아는 경고(판 C ① 표 다섯)를 단다. 새 요청 0 · 새 판정 0 — 칩 글자·설명은 분석된 카드의 같은 칩 그대로.
+//    취소 = has_cancel_notice · 정정 = 제목 「[정정공고]」 ∨ is_revised · 선계약 후검증 = contract_before_verification ∨ selection_method · 일정 확인 = apply_period_check · 재확인 = recheck_pending.
+function zfAnaWarnHtml(row){
+  if(!ZF_DRAFT.wb || !row) return '';
+  const t = String(row['공고명'] || ''), st = 'cursor:default;padding:4px 10px;font-size:var(--t-xs)';
+  const b = [];
+  if(row['has_cancel_notice'] === true) b.push(cancelNoticeBadge(t, row['apply_end']));
+  if(t.includes('[정정공고]') || row['is_revised']) b.push(`<span class="chip sel zf-chip-warn" data-zf-src="is_revised" style="${st};background:#7B5EA7;border-color:#7B5EA7">🔄 정정</span>`);
+  if(row['contract_before_verification'] === true || row['selection_method'] === '선계약후검증') b.push('<span class="chip sel zf-chip-warn" data-zf-src="contract_before_verification" title="' + ZF_CONTRACT_VERIFY_TIP + '" data-zf-tip tabindex="0" role="button" aria-expanded="false" style="cursor:pointer;padding:4px 10px;font-size:var(--t-xs);background:#EF9F27;border-color:#EF9F27">⚠️ 선계약 후검증</span>');
+  if(row['apply_period_check'] === true) b.push(`<span class="chip" data-zf-src="apply_period_check" title="이 공급기관은 공고 목록의 접수기간이 공사 공고와 다른 적이 있어요. 공사 공고에서 확인하세요." data-zf-tip tabindex="0" role="button" aria-expanded="false" style="cursor:pointer;padding:4px 10px;font-size:var(--t-xs)">📅 ${APPLY_CHECK_LABEL}</span>`);
+  const rc = zfRecheckChip(row['recheck_pending']);
+  if(rc) b.push(rc.replace('zf-recheck', 'zf-ana-rc').replace('<span ', '<span data-zf-src="recheck_pending" '));
+  if(!b.length) return '';
+  return `<div class="zf-ana-warn">${ZF_DRAFT.wb === '2' ? '<span class="zf-ana-wk">목록에서 먼저 확인된 것</span>' : ''}${b.join('')}</div>`;
+}
 // 목록 행 하나가 「분석 중」인가 — 먼저 칠하기(zfAnaPrePaint)와 공고 탭 정렬(덧 3 · 같은 정렬 안 뒤로)이 이 한 벌을 쓴다.
 function zfAnaPendingRow(row, key){
   if(!row || row['analysis_done'] !== false) return false;
@@ -6417,17 +6453,17 @@ function zfAnaPrePaint(el, id){
   if(!zfAnaPendingRow(row, key)) return;
   const card = el.closest('.hcard');
   if(card){ card.classList.add('zf-ana-pending'); card.classList.add('zf-ana-no'); }
-  if(!el.innerHTML.trim()) el.innerHTML = zfAnaPendingHtml(el.getAttribute('data-sum-url') || '', el.getAttribute('data-sum-org') || '');
+  if(!el.innerHTML.trim()) el.innerHTML = zfAnaPendingHtml(el.getAttribute('data-sum-url') || '', el.getAttribute('data-sum-org') || '', row);
 }
 function zfAnaPending(s, key){
   return !!(s && s.analysis_done === false && s.has_attachments !== false && zfPostLinkOrganized(key) === null);
 }
 // 🔵 2026-10-16 — 아직 정리 전이라 「AI 정리」라고 말하지 않는다(링크는 「원문 보기」만 · 카드 안 다른 원문 링크의 「AI 정리 · 」도 .zf-ana-pending 에서 접는다).
-function zfAnaPendingHtml(url, org){
+function zfAnaPendingHtml(url, org, row){
   const link = zfSafeUrl(url)
     ? ` <a href="${zfSafeHref(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--ink-2);font-weight:600;text-decoration:underline">원문 보기 →</a>`
     : '';
-  return `<div class="zf-ana-box"><span class="zf-ana-pill">분석 중</span>${org ? `<span class="zf-ana-org">${escapeHtml(org)}</span>` : ''}<span class="zf-ana-t">공고 원문을 정리하고 있어요 · 일정·자격은 원문에서 확인해 주세요</span>${link}</div>`;
+  return `<div class="zf-ana-box"><span class="zf-ana-pill">분석 중</span>${org ? `<span class="zf-ana-org">${escapeHtml(org)}</span>` : ''}<span class="zf-ana-t">공고 원문을 정리하고 있어요 · 일정·자격은 원문에서 확인해 주세요</span>${link}${zfAnaWarnHtml(row)}</div>`;
 }
 // 🔵 2026-11-24(우편함 「표시층 — 판 D 시안」 ① · 백로그 「분석 전 공고는 「새 공고 — 분석 중」으로만 보인다」 표시층 몫) — 재확인 대기 표시.
 //    재료 = 목록 RPC recheck_pending(열넷째 #1235 — 끝나지 않은 재확인 몫의 갈래) · 칸이 비면 아무것도 그리지 않는다(새 요청 0).
@@ -6678,7 +6714,7 @@ function zfFillSummarySlots(){
     // 🔵 2026-10-22 — 첨부 0 · 분석 없음(요약 줄도 없고 같은 게시물 LH 정리도 없음) 카드에 머리 줄 표지(.zf-lo)
     if(card) card.classList.toggle('zf-lo', !(s && zfSummaryLine(s)) && zfPostLinkOrganized(el.getAttribute('data-sum-key')) !== true && zfCardEmptyKind(s, el.getAttribute('data-sum-key')) === 'link_only');
     if(card) zfLoUnkApply(card, el);   // 🔵 판 V 1
-    if(pend){ el.innerHTML = zfAnaPendingHtml(url, el.getAttribute('data-sum-org') || ''); return; }
+    if(pend){ el.innerHTML = zfAnaPendingHtml(url, el.getAttribute('data-sum-org') || '', ZF_DRAFT.wb ? zfRowById(id) : null); return; }
     const gTag = zfGroupTag.get(String(id)) || '';
     const line = s ? zfSummaryLine(s, zfDualIds.has(String(id))
       ? '<span class="zf-dual-tag" title="이 공고는 한 세대에 임대조건이 두 가지예요. 범위는 두 조건을 합친 값이고, 어느 조건이 적용되는지는 펼쳐서 비고·공고문에서 확인하세요.">(두 임대조건 합친 범위)</span>'
@@ -7056,7 +7092,7 @@ function zfWarnBadges(o){
     b.push('<span class="chip sel zf-chip-warn" title="' + ZF_CONTRACT_VERIFY_TIP + '" data-zf-tip tabindex="0" role="button" aria-expanded="false" style="cursor:pointer;padding:4px 10px;font-size:var(--t-xs)">⚠️ 선계약 후검증</span>');
   }
   if(o.rentExemptUntil){
-    b.push(`<span class="chip sel zf-chip-info" title="${at('~' + o.rentExemptUntil + '까지 월임대료 면제' + (o.rentExemptNote ? ' / ' + o.rentExemptNote : ''))}" data-zf-tip tabindex="0" role="button" aria-expanded="false" style="cursor:pointer;padding:4px 10px;font-size:var(--t-xs)">🎁 임대료 면제</span>`);
+    b.push(`<span class="chip sel zf-chip-info" data-zf-odd="rent_exemption_until" title="${at('~' + o.rentExemptUntil + '까지 월임대료 면제' + (o.rentExemptNote ? ' / ' + o.rentExemptNote : ''))}" data-zf-tip tabindex="0" role="button" aria-expanded="false" style="cursor:pointer;padding:4px 10px;font-size:var(--t-xs)">🎁 임대료 면제</span>`);
   }
   if(o.specialNotes && typeof o.specialNotes === 'object'){
     Object.entries(o.specialNotes).forEach(([k, v]) => {
@@ -10035,6 +10071,7 @@ function renderSpecialNotes(cardEl, id){
   wrap.innerHTML = `<summary class="policy-title">⚠️ 특이사항 안내</summary>` + items.join('');
   const slot = document.getElementById('notes-slot-'+id);
   if(slot) slot.appendChild(wrap);
+  if(ZF_DRAFT.odd && typeof zfOddTidy === 'function') zfOddTidy(cardEl);   // 🧪 판 E 2
 }
 
 // 사유가 그룹 어디에도 없을 때의 안내(배지는 유지한다 — 정정된 사실 자체는 유효한 정보다).
@@ -10062,6 +10099,7 @@ function appendSpecialNoteItem(id, itemHtml){
     slot.appendChild(wrap);
   }
   wrap.insertAdjacentHTML('beforeend', itemHtml);
+  if(ZF_DRAFT.odd && typeof zfOddTidy === 'function') zfOddTidy(document.querySelector(`.hcard[data-card-id="${CSS.escape(id)}"]`));   // 🧪 판 E 2
 }
 
 // get_announcement_group_ids()는 제목의 [정정공고] 접두어를 떼고 그룹키를 만들어 같은 공고의
@@ -10157,6 +10195,7 @@ function fillStaleSourceNotes(id, note){
   detailEl.querySelectorAll('[data-stale-note]').forEach(el => {
     if(!el.textContent.trim()) el.textContent = '📝 정정 사유: ' + zfRevNoteText(note);
   });
+  if(ZF_DRAFT.odd && typeof zfOddTidy === 'function') zfOddTidy(document.querySelector(`.hcard[data-card-id="${CSS.escape(id)}"]`));   // 🧪 판 E 2
 }
 
 function pickGroupRevisionNote(rows){
@@ -18481,7 +18520,7 @@ function zf12WhenHTML(n){
 }
 // 🔵 2026-11-18(디자인 2차 1단계 5) — 이번 회차는 카드 겉 요소를 더하거나 빼지 않았다(유형 바로가기 줄·오늘 판·공지 한 줄은 카드 밖 공고 탭 머리) → 목록 그대로.
 //    카드 겉에 새 요소를 두는 회차는 여기에 그 선택자를 더해야 한다 — 없으면 카드 정리가 상세 2층으로 옮긴다(조사 회신 2 ⑦ 2).
-const ZF12_FRONT_KEEP = el => el.matches('.zf3-ctop,.htop,.haddr,.zf12-who,.zf13-tcond,[data-sum-for],.zf-lo-unk,.zf12-when,.zf-post,.zf12-l2-host,[id^="ncard-"],[id^="mcard-"],.zf3-close') || el.hidden || getComputedStyle(el).display === 'none';
+const ZF12_FRONT_KEEP = el => el.matches('.zf3-ctop,.htop,.haddr,.zf12-who,.zf13-tcond,[data-sum-for],.zf-lo-unk,.zf12-when,.zf-post,.zf12-l2-host,.zf12-kp,[id^="ncard-"],[id^="mcard-"],.zf3-close') || el.hidden || getComputedStyle(el).display === 'none';
 // 🔵 2026-12-01(판 U 3) — 창이 여럿인 카드(창 단추 .zf3-wsw)의 창 단추와 순위별 줄(.zf-route-slot)을 「공급일정」 접기 맨 위(.zf12-schwin)로 옮긴다.
 //    자리만 옮긴다 — 단추가 바꾸는 겉 일정 줄·접수기간 칸 · 순위별 줄 글자 그대로(날짜·순위 값 변화 0). 접기가 아직 없거나 없으면 2층에 그대로.
 function zf12WinToSch(card){
@@ -18507,6 +18546,7 @@ function zf12Sweep(card){
   });
   zf12WinToSch(card);   // 🔵 판 U 3
   zfbArrange(card);
+  if(ZF_DRAFT.odd) zfOddTidy(card);   // 🧪 판 E 2
 }
 // 🔵 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」 ④ #25 · 백로그 41d8178a · 다운님 판정 14:43 채택) — 카드 금액 줄을 누르면(또는 Enter · Space)
 //    카드를 펼치고(접혀 있으면 종전 펼침 길) 「🏠 세대별 정보」에서 보증금 끝값(가장 큰 값 — 카드 요약 「~」 뒤 값)이 적힌 첫 세대 줄로 옮겨 잠깐 테두리.
@@ -18620,6 +18660,7 @@ function zf12Front(card, n){
     zf12Sweep(card);
     new MutationObserver(() => zf12Sweep(card)).observe(card, { childList: true });
     let eT = 0; new MutationObserver(() => { clearTimeout(eT); eT = setTimeout(() => { zf12EligTidy(det); zf12HuTable(det); }, 120); }).observe(det, { childList: true, subtree: true });
+    if(ZF_DRAFT.odd){ let oT = 0; new MutationObserver(() => { if(oT) return; oT = setTimeout(() => { oT = 0; zfOddTidy(card); }, 150); }).observe(det, { childList: true, subtree: true }); }   // 🧪 판 E 2 — 늦게 오는 특이사항·정정 사유(늦춤이 아니라 솎음 — 초 단위로 바뀌는 칸이 있어도 돈다)
     new MutationObserver(() => { if(det.style.display === 'block') zf12Must(card, n); }).observe(det, { attributes: true, attributeFilter: ['style'] });   // 펼침(누름 · 주소창 n= · toggleDetail) 어느 길이든
   }
 }
@@ -19104,6 +19145,87 @@ function zf12Decorate(){
   });
   zf12FillWho(); zf12Price(); zf12NoUnits();
   zf12Load(seen).then(ok => { if(ok) zf12FillWho(); });
+  if(ZF_DRAFT.kp) zfKpLoad(seen);   // 🧪 판 E 3
+}
+// 🧪 2026-12-09(판 E 2 · ?odd=1|2 · 병합 0) — 2층 「이 공고의 특이점」 한 절: 위험이 아닌 표지를 한 자리에 모은다(복사가 아니라 옮김 — 한 사실 한 자리).
+//    옮기는 것 = 2층 칩 줄의 📱 MyMy · 🔓 자격완화 · 공급형태 · 신청방법 · 🎲 우선순위+추첨 · 모집 배수 · 🎁 임대료 면제 · 💰 ㎡당 낮음(data-zf-odd 표지 · 자리표 .zf-rentlow-slot)
+//    + 「⚠️ 특이사항 안내」의 설명 줄(.policy-item — 🔓 · 🎁 · 특이 사항 · 📝 정정 사유). 경고(.zf-warn-box · 겉 ⚠️·🔄·🔁·🏃 칩 · 판정 대기 · 마감)는 그대로 둔다.
+//    「특이사항 안내」에 경고 상자가 없으면 빈 접기는 걷는다 · 지난 회차 배너의 「📝 정정 사유」는 「특이점에 있음」으로(같은 글 두 자리 0).
+function zfOddTidy(card){
+  if(!ZF_DRAFT.odd || !card) return;
+  const l2 = card.querySelector('.zf12-l2'), det = document.getElementById(card.getAttribute('data-card-id'));
+  if(!l2) return;
+  const chips = [...l2.querySelectorAll('.chip-row [data-zf-odd], .chip-row .zf-rentlow-slot')];
+  const wrap = det && det.querySelector('[id^="notes-slot-"] details.policy-wrap');
+  const items = wrap ? [...wrap.querySelectorAll(':scope > div.policy-item')] : [];
+  let sec = l2.querySelector(':scope > .zf12-odd');
+  if(!sec && !chips.length && !items.length) return;
+  if(!sec){
+    sec = document.createElement('section'); sec.className = 'zf12-odd';
+    sec.innerHTML = `<h4>${ZF_DRAFT.odd === '2' ? '이 공고만의 조건' : '이 공고의 특이점'}</h4><div class="zf12-odd-c"></div><div class="zf12-odd-i"></div>`;
+    const must = l2.querySelector(':scope > .zf12-must'), why = l2.querySelector(':scope > .zf12-schedwhy');
+    (must || why) ? (must || why).after(sec) : l2.prepend(sec);
+  }
+  chips.forEach(x => sec.querySelector('.zf12-odd-c').appendChild(x));
+  items.forEach(x => sec.querySelector('.zf12-odd-i').appendChild(x));
+  if(wrap && !wrap.querySelector(':scope > :not(summary)')) wrap.classList.add('zf12-off');
+  // 칩과 같은 표지의 설명 줄이 함께 왔으면(🔓 · 🎁) 설명 줄 하나로(칩은 접는다 — 한 절 안에서도 같은 표지 한 번)
+  const cats = [...sec.querySelectorAll('.zf12-odd-i .policy-category')].map(c => c.textContent.trim());
+  sec.querySelectorAll('.zf12-odd-c > [data-zf-odd]').forEach(x => { const e = (x.textContent.trim().match(/^\S+/) || [''])[0]; x.classList.toggle('zf12-off', !!e && cats.some(c => c.startsWith(e))); });
+  const re = sec.querySelector(':scope > .zf-relax-re'), ri = [...sec.querySelectorAll('.zf12-odd-i > .policy-item')].find(x => /^🔓/.test(x.textContent.trim()));
+  if(re && ri && ri.nextElementSibling !== re) ri.after(re);   // 「재계약」 머리(zfRelaxRenewal — 🔓 칩 다음에 붙는다)는 🔓 설명 줄 바로 아래로
+  if(sec.querySelector('.policy-category') && [...sec.querySelectorAll('.policy-category')].some(c => /정정 사유/.test(c.textContent)) && det){
+    det.querySelectorAll('[data-stale-note]').forEach(el => { if(el.textContent.trim() && !el.dataset.zfOdd){ el.dataset.zfOdd = '1'; el.textContent = '📝 정정 사유 — 「' + sec.querySelector('h4').textContent + '」에 있어요'; } });
+  }
+}
+// 🧪 2026-12-09(판 E 3 · ?kp=a|b · 병합 0 · 4018fd8e ③) — 2층 「꼭 볼 것」(#1200)의 첫 행을 카드 겉 한 줄로.
+//    재료 = zf12Must 와 같은 표 같은 조건(announcement_policies key_rank not null · key_rank,seq 차례 · 같은 원문 한 번) — 보이는 카드 묶음 id 를 한 번에 묻는다(카드마다 0).
+//    요점 조건(zfPolPlainOk)이면 요점 첫 줄 + 「꼭집 요점」 표지(원칙 37) · 아니면 분류 + 원문 첫 문장. 받은 행은 2층 「꼭 볼 것」 메모에 그대로 넣는다(펼칠 때 다시 묻지 않음).
+//    a = 「📢 공고」 줄 대신(공고일은 상세 공고일 칸에 그대로) · b = 「👥 누가」 줄 대신(누가는 상세 자격 절에 그대로). 겉 내용 줄 다섯을 넘지 않는다.
+const zfKpMemo = new Map();   // 카드 대표 id → Promise(첫 행 | undefined) — 목록을 다시 그려도 다시 묻지 않고 새 카드에 칠한다
+function zfKpLoad(rows){
+  if(!ZF_DRAFT.kp) return;
+  const ids = rows.map(n => String(n['announcement_id'] || '')).filter(Boolean);
+  const need = ids.filter(id => !zfKpMemo.has(id));
+  if(need.length){
+    const P = Promise.all(need.map(id => zf12LoadP.get(id) || Promise.resolve())).then(async () => {
+      const idsOf = id => (zf12Info.get(id) || {}).ids || [id];
+      const all = [...new Set(need.flatMap(idsOf))];
+      let got = [];
+      for(let i = 0; i < all.length; i += 80){
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=announcement_id,category,content_raw,content_plain,content_plain_check,key_rank,seq&${idFilterFor(all.slice(i, i + 80))}&key_rank=not.is.null&order=key_rank,seq`, { headers: zfAnonHeaders() }).then(x => x.ok ? x.json() : []).catch(() => []);
+        if(Array.isArray(r)) got = got.concat(r);
+      }
+      got.sort((x, y) => (x.key_rank - y.key_rank) || (x.seq - y.seq));
+      const out = new Map();
+      need.forEach(id => {
+        const set = new Set(idsOf(id)), mine = got.filter(r => set.has(String(r.announcement_id)));
+        if(!zf12MustMemo.has(id)) zf12MustMemo.set(id, Promise.resolve(mine));
+        const seen = new Set();
+        out.set(id, mine.find(r => { const k = String(r.content_raw || '').trim(); if(!k || seen.has(k)) return false; seen.add(k); return true; }));
+      });
+      return out;
+    });
+    need.forEach(id => zfKpMemo.set(id, P.then(m => m.get(id))));
+  }
+  ids.forEach(id => zfKpMemo.get(id).then(first => document.querySelectorAll(`.zf12-card[data-announcement-id="${CSS.escape(id)}"]`).forEach(card => zfKpPaint(card, first))));
+}
+function zfKpPaint(card, r){
+  if(!r || card.querySelector('.zf12-kp')) return;
+  let txt, tag = '';
+  if(zfPolPlainOk(r)){ txt = zfPolPlainLines(r.content_plain)[0] || ''; tag = '<span class="zf12-pltag">꼭집 요점</span> '; }
+  else {
+    let f = zf12FirstSentence(r.content_raw); const cat = String(r.category || '').trim();
+    if(cat && f.startsWith(cat) && /^[\s:·■]/.test(f.slice(cat.length))) f = f.slice(cat.length).replace(/^[\s:·■]+/, '');
+    txt = (cat ? cat + ' · ' : '') + f;
+  }
+  if(!txt.trim()) return;
+  const el = document.createElement('p'); el.className = 'zf12-kp';
+  el.innerHTML = `<span class="zf12-kp-k">꼭 볼 것</span> ${tag}<span class="zf12-kp-t">${escapeHtml(txt)}</span>`;
+  const at = ZF_DRAFT.kp === 'b' ? card.querySelector('.zf12-who') : card.querySelector('.zf-post');
+  const fb = card.querySelector('.zf-post') || card.querySelector('.zf12-when') || card.querySelector('[data-sum-for]');
+  (at || fb).after(el);
+  card.classList.add('zf12-kp-' + (ZF_DRAFT.kp === 'b' ? 'b' : 'a'));
 }
 // 세대 — 390 은 지금 꼴(주택형 → 계층 줄) 그대로 · 1200 이상(1280 상세 패널)은 주택형마다 계층을 줄 맞춘 표로(안 2).
 //    한 주택형 안 계층 줄들의 비고가 모두 같으면 비고를 한 번만(마지막 줄 아래) — 행복 카드의 「같은 비고 되풀이」(설계 4절 재료).
