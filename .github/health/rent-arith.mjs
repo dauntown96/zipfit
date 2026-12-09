@@ -211,3 +211,6 @@ export function rentArithValue(c) {
     + ` · 월세 축 ${c.mon_ok + c.mon_bad + c.mon_norate}구간 중 맞음 ${c.mon_ok} · 다름 ${c.mon_bad}(${c.mon_ids.length}공고${c.mon_ids.length ? ' — ' + tail(c.mon_ids) : ''}) · 이율 못 읽음 ${c.mon_norate}`
     + ` · 천원 비고 ${c.thousand_rows}행 중 판정 밖 ${c.thousand_out}`
 }
+
+// 🔵 2026-12-09(우편함 「코드·운영 — 12-09 셋째 묶음」 4) — 운영 점검은 두 조회를 한 왕복으로 부른다(j = RENT_ARITH_SQL · jr = RENT_RATE_SQL · 값 바뀜 0).
+export const RENT_BOTH_SQL = `select (select j from (${RENT_ARITH_SQL}) a) as j, (select j from (${RENT_RATE_SQL}) b) as jr`

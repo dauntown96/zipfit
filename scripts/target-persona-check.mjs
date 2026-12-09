@@ -249,7 +249,9 @@ async function runMatch(browser, ref, personas) {
           const g = zfTargetIncomeGate(zfTargetVerdictFor(r.announcement_id, f, r.title), r.announcement_id, r.title, f, m, tables)
           return [String(r.announcement_id), g ? g.state : 'none']
         }))
-        return { types: [...(window.eligibleTypes || [])], kept: lastFiltered.map(r => String(r.announcement_id)).sort(), screen,
+        // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 셋째 묶음」 2) — 대상 표지 없음 = 공급대상 판정값 null(자격 행에 키 없음 · 일부 행만 키) — 조사 회신 4318aaa7e155811996f9 물음 1 과 같은 셈
+        const untagged = lastFiltered.filter(r => zfTargetVerdictFor(r.announcement_id, f, r.title) == null).map(r => String(r.announcement_id)).sort()
+        return { types: [...(window.eligibleTypes || [])], kept: lastFiltered.map(r => String(r.announcement_id)).sort(), screen, untagged,
           out: lastTargetOut.map(x => String(x.id)).sort(), titles: Object.fromEntries([...lastFiltered, ...lastTargetOut].map(r => [String(r.announcement_id || r.id), r.title || ''])) }
       }, { p: p.inputs, year, touched })
     }
@@ -289,6 +291,7 @@ function matchDiff(a, b, personas) {
 //   규칙 파일(scripts/target-persona-rules.json)의 「이 페르소나에게 이 제목만 가리키는 공고는 남지 않는다」를 계층 칸 「안 건드림」 갈래(기본 사용자 상태)에 댄다.
 //   위반마다 화면 판정을 함께 — ok(화면이 맞음) = ⚠️ 후보 · check·none = ℹ️(화면이 거르지 못함 — 판정 재료 없음·확인필요).
 //   마지막 줄 PERSONA_WALK_JSON={...} — 워크플로가 읽는다(.github/health/screen-finish.mjs persona_walk). 제목·id 만 낸다(개인정보 없음 · 페르소나는 지어낸 입력).
+const UNTAGGED_FOR = ['P1', 'P2', 'P4']
 function applyRules(r, personas, rulesDoc) {
   const year = new Date().getFullYear()
   const other = new RegExp(rulesDoc.other)
@@ -311,7 +314,9 @@ function applyRules(r, personas, rulesDoc) {
     }
   }
   const okHits = hits.filter(h => h.screen === 'ok')
-  return { ok: okHits.length === 0, rules: rulesDoc.rules.length, personas: personas.map(p => p.id),
+  // 대상 표지 없음 n/m(ℹ️ 셈만 · 판정 0) — 청년 1인 P1 · 신혼 2인 P2 · 고령 1인 P4(조사 회신 4318aaa7e155811996f9 의 셋)
+  const untagged = Object.fromEntries(personas.filter(p => UNTAGGED_FOR.includes(p.id)).map(p => [p.id, [(per[p.id].untagged || []).length, per[p.id].kept.length]]))
+  return { ok: okHits.length === 0, rules: rulesDoc.rules.length, personas: personas.map(p => p.id), untagged,
     kept: Object.fromEntries(personas.map(p => [p.id, per[p.id].kept.length])), hits, screen_ok: okHits.length, page_errors: r.meta.페이지_오류 }
 }
 

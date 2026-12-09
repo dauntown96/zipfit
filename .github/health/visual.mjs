@@ -22,6 +22,7 @@ import path from 'path'
 import zlib from 'zlib'
 import crypto from 'crypto'
 import { fileURLToPath } from 'url'
+import { scrubEntry, unscrubbed } from './visual-geo.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..', '..')
@@ -94,6 +95,8 @@ async function main () {
   } else {
     fixture = { _at: new Date().toISOString(), _samples: SAMPLES.map(s => s[0]), entries: {} }
   }
+  // 🔴 표지 없는 complex_geo 항목 = 거르지 않은 juso 좌표 — 그리기 전에 멈춘다(2026-12-09 · visual-geo.mjs).
+  if (MODE !== 'record' && unscrubbed(fixture).length) throw new Error('고정본에 거르지 않은 complex_geo 항목 ' + unscrubbed(fixture).length + '개 — node .github/health/visual-geo.mjs --fixture')
   const clock = new Date(fixture._at)
   const ids = new Set(SAMPLES.map(s => s[0]))
   const misses = [], pageErrors = []
@@ -122,6 +125,7 @@ async function main () {
             }
             const h = res.headers()
             e = fixture.entries[k] = { m: req.method(), u: u.replace(/^https:\/\/[^/]+/, ''), s: res.status() === 206 ? 200 : res.status(), t: h['content-type'] || 'application/json', b: body }
+            scrubEntry(e)   // 🔴 juso 좌표는 고정본에 담지 않는다 — complex_geo 응답은 가짜 좌표로(2026-12-09 · visual-geo.mjs)
           }
           return route.fulfill({ status: e.s, contentType: e.t, body: e.b })
         }
