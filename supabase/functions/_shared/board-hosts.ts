@@ -82,6 +82,9 @@ export const HOSTS: HostConf[] = [
     '/sb/sr/sr7150/selectAtchImage.do', '/sb/sr/sr7155/selectAtchImage.do',
     '/sr/sr7150/selectCtlgFileDown.do', '/sr/sr7155/selectCtlgFileDown.do'] },
   // ── 지방공사(MYHOME url 호스트 — 2026-10-13 전수 17 + 광주) ──
+  //   🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 4) — 「전수」는 그날 값이다. MYHOME 에 표 밖 호스트가 새로 들어오면
+  //   health-ops 「board_hosts_outside」 ℹ️ 가 이름을 찍는다(2026-12-09 auchome · cbdc · kohom).
+  //   🔴 2026-12-09 16:28 claude.ai 멈춤 — 충북·창원·군산 받기 길은 이용 범위 판정(공공누리 4유형 등) 전까지 열지 않는다(PR #1529 로 들어간 세 줄을 걷음).
   // 부산도시공사 — 해외 IP 에 403(2026-10-12) · 게시판 상세·받기 둘만.
   { host: 'www.bmc.busan.kr', paths: ['/board/download.do', '/board/view.do'], seoulOnly: true, probe: true,
     board: { viewPath: '/board/view.do', parser: 'bmc' } },

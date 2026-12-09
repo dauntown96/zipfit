@@ -32,6 +32,7 @@ const requireEnv = (key: string): string => {
 
 import { allowedPaths, startPathsOf, startPathReject, seoulOnlyHosts, probeHosts, extraCaOf } from '../_shared/board-hosts.ts'
 import { looksLikeHtml, isContentTypeHtml } from './sniff.ts'
+import { robotsRulesFrom, robotsAllows, pickDocLinks, isExecName, isExecHead, type RobotsVerdict } from './probe-pick.ts'
 import { ghImageKey, pickGhImageLabel, ghImageFileName } from './gh-image-name.ts'
 import { findEocd, parseCentralDirectory, refusalOf, dataOffsetFromLocalHeader, baseName, EOCD_TAIL_BYTES, type ZipEntry } from './zip.ts'
 import { secretEquals } from '../_shared/secret-eq.ts'
@@ -1091,7 +1092,6 @@ const handleResumable = async (
 const PROBE_HOSTS = probeHosts()
 const PROBE_TIMEOUT_MS = 20_000
 const PROBE_MAX_HTML = 3_000_000
-const PROBE_LINK_RE = /(?:href|onclick)\s*=\s*["']([^"']*(?:download|fileDown|FileDown|atchFile|getFile|file_down|filedown|downFile|FileDownload)[^"']*)["']/gi
 
 const probeFetch = async (start: URL, init: RequestInit = {}): Promise<{ res: Response; finalUrl: URL; hops: string[] } | string> => {
   let cur = start
@@ -1118,6 +1118,31 @@ const probeFetch = async (start: URL, init: RequestInit = {}): Promise<{ res: Re
   return `리다이렉트 ${MAX_REDIRECTS}회 초과`
 }
 
+// 🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 1) — 길을 부르기 전에 그 호스트 robots.txt 를 읽는다(한 번 · 같은 실행 안 캐시).
+//   막힌 길(상세 · 첨부)은 부르지 않는다 · 읽지 못하면(연결 실패 · 5xx · 리다이렉트 밖) 「미측정」 → 길 요청 0(안전 쪽).
+//   판정 칸 robots('허용' · '막힘' · '미측정')은 응답에 싣고 host_probe_tick 이 host_probe_log.robots 에 적는다.
+const robotsCache = new Map<string, { rules: ReturnType<typeof robotsRulesFrom>; at: number; note: string }>()
+const ROBOTS_TTL_MS = 6 * 3600_000
+const robotsFor = async (origin: URL) => {
+  const hit = robotsCache.get(origin.host)
+  if (hit && Date.now() - hit.at < ROBOTS_TTL_MS) return hit
+  let rules: ReturnType<typeof robotsRulesFrom> = null
+  let note = ''
+  const r = await probeFetch(new URL('/robots.txt', origin))
+  if (typeof r === 'string') note = r
+  else {
+    const ct = r.res.headers.get('content-type')
+    const { bytes } = r.res.body ? await readCapped(r.res.body, 500_000) : { bytes: new Uint8Array() }
+    rules = robotsRulesFrom(r.res.status, ct, bytes ? new TextDecoder('utf-8').decode(bytes) : '')
+    note = `robots.txt ${r.res.status}${rules && rules.length === 0 ? ' · 규칙 0' : ''}`
+  }
+  const v = { rules, at: Date.now(), note }
+  robotsCache.set(origin.host, v)
+  return v
+}
+const robotsVerdict = (rules: ReturnType<typeof robotsRulesFrom>, u: URL): RobotsVerdict =>
+  rules === null ? '미측정' : robotsAllows(rules, u.pathname + u.search) ? '허용' : '막힘'
+
 const hostProbe = async (target: string | null) => {
   let u: URL
   try { u = new URL(target ?? '') } catch { return { status: 400, body: { ok: false, error: 'url 이 없거나 읽지 못함' } } }
@@ -1130,21 +1155,26 @@ const hostProbe = async (target: string | null) => {
   }
   const region = Deno.env.get('SB_REGION') ?? '(없음)'
   const t0 = Date.now()
-  const d = await probeFetch(u)
+  const rb = await robotsFor(u)
+  const robots = robotsVerdict(rb.rules, u)
   // 추가 인증서를 쓰는 호스트면 그 클라이언트 상태('ok' · 'unsupported' · 'error: …') — 아니면 null(종전 응답과 같은 자리 하나 더).
   const caClient = () => extraCaOf(u.hostname) ? (caClientState.get(u.hostname) ?? 'unused') : null
-  if (typeof d === 'string') return { status: 200, body: { ok: true, host: u.hostname, region, ca_client: caClient(), detail: { error: d, elapsed_ms: Date.now() - t0 } } }
+  if (robots !== '허용') {
+    return { status: 200, body: { ok: true, host: u.hostname, region, ca_client: caClient(), robots, robots_note: rb.note, detail: { skipped: `robots ${robots} — 길 요청 0`, elapsed_ms: Date.now() - t0 } } }
+  }
+  const d = await probeFetch(u)
+  if (typeof d === 'string') return { status: 200, body: { ok: true, host: u.hostname, region, ca_client: caClient(), robots, detail: { error: d, elapsed_ms: Date.now() - t0 } } }
   const ct = d.res.headers.get('content-type')
   const { bytes } = d.res.body ? await readCapped(d.res.body, PROBE_MAX_HTML) : { bytes: new Uint8Array() }
   const charset = /euc-kr|ks_c_5601/i.test(ct ?? '') ? 'euc-kr' : 'utf-8'
   const html = bytes ? new TextDecoder(charset).decode(bytes) : ''
   const title = (html.match(/<title[^>]*>([^<]*)</i)?.[1] ?? '').trim().slice(0, 120)
-  const links = [...html.matchAll(PROBE_LINK_RE)].map(m => m[1].replace(/&amp;/g, '&'))
+  // 🔵 2026-12-09 다섯째 2 — 받기 꼴 링크 중 원문 파일 꼴(hwp · hwpx · pdf · zip 이름이 링크나 바로 앞에 있는 것)만 고른다 ·
+  //   실행 파일(exe · msi · dmg …) 이름은 받기 전에 거른다(probe-pick.ts). 종전은 「download」 꼴 첫 링크였다(세종 TeamViewerQS.exe).
+  const pick = pickDocLinks(html)
   const urlLinks: URL[] = []
-  let scriptN = 0
-  for (const l of links) {
-    if (/^javascript:/i.test(l) || l.includes('(')) { scriptN++; continue }
-    try { const x = new URL(l, d.finalUrl); if (x.hostname === d.finalUrl.hostname) urlLinks.push(x) } catch { /* 버린다 */ }
+  for (const l of pick.picked) {
+    try { const x = new URL(l.href, d.finalUrl); if (x.hostname === d.finalUrl.hostname) urlLinks.push(x) } catch { /* 버린다 */ }
   }
   const detail = {
     status: d.res.status, final_url: d.finalUrl.toString().slice(0, 200), redirect_hops: d.hops, content_type: ct,
@@ -1152,9 +1182,11 @@ const hostProbe = async (target: string | null) => {
     elapsed_ms: Date.now() - t0,
   }
   let file: Record<string, unknown> | null = null
-  if (urlLinks.length) {
-    const f = await probeFetch(urlLinks[0])
-    if (typeof f === 'string') file = { url: urlLinks[0].toString().slice(0, 200), error: f }
+  const fileUrl = urlLinks.find(x => robotsVerdict(rb.rules, x) === '허용') ?? null
+  if (urlLinks.length && !fileUrl) file = { url: urlLinks[0].toString().slice(0, 200), skipped: 'robots 막힘 — 첨부 요청 0' }
+  if (fileUrl) {
+    const f = await probeFetch(fileUrl)
+    if (typeof f === 'string') file = { url: fileUrl.toString().slice(0, 200), error: f }
     else {
       let head = new Uint8Array()
       if (f.res.body) {
@@ -1163,16 +1195,21 @@ const hostProbe = async (target: string | null) => {
         head = (value ?? new Uint8Array()).subarray(0, 8)
         await r.cancel()
       }
+      const cdName = filenameFromDisposition(f.res.headers.get('content-disposition'))
+      const exec = isExecHead(head) || isExecName(cdName)
       file = {
-        url: urlLinks[0].toString().slice(0, 200), status: f.res.status, content_type: f.res.headers.get('content-type'),
+        url: fileUrl.toString().slice(0, 200), status: f.res.status, content_type: f.res.headers.get('content-type'),
         content_disposition: f.res.headers.get('content-disposition') !== null,
-        head_hex: Array.from(head).map(b => b.toString(16).padStart(2, '0')).join(''),
+        // 실행 파일이면 머리도 싣지 않는다(첫 조각만 읽고 끊었다 — 저장 0).
+        head_hex: exec ? null : Array.from(head).map(b => b.toString(16).padStart(2, '0')).join(''),
+        ...(exec ? { exec_blocked: true } : {}),
       }
     }
   }
   return {
     status: 200,
-    body: { ok: true, host: u.hostname, region, ca_client: caClient(), detail, links: { url_same_host: urlLinks.length, script: scriptN, sample: urlLinks.slice(0, 3).map(x => x.toString().slice(0, 200)) }, file },
+    body: { ok: true, host: u.hostname, region, ca_client: caClient(), robots, detail,
+      links: { url_same_host: urlLinks.length, script: pick.script, exec_skipped: pick.exec_skipped, other_skipped: pick.other_skipped, sample: urlLinks.slice(0, 3).map(x => x.toString().slice(0, 200)) }, file },
   }
 }
 
@@ -1459,6 +1496,9 @@ const handleRequest = async (req: Request): Promise<Response> => {
 
   const firstReject = rejectReason(current) ?? startReject(current)
   if (firstReject) return json({ ok: false, error: firstReject }, 403)
+  // 🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 2) — 실행 파일(exe · msi · dmg …) 이름은 받기 전에 거른다(주소 · 리다이렉트 · Content-Disposition) ·
+  //   받은 바이트 머리가 MZ 면 돌려주지도 올리지도 않는다. 원문 첨부(hwp · pdf · zip · 그림)는 이 꼴이 아니다.
+  if (isExecName(current.pathname + current.search)) return json({ ok: false, error: `실행 파일 이름은 받지 않는다: ${current.hostname}${current.pathname}` }, 403)
   if (ROBOTS_DISALLOWED(current)) {
     const g = await lhFileGate(current, 'fetch', announcementId)
     if (!g.allow) return json(LH_GATE_BODY(current, g), lhGateStatus(g))
@@ -1481,7 +1521,7 @@ const handleRequest = async (req: Request): Promise<Response> => {
       await res.body?.cancel()
       // 상대 경로 Location도 있으므로 현재 URL 기준으로 푼다.
       const next = new URL(loc, current)
-      const why = rejectReason(next)
+      const why = rejectReason(next) ?? (isExecName(next.pathname + next.search) ? '실행 파일 이름' : null)
       if (why) {
         clearTimeout(timer)
         // 🔴 허용 호스트가 허용 밖으로 넘기려 한 경우다. 따라가지 않는다.
@@ -1512,6 +1552,7 @@ const handleRequest = async (req: Request): Promise<Response> => {
       return json({ ok: false, error: '응답이 없다' }, 502)
     }
     const whyType = typeReject(current, res.headers.get('content-type'))
+      ?? (isExecName(filenameFromDisposition(res.headers.get('content-disposition'))) ? '실행 파일 이름(Content-Disposition)은 받지 않는다' : null)
     if (whyType) {
       await res.body?.cancel()
       clearTimeout(timer)
@@ -1595,6 +1636,10 @@ const handleRequest = async (req: Request): Promise<Response> => {
       })
     }
 
+    if (isExecHead(bytes)) {
+      return json({ ...base, ok: false, uploaded: false, body_included: false, reason: 'executable',
+        detail: `실행 파일 머리(MZ · ${bytes.length}B)라 돌려주지도 올리지도 않는다`, elapsed_ms: Date.now() - started }, 422)
+    }
     const srcSha = await sha256Hex(bytes)
     const payload: Record<string, unknown> = {
       ...base,

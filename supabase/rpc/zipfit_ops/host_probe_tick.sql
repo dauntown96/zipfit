@@ -8,7 +8,9 @@ AS $function$
 --   (본문·제목·주소 글은 적지 않는다 — 공개 게시판이라도 값은 상태 수·머리 8바이트뿐) · 6시간 넘게 응답이 없으면 lost 로 닫는다.
 --   ② 오늘(KST) 첫 호출이면 쏜다: announcements.url 의 호스트마다(LH · SH · 마이홈 밖) 가장 최근 마감 공고 주소 하나로
 --   EF fetch-attachment ?mode=host_probe 를 한 번씩. EF 가 관측 대상(_shared/board-hosts.ts probe)이 아닌 호스트는 400 으로 돌려준다(셈 밖).
---   ③ 90일 지난 기록은 지운다. 하루 EF 호출 = 호스트 수(2026-11-21 21) · 바깥 요청 ≤ 호스트 × 2(상세 1 + 첨부 1).
+--   ③ 90일 지난 기록은 지운다. 하루 EF 호출 = 호스트 수(2026-11-21 21) · 바깥 요청 ≤ 호스트 × 3(robots 1 + 상세 1 + 첨부 1).
+-- 🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 1·2) — EF 가 길을 부르기 전에 robots.txt 를 읽고 막힌 길은 부르지 않는다.
+--   그 판정('허용' · '막힘' · '미측정')을 robots 칸에 · 건너뜀(detail_skipped · file_skipped)과 실행 파일 거름(file_exec_blocked)을 result 에 적는다.
 declare
   v_today date := (now() at time zone 'Asia/Seoul')::date;
   n_h int := 0; n_lost int := 0; n_f int := 0; n_del int := 0;
@@ -23,12 +25,15 @@ begin
   )
   update zipfit_ops.host_probe_log l
      set harvested_at = now(), http_status = x.status_code,
+         robots = case when x.j ->> 'robots' in ('허용', '막힘', '미측정') then x.j ->> 'robots' end,
          result = jsonb_strip_nulls(jsonb_build_object(
            'timed_out', x.timed_out, 'net_error', left(x.error_msg, 120),
            'ok', x.j -> 'ok', 'error', left(x.j ->> 'error', 160), 'region', x.j ->> 'region', 'ca_client', x.j ->> 'ca_client',
            'detail_status', x.j #> '{detail,status}', 'detail_error', left(x.j #>> '{detail,error}', 160),
            'elapsed_ms', x.j #> '{detail,elapsed_ms}', 'login_hint', x.j #> '{detail,login_hint}',
-           'file_status', x.j #> '{file,status}', 'file_error', left(x.j #>> '{file,error}', 160), 'file_head', x.j #>> '{file,head_hex}')),
+           'file_status', x.j #> '{file,status}', 'file_error', left(x.j #>> '{file,error}', 160), 'file_head', x.j #>> '{file,head_hex}',
+           'robots_note', left(x.j ->> 'robots_note', 120), 'detail_skipped', left(x.j #>> '{detail,skipped}', 120),
+           'file_skipped', left(x.j #>> '{file,skipped}', 120), 'file_exec_blocked', x.j #> '{file,exec_blocked}')),
          out_of_scope = (x.status_code = 400 and coalesce(x.j ->> 'error', '') like '관측 밖 호스트%')
     from x where x.id = l.id;
   get diagnostics n_h = row_count;

@@ -31,6 +31,9 @@ const ADDED = {
     'www.gmcc.co.kr': ['/board.es', '/boardDownload.es'],
     'www.gbdc.co.kr': ['/boardview/boardview.do', '/common/download.do'],
     'www.gndc.co.kr': ['/boardview/boardview.do', '/common/download.do'],
+    // 🔵 2026-11-17 GH 상세 「단지 관련 이미지 정보」 두 길(board-hosts.ts 그 줄) — 이 시험이 그때 함께 안 고쳐져 main 에서 ❌ 였다(2026-12-09 다섯째 묶음에서 맞춤).
+    'apply-cdn.gh.or.kr': [...OLD.ALLOWED['apply-cdn.gh.or.kr'], '/sb/sr/sr7150/selectAtchImage.do', '/sb/sr/sr7155/selectAtchImage.do',
+      '/sr/sr7150/selectCtlgFileDown.do', '/sr/sr7155/selectCtlgFileDown.do'],
   },
   BOARD_SOURCES: [
     { host: 'www.gmcc.co.kr', viewPath: '/board.es', parser: 'gmcc' },
@@ -41,6 +44,7 @@ const ADDED = {
   // 🔵 2026-11-04 — 광주는 해외 IP 를 끊는다(배포 뒤 실측 · 기본 지역 3/3 reset · 서울 3/3 200)
   SEOUL_ONLY: ['www.gmcc.co.kr'],
 }
+// 🔴 2026-12-09 16:28 claude.ai 멈춤 — 충북·창원·군산 받기 길은 이용 범위 판정 전까지 닫힌 채(PR #1529 로 들어간 세 줄을 걷음).
 
 const sortObj = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
 const byHost = a => [...a].sort((x, y) => x.host.localeCompare(y.host))
@@ -65,6 +69,20 @@ const cases = [
   ['첫 URL 거절 — 공고 상세 페이지', /^허용 경로 밖/.test(startPathReject(new URL('https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=1')) ?? ''), true],
   ['첫 URL 거절 — 경로 없음', /^허용 경로 밖/.test(startPathReject(new URL('https://apply.lh.or.kr/')) ?? ''), true],
   ['첫 URL 목록 없는 호스트는 그대로(GH)', startPathReject(new URL('https://apply-cdn.gh.or.kr/sr/sr7150/selectFileDown.do')), null],
+  // 🔴 2026-12-09 멈춤 — 세 호스트 받기는 닫힌 채인지(경로 접두 규칙 · 표에 없는 호스트는 undefined → 거절).
+  ...[
+    ['충북 받기 닫힘', 'https://www.cbdc.co.kr/zboard/printFileDown.do?atchFileId=A&fileSn=1', false],
+    ['충북 글 닫힘', 'https://www.cbdc.co.kr/zboard/read.do?pd_pkid=7801', false],
+    ['충북 robots 막힌 길 닫힘', 'https://www.cbdc.co.kr/cmm/fms/FileDown.do?atchFileId=A', false],
+    ['창원 받기 닫힘', 'https://www.changwon.go.kr/cwportal/cmsfile/download.do?idx=1', false],
+    ['창원 다른 게시판 닫힘', 'https://www.changwon.go.kr/cwportal/10310/10429/10431.web', false],
+    ['군산 받기 닫힘', 'https://www.gunsan.go.kr/_cms/board/eFileDownload/7/1/abc', false],
+    ['군산 첫 화면 닫힘', 'https://www.gunsan.go.kr/main/', false],
+    ['jbdc 그대로 닫힘', 'https://www.jbdc.co.kr/cmm/fms/FileDown.do', false],
+  ].map(([n, url, want]) => {
+    const u = new URL(url); const p = allowedPaths()[u.hostname]
+    return [`받기 허용 — ${n}`, p === null || (Array.isArray(p) && p.some(x => u.pathname.startsWith(x))), want]
+  }),
   ['첫 URL 목록 ⊂ 홉 허용 접두', Object.entries(startPathsOf()).every(([h, sp]) => sp.every(p => (allowedPaths()[h] ?? []).some(x => p.startsWith(x)))), true],
 ]
 let bad = 0
