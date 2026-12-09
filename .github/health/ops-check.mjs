@@ -562,6 +562,23 @@ try {
             and (select coalesce(sum(jsonb_array_length(g.attachment_urls)), 0) from kd g where g.k = rp.k and jsonb_typeof(g.attachment_urls) = 'array') = 0
             and not exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
                              where g.k = rp.k and public.analysis_status_done(aa.status))),
+      -- 🔵 2026-12-09(우편함 「코드·운영 — 12-09 넷째 묶음」 3 · 부산 21654) — 첨부 있음 · 미분석 · 대기열 밖 · 접수 중인 대표.
+      --    attach0_unanalyzed(첨부 0)와 dispatch_orphan(같은 회차 완료 분석 없음은 apply_end ≥ 오늘+3 만)이 둘 다 못 잡는 「마감 3일 안에 들어온 공고」가 여기 걸린다.
+      'attach_unqueued', (with lm as (select distinct on (l.linked_announcement_id) l.linked_announcement_id aid, announcement_dedup_key(lh.title) lh_key
+             from announcement_post_links l join announcements lh on lh.announcement_id = l.lh_announcement_id
+            where lh.title is not null and lh.hidden_from_listing is not true order by l.linked_announcement_id, l.lh_announcement_id),
+           kd as materialized (select a.announcement_id, a.attachment_urls, coalesce(lm.lh_key, announcement_dedup_key(a.title)) k
+             from announcements a left join lm on lm.aid = a.announcement_id where a.title is not null and a.hidden_from_listing is not true),
+           rp as materialized (select d.announcement_id, d.supply_org, d.apply_start, d.apply_end, kd.k
+             from get_announcements_deduped() d join kd using (announcement_id)
+            where d.apply_start <= (now() at time zone 'Asia/Seoul')::date and d.apply_end >= (now() at time zone 'Asia/Seoul')::date)
+         select coalesce(json_agg(json_build_object('id', rp.announcement_id, 'org', rp.supply_org, 'end', rp.apply_end,
+                  'win', rp.apply_end >= (now() at time zone 'Asia/Seoul')::date + 3) order by rp.apply_end, rp.announcement_id), '[]'::json) from rp
+          where (select coalesce(sum(jsonb_array_length(g.attachment_urls)), 0) from kd g where g.k = rp.k and jsonb_typeof(g.attachment_urls) = 'array') > 0
+            and not exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
+                             where g.k = rp.k and public.analysis_status_done(aa.status))
+            and not exists (select 1 from kd g join analysis_dispatch_queue q on q.announcement_id = g.announcement_id
+                             where g.k = rp.k and q.state in ('waiting', 'sent', 'claimed'))),
       -- 🔵 2026-12-01(우편함 「코드·운영 — 서른아홉째」 6 (가)·(나)) — ⓐ 상태 「완료」인데 pending_fields 에 「[판정대기]」로 시작하는 줄이 있고 「[판정완료]」로 시작하는 줄이 없는 분석
       --    (판정 대기가 남았는데 완료로 닫힌 꼴 — 분석 묶음 ⑦ 1) ⓑ MYHOME 열린 행 중 url 이 경로 없는 사이트 첫 화면(게시글 주소 0 — 안양 21629)인 행 · 공급기관별.
       'done_wait_left', (select coalesce(json_agg(a.announcement_id order by a.announcement_id), '[]'::json) from announcement_analysis a
@@ -806,6 +823,15 @@ try {
     add('attach0_unanalyzed', '첨부 0 · 미분석 열린 대표(접수 시작 14일 안) — 원문을 사람이 받아야 함', xs.length === 0 ? 'pass' : 'warn',
       xs.length ? `${xs.length}: ${xs.slice(0, 5).map(x => `${x.id}(${x.org ?? '기관 없음'} · ${x.start ?? '시작 모름'})`).join(', ')}` : 0,
       '0 — 대표 ∧ apply_end ≥ 오늘 ∧ (apply_start ≤ 오늘+14 ∨ NULL) ∧ 같은 묶음(링크 키 포함) 첨부 0 ∧ 완료 계열 분석 0 · 넘으면 ⚠️ 경고만(이슈를 열지 않는다 — 발송기가 집지 못하는 공고를 알리는 자리)')
+  }
+  // ⑧-2a′ 첨부 있음 · 미분석 · 대기열 밖 · 접수 중(2026-12-09 · 우편함 「코드·운영 — 12-09 넷째 묶음」 3) — 발송기 후보 창은 ⑨ 5-2 분모 「apply_end ≥ 오늘+3」이라
+  //    마감 3일 안에 들어온 공고(부산 21654 청년 매입 — 12-09 들어옴 · 12-09~12-11 접수)는 처음부터 후보가 아니고 dispatch_orphan 도 같은 창이라 조용했다.
+  //    🔴 ⚠️ 경고만(이슈를 열지 않는다 · gate.mjs HARD 밖) — 창은 규칙이다(접수 끝 전에 분석이 화면에 닿기 어렵다). 값의 「창 밖」 표지가 그 갈래다.
+  {
+    const xs = d.attach_unqueued || []
+    add('attach_unqueued', '첨부 있음 · 미분석 · 대기열 밖 · 접수 중인 대표', xs.length === 0 ? 'pass' : 'warn',
+      xs.length ? `${xs.length}: ${xs.slice(0, 5).map(x => `${x.id}(${x.org ?? '기관 없음'} · ~${x.end}${x.win ? '' : ' · 창 밖'})`).join(', ')}` : 0,
+      '0 — 대표 ∧ apply_start ≤ 오늘 ≤ apply_end ∧ 같은 묶음(링크 키 포함) 첨부 > 0 ∧ 완료 계열 분석 0 ∧ 묶음 구성원 대기열 waiting·sent·claimed 0 · 「창 밖」 = apply_end < 오늘+3(발송기 후보 창 밖) · 넘으면 ⚠️ 경고만(이슈를 열지 않는다)')
   }
   // ⑧-2a′ (2026-12-01 서른아홉째 6) — 완료인데 판정대기 줄만 남은 분석(⚠️ · 이슈 없음) · MYHOME 첫 화면 url 열린 행(ℹ️ · 30일 새 묶음 2 넘으면 ⚠️ — 안양 POST 받기 길 재검토 트리거).
   {
