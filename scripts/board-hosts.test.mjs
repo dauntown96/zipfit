@@ -44,23 +44,14 @@ const ADDED = {
   // 🔵 2026-11-04 — 광주는 해외 IP 를 끊는다(배포 뒤 실측 · 기본 지역 3/3 reset · 서울 3/3 200)
   SEOUL_ONLY: ['www.gmcc.co.kr'],
 }
-// 🔵 2026-12-09(다섯째 묶음 3) — 받기 길 셋(경로 접두만 · 파서 없음) · 충북은 관측 대상에도 새로 든다.
-const ADDED_1209 = {
-  ALLOWED: {
-    'www.cbdc.co.kr': ['/zboard/read.do', '/zboard/printFileDown.do'],
-    'www.changwon.go.kr': ['/cwportal/10310/10429/10430.web', '/cwportal/cmsfile/download.do'],
-    'www.gunsan.go.kr': ['/main/m140/view/', '/_cms/board/eFileDownload/'],
-  },
-  SEOUL_ONLY: ['www.changwon.go.kr', 'www.gunsan.go.kr'],
-  PROBE_HOSTS: ['www.cbdc.co.kr'],
-}
+// 🔴 2026-12-09 16:28 claude.ai 멈춤 — 충북·창원·군산 받기 길은 이용 범위 판정 전까지 닫힌 채(PR #1529 로 들어간 세 줄을 걷음).
 
 const sortObj = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
 const byHost = a => [...a].sort((x, y) => x.host.localeCompare(y.host))
 const cases = [
-  ['ALLOWED = 종전 + 더한 셋 + 12-09 셋', sortObj(allowedPaths()), sortObj({ ...OLD.ALLOWED, ...ADDED.ALLOWED, ...ADDED_1209.ALLOWED })],
-  ['SEOUL_ONLY = 종전 + 광주 + 창원·군산', [...seoulOnlyHosts()].sort(), [...OLD.SEOUL_ONLY, ...ADDED.SEOUL_ONLY, ...ADDED_1209.SEOUL_ONLY].sort()],
-  ['PROBE_HOSTS = 종전 18 + 충북', [...probeHosts()].sort(), [...OLD.PROBE_HOSTS, ...ADDED_1209.PROBE_HOSTS].sort()],
+  ['ALLOWED = 종전 + 더한 셋', sortObj(allowedPaths()), sortObj({ ...OLD.ALLOWED, ...ADDED.ALLOWED })],
+  ['SEOUL_ONLY = 종전 + 광주', [...seoulOnlyHosts()].sort(), [...OLD.SEOUL_ONLY, ...ADDED.SEOUL_ONLY].sort()],
+  ['PROBE_HOSTS 같음(18)', [...probeHosts()].sort(), [...OLD.PROBE_HOSTS].sort()],
   ['BOARD_SOURCES = 종전 + 더한 셋', byHost(boardSourceList()), byHost([...OLD.BOARD_SOURCES, ...ADDED.BOARD_SOURCES])],
   ['추가 인증서는 광주 한 호스트만', HOSTS.filter(h => h.extraCaPem).map(h => h.host), ADDED.EXTRA_CA],
   ['추가 인증서 PEM 한 장', (extraCaOf('www.gmcc.co.kr') ?? '').match(/BEGIN CERTIFICATE/g)?.length ?? 0, 1],
@@ -78,14 +69,14 @@ const cases = [
   ['첫 URL 거절 — 공고 상세 페이지', /^허용 경로 밖/.test(startPathReject(new URL('https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=1')) ?? ''), true],
   ['첫 URL 거절 — 경로 없음', /^허용 경로 밖/.test(startPathReject(new URL('https://apply.lh.or.kr/')) ?? ''), true],
   ['첫 URL 목록 없는 호스트는 그대로(GH)', startPathReject(new URL('https://apply-cdn.gh.or.kr/sr/sr7150/selectFileDown.do')), null],
-  // 🔵 2026-12-09 — 받기 허용(경로 접두만): 연 길은 통과 · 같은 호스트 다른 길은 거절(rejectReason 과 같은 접두 규칙).
+  // 🔴 2026-12-09 멈춤 — 세 호스트 받기는 닫힌 채인지(경로 접두 규칙 · 표에 없는 호스트는 undefined → 거절).
   ...[
-    ['충북 받기', 'https://www.cbdc.co.kr/zboard/printFileDown.do?atchFileId=A&fileSn=1', true],
-    ['충북 글', 'https://www.cbdc.co.kr/zboard/read.do?pd_pkid=7801', true],
+    ['충북 받기 닫힘', 'https://www.cbdc.co.kr/zboard/printFileDown.do?atchFileId=A&fileSn=1', false],
+    ['충북 글 닫힘', 'https://www.cbdc.co.kr/zboard/read.do?pd_pkid=7801', false],
     ['충북 robots 막힌 길 닫힘', 'https://www.cbdc.co.kr/cmm/fms/FileDown.do?atchFileId=A', false],
-    ['창원 받기', 'https://www.changwon.go.kr/cwportal/cmsfile/download.do?idx=1', true],
+    ['창원 받기 닫힘', 'https://www.changwon.go.kr/cwportal/cmsfile/download.do?idx=1', false],
     ['창원 다른 게시판 닫힘', 'https://www.changwon.go.kr/cwportal/10310/10429/10431.web', false],
-    ['군산 받기', 'https://www.gunsan.go.kr/_cms/board/eFileDownload/7/1/abc', true],
+    ['군산 받기 닫힘', 'https://www.gunsan.go.kr/_cms/board/eFileDownload/7/1/abc', false],
     ['군산 첫 화면 닫힘', 'https://www.gunsan.go.kr/main/', false],
     ['jbdc 그대로 닫힘', 'https://www.jbdc.co.kr/cmm/fms/FileDown.do', false],
   ].map(([n, url, want]) => {
