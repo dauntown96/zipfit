@@ -2161,6 +2161,32 @@ try {
   add('table_cells_fill', '정책 행 원문 표 격자 칸(table_cells) 채움 · 불변식 어긋남(셈)', 'info', '셈 불능: ' + String(e).slice(0, 160), 'announcement_policies.table_cells · table_cells_problems() 를 읽는다(적용 전이면 없음 · 실패면 ℹ️)')
 }
 
+// [birth_income_empty] 출산 소득 가산 문장 있는데 출산 소득 칸 빈 자격 행(2026-12-09 · 우편함 「코드·운영 — 12-09 여섯째 묶음」 1 · 분석 6차 회신 ⑦).
+//    조건 = vr(객체)의 키 하나가 「자산」을 품지 않고 그 값에 「출산자녀 … N%(p) 가산」 꼴 ∧ income_pct 있음 ∧ income_pct_birth1 빔.
+//    화면(zfLimitsFor)은 숫자 칸만 읽어 출산자녀 가구의 소득 한도가 기준 % 로 떨어진다(분석 6차가 같은 꼴 19행을 채움).
+//    예외(BIRTH_INCOME_EXCEPT) = 원문이 그 열에 출산 가산을 붙이지 않는 행 — 분석이 원문으로 확인해 비운 행만 id 로 적는다(추측으로 넓히지 않는다).
+//    6차가 비운 7행 중 나머지 6(…21130 2 · …21063 · …21069 2 · …21101)은 income_pct 빔 또는 가산 문장 없음(원문 소득 기준 적용 배제)이라 조건에 안 든다.
+//    ℹ️ 셈만(판정 0 · HARD 밖) — 2026-12-09 첫 값이 0 이 아니어서(6차가 본 키 둘 밖 키에 같은 문장) 불변식·⚠️ 로 올리지 않았다. 분석이 채워 0 이 되면 올린다.
+const BIRTH_INCOME_EXCEPT = {
+  '41c4f106-ccea-47ac-b1a5-d8a8becff230': '…20655 정관7 완화 150% 열 — 원문 완화 금액은 가산 없이 150% 그대로(분석 6차 · 스킬 v11.4)',
+}
+try {
+  const rows = await sqlRead(`select ec.id::text id, ec.announcement_id a, (a.apply_end >= (now() at time zone 'Asia/Seoul')::date) open
+      from public.eligibility_criteria ec left join public.announcements a on a.announcement_id = ec.announcement_id
+     where ec.income_pct is not null and ec.income_pct_birth1 is null and jsonb_typeof(ec.verification_requirements) = 'object'
+       and exists (select 1 from jsonb_each(ec.verification_requirements) kv
+                    where kv.key !~ '자산' and kv.value::text ~ '출산자녀[^"]{0,60}[0-9]+ ?%p? ?가산')`)
+  const hit = rows.filter(r => !BIRTH_INCOME_EXCEPT[r.id])
+  const anns = [...new Set(hit.map(r => r.a))]
+  const openAnns = [...new Set(hit.filter(r => r.open).map(r => r.a))]
+  add('birth_income_empty', '출산 소득 가산 문장 있는데 출산 소득 칸(income_pct_birth1) 빈 자격 행(셈)', 'info',
+    `${hit.length}행 · ${anns.length}공고(열린 ${openAnns.length}) · 예외 ${rows.length - hit.length}` +
+      (hit.length ? ': ' + (openAnns.length ? '열린 ' + openAnns.slice(0, 5).join(', ') + ' · ' : '') + anns.filter(a => !openAnns.includes(a)).slice(0, 5).join(', ') : ''),
+    'ℹ️ 셈만 — vr 키(「자산」 아닌 키) 값에 「출산자녀 … N%(p) 가산」 ∧ income_pct 있음 ∧ income_pct_birth1 빔 · 예외 = 원문이 가산을 붙이지 않는다고 분석이 확인한 행 id(ops-check.mjs BIRTH_INCOME_EXCEPT) · 값에 공고 id(열린 먼저 · 최대 5+5)')
+} catch (e) {
+  add('birth_income_empty', '출산 소득 가산 문장 있는데 출산 소득 칸(income_pct_birth1) 빈 자격 행(셈)', 'info', '셈 불능: ' + String(e).slice(0, 160), 'eligibility_criteria.verification_requirements · income_pct · income_pct_birth1 를 읽는다')
+}
+
 // [unit_policy_dangling] · [unit_state_null_done] 세대 목록 상태(2026-12-07 · 우편함 「코드·운영 — 세대 목록 상태 자동 채움 …」 3) — ℹ️ 셈만(판정 0 · HARD 밖).
 //    dangling = announcements.unit_list_policy_id · unit_fixed_policy_id 가 없는 정책 행을 가리키는 행(외래 키 없음 — 재분석이 정책 행을 지우고 다시 쓰면 생긴다).
 //    null_done = 자기 분석이 완료 계열(analysis_status_done 소급 포함)인데 unit_list_state NULL 인 행(규칙에 안 걸림 또는 채움 전).
