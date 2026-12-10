@@ -2212,6 +2212,8 @@ try {
 //    ℹ️ 셈만(판정 0 · HARD 밖) — 2026-12-09 첫 값이 0 이 아니어서(6차가 본 키 둘 밖 키에 같은 문장) 불변식·⚠️ 로 올리지 않았다. 분석이 채워 0 이 되면 올린다.
 const BIRTH_INCOME_EXCEPT = {
   '41c4f106-ccea-47ac-b1a5-d8a8becff230': '…20655 정관7 완화 150% 열 — 원문 완화 금액은 가산 없이 150% 그대로(분석 6차 · 스킬 v11.4)',
+  '2c42d838-2f71-4a72-b06f-e723c208ae5b': '…19307 완화 150% 열 — 원문에 가산 문장 없음(분석 9차 회신·검증 할 일 2)',
+  '9d941e1d-be31-4216-9d6d-73c42c93b640': '…20730 완화 150% 열 — 원문에 가산 문장 없음(분석 9차 회신·검증 할 일 2)',
 }
 try {
   const rows = await sqlRead(`select ec.id::text id, ec.announcement_id a, (a.apply_end >= (now() at time zone 'Asia/Seoul')::date) open
