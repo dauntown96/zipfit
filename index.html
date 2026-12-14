@@ -14153,6 +14153,11 @@ function renderExtraNoteHtml(note, ctx){
     // 🔵 2026-11-10(12월 재편 A·B 1차 ①) — 머리만 표준 머리로 · 원문 조각은 title.
     const std = zfNoteHeadStd(orig), seg = std.text;
     const tt = std.topic ? ` title="${zfAttr('원문: ' + orig)}"` : '';
+    // 🔵 2026-12-14(우편함 「표시층 — 다운님 실사용 피드백 ⑤」 · 다운님 승인 13:41) — 「라벨: 값 · 라벨: 값 …」 꼴은 조각마다 알약 하나(조각이 모두 라벨:값이고 각각 짧을 때).
+    //    전체 길이로 가르면 같은 꼴이 갈렸다 — 「모집호수 계: 4 · 입주자: 0 · 예비자: 4」(27자) 알약 / 「…계: 14 · … · 예비자: 13」(29자) 평문(GH_929 ↔ GH_930).
+    const dots = seg.split(/\s+·\s+/);
+    if(dots.length >= 2 && dots.every(x => /^[^:]+:\s*\S/.test(x) && x.length <= HU_NOTE_INLINE_MAX && !/보증금\s*[\d,]/.test(x)))
+      return dots.map(x => `<span class="chip hu-note-badge"${tt}>${escapeHtml(x.replace(/^([^:]+):\s*/, '$1: '))}</span>`).join('');
     const m = seg.match(/^([^:]+):\s*(.+)$/);
     if(m){
       const label = m[1].trim();
@@ -15575,6 +15580,7 @@ function zfChkDocs(sel){
 // 🔵 2026-12-09(판 C ② 병합 · 백로그 3db8 · 3f88111893) — 저장한 공고가 없을 때 document_templates(공고 원문에서 모은 서류 이름 · anon 읽기 — 이미 열린 표)를
 //    「유형별 표준 제출서류」로: 표준 모집만 · 유형 → 요건 단계(필수·조건부·해당자만·현장방문 — 원문 값 그대로) → 서류 이름(겹침 지움). 지어 바꾸는 글자 0.
 //    요청 1건(세션 한 번) · 실패하면 종전 빈 화면 그대로.
+//    🔵 2026-12-14(우편함 「표시층 — 다운님 실사용 피드백 ⑥」 · 다운님 승인 13:41) — 첫 유형도 접힌 채 · 「N가지」는 단계 사이 겹친 서류 이름을 한 번만 센 수(국민임대 13 → 9).
 let zfStdDocsP = null;
 function zfStdDocs(host){
   if(!zfStdDocsP) zfStdDocsP = fetch(`${SUPABASE_URL}/rest/v1/document_templates?select=doc_category,housing_type,requirement_level&recruitment_mode=eq.${encodeURIComponent('표준')}&housing_type=not.is.null&order=id`, {
@@ -15587,7 +15593,7 @@ function zfStdDocs(host){
       if(!T.has(t)) T.set(t, new Map()); const L = T.get(t); if(!L.has(l)) L.set(l, new Set()); L.get(l).add(d); });
     const box = document.createElement('section'); box.className = 'zf-stddocs';
     box.innerHTML = `<p class="slabel">📋 ${escapeHtml([...T.keys()].join('·'))} 표준 제출서류</p><p class="zf-doc-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:8px 10px;margin:0 0 10px">지난 공고 원문에서 모은 서류 이름이에요 — 공고마다 달라요 · 공고를 저장하면 그 공고 원문의 서류를 보여 드려요</p>`
-      + [...T].map(([t, L], i) => `<details class="zf-stddoc"${i === 0 ? ' open' : ''}><summary>${escapeHtml(t)} <small>${[...L.values()].reduce((a, x) => a + x.size, 0)}가지</small></summary>`
+      + [...T].map(([t, L], i) => `<details class="zf-stddoc"><summary>${escapeHtml(t)} <small>${new Set([...L.values()].flatMap(x => [...x])).size}가지</small></summary>`
         + [...L].map(([l, D]) => `<p class="zf-stddoc-l">${escapeHtml(l)}</p><ul class="checklist">${[...D].map(d => `<li><span class="cicon creq" aria-hidden="true">✓</span><span>${escapeHtml(d)}</span></li>`).join('')}</ul>`).join('') + `</details>`).join('');
     host.appendChild(box);
   });
