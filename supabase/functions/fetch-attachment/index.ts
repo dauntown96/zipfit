@@ -134,6 +134,13 @@ const MAX_SOURCE_BYTES = 6_000_000
 // 자동(fetch 기본값)으로 두면 허용 호스트가 허용 밖으로 넘겨줄 때
 // 허용목록이 통째로 무력해진다. 매 홉마다 다시 검사한다.
 const MAX_REDIRECTS = 3
+// 🔵 2026-12-14(우편함 「코드·운영 — 하남 세대 · GH 첨부 · 선정방식 두 값」 2) — GH(apply-cdn.gh.or.kr) 원본 받기(selectCtlgFileDown · selectFileDown)가
+//   가끔 error.html 로 넘긴다(GH_929 위치도 · GH_930 배치도·위치도 — 2026-12-13 17:01~17:19 KST · board_file_fetch_log 3행 「리다이렉트가 허용목록을 벗어난다」).
+//   같은 주소가 12-14 에 바로 받아졌다(1,266,208B PNG) — 일시 장애다. 요청서 안(selectAtchImage 로 갈아타기)은 rcritNmtm(공고 페이지마다 다른 회차 번호)이
+//   없으면 GH 가 HTML 오류 쪽(1,298B)을 줘서 이 함수 혼자서는 못 짓는다 → 같은 주소를 잠깐 쉬고 한 번만 다시 부른다(되풀이 0).
+const GH_RETRY_WAIT_MS = 1500
+const isGhErrorPage = (from: URL, next: URL): boolean =>
+  from.hostname === 'apply-cdn.gh.or.kr' && /\/select(Ctlg)?FileDown\.do$/i.test(from.pathname) && /\/error\.html?$/i.test(next.pathname)
 const FETCH_TIMEOUT_MS = 60_000
 const DRIVE_TIMEOUT_MS = 120_000
 
@@ -1585,6 +1592,8 @@ const handleRequest = async (req: Request): Promise<Response> => {
   const timer = setTimeout(() => ac.abort(), wantResumable ? RESUMABLE_TIMEOUT_MS : FETCH_TIMEOUT_MS)
   // 어디를 거쳐 왔는지 남긴다. 리다이렉트가 실제로 일어나는지 이 값으로 안다.
   const hops: string[] = []
+  // 🔵 2026-12-14(코드·운영 — GH 첨부 error.html) — GH 받기가 error.html 로 넘겨질 때 같은 주소를 한 번만 다시 부른다(아래 isGhErrorPage).
+  let ghRetried = false
 
   try {
     let res: Response | null = null
@@ -1596,6 +1605,26 @@ const handleRequest = async (req: Request): Promise<Response> => {
       await res.body?.cancel()
       // 상대 경로 Location도 있으므로 현재 URL 기준으로 푼다.
       const next = new URL(loc, current)
+      if (isGhErrorPage(current, next)) {
+        // 그 받기 한 번 = 기록 행 한 줄(결과 gh_error_page) · 재시도는 새 기록 행 · 두 번째도 error.html 이면 502 gh_error_page(그 행에 남는다).
+        const logId = boardGateOf.get(req)
+        if (logId != null) {
+          try { await rpcPost('board_file_gate_done', { p_log_id: logId, p_outcome: 'gh_error_page' }) } catch { /* 기록 실패는 받기를 바꾸지 않는다 */ }
+          boardGateOf.delete(req)
+        }
+        if (ghRetried) {
+          clearTimeout(timer)
+          return json({ ok: false, reason: 'gh_error_page', error: `GH 가 받기를 error.html 로 넘겼다(같은 주소 재시도 한 번 뒤에도) — ${next.toString()}`, redirect_hops: hops, gh_retried: true }, 502)
+        }
+        ghRetried = true
+        hops.push(`(gh error.html → ${GH_RETRY_WAIT_MS}ms 뒤 같은 주소 다시) ${next.toString()}`)
+        await new Promise((r) => setTimeout(r, GH_RETRY_WAIT_MS))
+        const g = await boardFileGate(current, robotsNote?.robots ?? 'unknown', announcementId)
+        if (!g.allow) { clearTimeout(timer); return json({ ...BOARD_GATE_BODY(current, g), redirect_hops: hops }, g.wait_ms ? 429 : 423) }
+        if (g.log_id != null) boardGateOf.set(req, g.log_id)
+        i -= 1   // 재시도는 리다이렉트 횟수에 세지 않는다(ghRetried 로 한 번뿐)
+        continue
+      }
       const why = rejectReason(next) ?? (isExecName(next.pathname + next.search) ? '실행 파일 이름' : null)
       if (why) {
         clearTimeout(timer)
