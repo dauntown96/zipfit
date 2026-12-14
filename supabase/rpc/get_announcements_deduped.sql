@@ -116,6 +116,9 @@ best_location AS (
     (precise_address IS NULL),
     (sigungu_nm IS NULL),
     (sido_nm IS NULL),
+    -- 🔵 2026-12-14(우편함 「코드·운영 — 집계 셋 원공고 키 …」 · 백로그 4368aaa7e15581c996d5) — 정정 전 원공고(MYHOME before_pblanc_id 로 가리켜진 행)를 뒤로.
+    --   원공고 id 가 정정본보다 큰 쌍이 62/62라 created_at·id 꼬리키로는 원공고가 이길 수 있다(winner · get_announcement_blocks 와 같은 키).
+    CASE WHEN own_pblanc_id IN (SELECT pblanc_id FROM superseded_pblanc_ids) THEN 1 ELSE 0 END,
     created_at DESC,
     -- 🔴 2026-09-21 — 결정적 꼬리키. 같은 dedup_key 안에 created_at 까지 같은 행이 실재해
     --   (양산 21282_* · 21283_*) 대표 주소가 물리적 행 순서로 갈렸다. 실측: 주소가 서로 다른
@@ -285,16 +288,17 @@ winner AS (
 --   (건물명이 2종 이상인 146그룹 중 id DESC 142 · id ASC 29).
 -- 🔵 2026-09-30 — 붙은 공고문(linked_in)의 일정은 LH 카드 일정의 폴백으로 쓰지 않는다 — 공고문마다 일정이 다르다(아산 신창·인주 ↔ 탕정2).
 --   공고문별 접수기간은 화면이 링크 표로 따로 받는다.
+-- 🔵 2026-12-14 — 같은 회차 형제 중 정정 전 원공고(MYHOME)는 뒤로(best_location 과 같은 키 · 백로그 4368aaa7e15581c996d5).
 best_schedule AS (
   SELECT b.dedup_key,
-    (array_agg(b.apply_start ORDER BY b.created_at DESC, b.id DESC) FILTER (WHERE b.apply_start IS NOT NULL AND NOT b.linked_in))[1] AS best_apply_start,
-    (array_agg(b.doc_submit_announce_date ORDER BY b.created_at DESC, b.id DESC) FILTER (WHERE b.doc_submit_announce_date IS NOT NULL AND NOT b.linked_in))[1] AS best_doc_submit_announce_date,
-    (array_agg(b.doc_submit_start ORDER BY b.created_at DESC, b.id DESC) FILTER (WHERE b.doc_submit_start IS NOT NULL AND NOT b.linked_in))[1] AS best_doc_submit_start,
-    (array_agg(b.doc_submit_end ORDER BY b.created_at DESC, b.id DESC) FILTER (WHERE b.doc_submit_end IS NOT NULL AND NOT b.linked_in))[1] AS best_doc_submit_end,
-    (array_agg(b.winner_announce_date ORDER BY b.created_at DESC, b.id DESC) FILTER (WHERE b.winner_announce_date IS NOT NULL AND NOT b.linked_in))[1] AS best_winner_announce_date,
-    (array_agg(b.contract_start ORDER BY b.created_at DESC, b.id DESC) FILTER (WHERE b.contract_start IS NOT NULL AND NOT b.linked_in))[1] AS best_contract_start,
-    (array_agg(b.contract_end ORDER BY b.created_at DESC, b.id DESC) FILTER (WHERE b.contract_end IS NOT NULL AND NOT b.linked_in))[1] AS best_contract_end,
-    (array_agg(b.building_name ORDER BY b.created_at DESC, b.id DESC) FILTER (WHERE b.building_name IS NOT NULL AND NOT b.linked_in))[1] AS best_building_name
+    (array_agg(b.apply_start ORDER BY CASE WHEN b.own_pblanc_id IN (SELECT pblanc_id FROM superseded_pblanc_ids) THEN 1 ELSE 0 END, b.created_at DESC, b.id DESC) FILTER (WHERE b.apply_start IS NOT NULL AND NOT b.linked_in))[1] AS best_apply_start,
+    (array_agg(b.doc_submit_announce_date ORDER BY CASE WHEN b.own_pblanc_id IN (SELECT pblanc_id FROM superseded_pblanc_ids) THEN 1 ELSE 0 END, b.created_at DESC, b.id DESC) FILTER (WHERE b.doc_submit_announce_date IS NOT NULL AND NOT b.linked_in))[1] AS best_doc_submit_announce_date,
+    (array_agg(b.doc_submit_start ORDER BY CASE WHEN b.own_pblanc_id IN (SELECT pblanc_id FROM superseded_pblanc_ids) THEN 1 ELSE 0 END, b.created_at DESC, b.id DESC) FILTER (WHERE b.doc_submit_start IS NOT NULL AND NOT b.linked_in))[1] AS best_doc_submit_start,
+    (array_agg(b.doc_submit_end ORDER BY CASE WHEN b.own_pblanc_id IN (SELECT pblanc_id FROM superseded_pblanc_ids) THEN 1 ELSE 0 END, b.created_at DESC, b.id DESC) FILTER (WHERE b.doc_submit_end IS NOT NULL AND NOT b.linked_in))[1] AS best_doc_submit_end,
+    (array_agg(b.winner_announce_date ORDER BY CASE WHEN b.own_pblanc_id IN (SELECT pblanc_id FROM superseded_pblanc_ids) THEN 1 ELSE 0 END, b.created_at DESC, b.id DESC) FILTER (WHERE b.winner_announce_date IS NOT NULL AND NOT b.linked_in))[1] AS best_winner_announce_date,
+    (array_agg(b.contract_start ORDER BY CASE WHEN b.own_pblanc_id IN (SELECT pblanc_id FROM superseded_pblanc_ids) THEN 1 ELSE 0 END, b.created_at DESC, b.id DESC) FILTER (WHERE b.contract_start IS NOT NULL AND NOT b.linked_in))[1] AS best_contract_start,
+    (array_agg(b.contract_end ORDER BY CASE WHEN b.own_pblanc_id IN (SELECT pblanc_id FROM superseded_pblanc_ids) THEN 1 ELSE 0 END, b.created_at DESC, b.id DESC) FILTER (WHERE b.contract_end IS NOT NULL AND NOT b.linked_in))[1] AS best_contract_end,
+    (array_agg(b.building_name ORDER BY CASE WHEN b.own_pblanc_id IN (SELECT pblanc_id FROM superseded_pblanc_ids) THEN 1 ELSE 0 END, b.created_at DESC, b.id DESC) FILTER (WHERE b.building_name IS NOT NULL AND NOT b.linked_in))[1] AS best_building_name
   FROM base b
   JOIN winner w ON w.dedup_key = b.dedup_key
   WHERE b.announcement_id = w.announcement_id
