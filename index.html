@@ -8949,7 +8949,7 @@ async function diagnose(){
     const entryLabels = eligibleEntries.map(c => {
       const sf = sfLabelOf(c);
       const t = zfClassifyText(String(c.housing_type || ''));
-      const go = t !== '기타' && !openTypeSeen.has(t) ? (openTypeSeen.add(t), ` <button type="button" class="zf-open-n" data-zf-open-type="${zfAttr(t)}" onclick="zfGoTypeChip(this.dataset.zfOpenType)" hidden></button>`) : '';
+      const go = t !== '기타' && !openTypeSeen.has(t) ? (openTypeSeen.add(t), ` <button type="button" class="zf-open-n" data-zf-open-type="${zfAttr(t)}" onclick="zfGoTypeChip(this.dataset.zfOpenType, this.dataset.zfOpenRegion)" hidden></button>`) : '';
       return `· ${escapeHtml(c.housing_type)}${sf}${go}`;
     }).join(' ');
     // 자동차를 축에 적는 조건: 실제로 입력했고, 목록의 모든 행에 한도가 있어 정말로 판정된 경우.
@@ -9022,17 +9022,26 @@ async function zfFillOpenTypeCounts(host){
   let rows = zfNoticeAll;
   if(!rows){ try{ rows = zfMapNoticeRows(await zfFetchAllNoticeRows()); }catch(e){ return; } }
   const open = zfOpenNotices(rows);
-  bs.forEach(b => { const t = b.dataset.zfOpenType, n = open.filter(x => classifyNoticeType(x['공급유형'], x['공고명']) === t).length;
-    if(!n || !b.isConnected) return; b.textContent = `지금 열린 공고 ${n.toLocaleString()}건 →`; b.hidden = false; });
+  // 🔵 2026-12-14(💡 「진단 F6에 진단 지역」 · 다운님 12:03 승인) — 희망 지역(selectedRegions — 저장 조건 또는 2단계에서 고른 값)이 하나면
+  //    그 지역으로 센다(공고 탭 지역 칩과 같은 규칙 zfInRegions · 새 조회 0) · 단추를 누르면 그 지역 칩도 함께 고른다.
+  //    공고 탭 지역 칩은 하나만 고르므로 둘 이상이면 종전대로 전국 수(누른 뒤 보이는 수와 어긋나지 않게).
+  const rg = zfDiagRegion();
+  bs.forEach(b => { const t = b.dataset.zfOpenType, ofT = open.filter(x => classifyNoticeType(x['공급유형'], x['공고명']) === t);
+    const nr = rg ? ofT.filter(x => zfInRegions(x, [rg])).length : 0, useR = !!(rg && nr);
+    const n = useR ? nr : ofT.length;
+    if(!n || !b.isConnected) return; b.textContent = useR ? `${rg} 열린 공고 ${n.toLocaleString()}건 →` : `${rg ? '전국' : '지금'} 열린 공고 ${n.toLocaleString()}건 →`;   // 지역에 0건이면 「전국」으로 범위를 밝힌다
+    if(useR) b.dataset.zfOpenRegion = rg; else delete b.dataset.zfOpenRegion; b.hidden = false; });
 }
 // 공고 탭으로 가서 그 유형 칩 하나만 — 다른 칩·검색을 걷고 「신청할 수 없는 공고 숨기기」를 켠다(위 수와 같은 모수).
-async function zfGoTypeChip(t){
+function zfDiagRegion(){ const rs = [...(typeof selectedRegions !== 'undefined' ? selectedRegions : [])].filter(Boolean); return rs.length === 1 && (!allRegions.length || allRegions.includes(rs[0])) ? rs[0] : ''; }   // 지역 칩에 없는 옛 이름은 종전대로
+async function zfGoTypeChip(t, rg){
   goMain(2);
   for(let i = 0; i < 60 && !noticeLoaded; i++) await new Promise(r => setTimeout(r, 100));
-  activeNoticeRegion = null; activeNoticeStatus = null; activeNoticeTarget = null; activeNoticeOrg = null; activeNoticeType = t || null;
+  activeNoticeRegion = rg || null; activeNoticeStatus = null; activeNoticeTarget = null; activeNoticeOrg = null; activeNoticeType = t || null;
   const chk = document.getElementById('hideClosedChk'); if(chk) chk.checked = true;
   const q = document.getElementById('noticeSearchInput'); if(q) q.value = '';
-  ['noticeOrgChips', 'noticeRegionChips', 'noticeStatusChips', 'noticeTargetChips'].forEach(w => refreshChipSel(w, null));
+  ['noticeOrgChips', 'noticeStatusChips', 'noticeTargetChips'].forEach(w => refreshChipSel(w, null));
+  refreshChipSel('noticeRegionChips', activeNoticeRegion);
   refreshChipSel('noticeTypeChips', activeNoticeType);
   updateFilterToggleBtn();
   loadNoticeData();
@@ -10243,6 +10252,21 @@ const STALE_SRC_MSG_SPLIT   = '이 공고에는 다른 회차의 세대 정보�
 //    날짜는 그 행 공고의 회차 날짜(zfRoundDate) — 올해면 「3월 25일」 · 아니면 「2025년 11월 25일」 · 둘까지 나열 · 셋 넘으면 「N건」.
 function zfChainDayText(d){ const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if(!m) return ''; const y = new Date(Date.now() + 9 * 3600e3).getUTCFullYear(); return (Number(m[1]) === y ? '' : m[1] + '년 ') + Number(m[2]) + '월 ' + Number(m[3]) + '일'; }
 function zfChainDatesText(days){ const ds = [...new Set((days || []).filter(Boolean))].sort().reverse(); if(!ds.length) return ''; return ds.length <= 2 ? ds.map(zfChainDayText).join(' · ') : `${ds.length}건`; }
+// 🔵 2026-12-14(💡 「다른 회차 배너의 지난 공고 날짜를 그 공고 원문으로」 · 다운님 12:03 승인) — 배너의 「같은 단지 지난 공고(3월 25일)」 날짜를
+//    그 공고의 원문 주소(announcements.url — 회차 조회와 같은 요청에 칸 하나 · 새 요청 0)로 잇는다. 날짜 글자는 그대로(공고일 원문 값 · zfRoundDate).
+//    지난 공고는 대개 마감이라 꼭집 카드(?n=)로는 열리지 않아 원문으로 간다. 날짜가 셋 이상(「N건」)이거나 주소가 없거나 http(s)가 아니면 글자만.
+function zfChainLinkDates(msgEsc, chainPast, roundMap){
+  if(!roundMap || !Array.isArray(chainPast)) return msgEsc;
+  const byDay = new Map();
+  chainPast.forEach(u => { const d = u && u.zfRoundDate, a = u && roundMap[u.announcement_id], url = a && String(a.url || '');
+    if(d && url && /^https?:\/\//.test(url) && !byDay.has(d)) byDay.set(d, url); });
+  const days = [...new Set(chainPast.map(u => u && u.zfRoundDate).filter(Boolean))];
+  if(!days.length || days.length > 2) return msgEsc;
+  let out = msgEsc;
+  days.forEach(d => { const url = byDay.get(d), t = escapeHtml(zfChainDayText(d)); if(!url || !t || out.indexOf(t) < 0) return;
+    out = out.replace(t, `<a href="${zfAttr(url)}" target="_blank" rel="noopener" class="zf-chain-src">${t}</a>`); });
+  return out;
+}
 function zfChainBannerMsg(dates, alsoOwn, fold){
   const where = dates ? (/건$/.test(dates) ? `같은 단지 지난 공고 ${dates}` : `같은 단지 지난 공고(${dates})`) : '같은 단지 지난 공고';
   const at = fold ? `아래 「${fold}」에` : '아래에';   // 다른 회차가 전부 「같은 조건」으로 접혔으면 그 접힘 이름을 가리킨다(2026-11-05 배너 규칙과 같은 축)
@@ -10750,7 +10774,7 @@ function idFilterFor(ids){
 function fetchGroupRounds(ids, need){
   if(!need || !Array.isArray(ids) || ids.length === 0) return Promise.resolve(null);
   // 🔵 B46 — apply_start·apply_end 를 함께 받는다(정책 안내의 이번/다른 회차 판정과 소제목). 같은 테이블·같은 요청이다.
-  return fetch(`${SUPABASE_URL}/rest/v1/announcements?select=announcement_id,announcement_date,is_revised,first_announcement_date,apply_start,apply_end&${idFilterFor(ids)}`, {
+  return fetch(`${SUPABASE_URL}/rest/v1/announcements?select=announcement_id,announcement_date,is_revised,first_announcement_date,apply_start,apply_end,url&${idFilterFor(ids)}`, {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   }).then(r => r.ok ? r.json() : null).then(rows => {
     if(!Array.isArray(rows) || rows.length === 0) return null;
@@ -13516,7 +13540,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     // 🔵 2026-11-05(우편함 「표시층 — 세대 안내 배너 …」 ① · 다운님 승인 2026-11-05) — 지난 회차가 전부 「같은 조건」으로 접혀 「다른 회차 보기」가 없으면
     //    배너가 가리키는 이름을 그 접힘 줄로(N·기간은 접힘 줄과 같은 값). 「다른 회차 보기」가 함께 있으면 종전 문구 그대로.
     const staleHtml1 = (chainPast.length && !pastOnly && staleHtml.indexOf(escapeHtml(STALE_SRC_MSG_SPLIT)) >= 0)
-      ? staleHtml.replace(escapeHtml(STALE_SRC_MSG_SPLIT), escapeHtml(zfChainBannerMsg(chainDates, ownPast.length > 0, samePast.length && !diffPast.length ? `지난 ${sameDates.length}회(${zfRoundSpan(sameDates)}) 이번과 같은 조건` : '')))
+      ? staleHtml.replace(escapeHtml(STALE_SRC_MSG_SPLIT), zfChainLinkDates(escapeHtml(zfChainBannerMsg(chainDates, ownPast.length > 0, samePast.length && !diffPast.length ? `지난 ${sameDates.length}회(${zfRoundSpan(sameDates)}) 이번과 같은 조건` : '')), chainPast, roundMap))
       : staleHtml;
     const bannerHtml = (samePast.length && !diffPast.length && staleHtml1 === staleHtml && staleHtml)
       ? staleHtml.replace(escapeHtml('아래 「다른 회차 보기」를 펼쳐'), escapeHtml(`아래 「지난 ${sameDates.length}회(${zfRoundSpan(sameDates)}) 이번과 같은 조건」을 펼쳐`))
