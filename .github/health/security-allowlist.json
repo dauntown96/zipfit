@@ -242,6 +242,76 @@
    "why": "내부 표 — anon·authenticated 권한 0 · 화면(index.html) 참조 0 · DB 함수·pg_cron·운영 점검(postgres)만 쓰고 읽는다. 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15)"
   },
   {
+   "key": "rls_enabled_no_policy_zipfit_ops_admins",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_complex_link_runs",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_edge_request_daily",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_host_probe_log",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_instance_metrics_log",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_intended_drops",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_irreplaceable_counts",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_list_rpc_probe_log",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_listing_hides",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_project_self",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_rent_sqm_quartiles",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_secret_expiry_external",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_usage_ua_daily",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
+   "key": "rls_enabled_no_policy_zipfit_ops_z1_site_move_log",
+   "kind": "intended",
+   "why": "zipfit_ops 내부 표 — RLS 켬 · 정책 없음이 의도(2026-12-14 마이그레이션 2026-12-14_01 · PR #1566): zipfit_ops 는 API 노출 스키마가 아니고 USAGE·표 권한이 postgres 뿐이라 클라이언트는 원래 닿지 않는다 · 소유자 postgres(관리 API·pg_cron·정의자 함수)는 RLS 를 건너뛰어 그대로 · 정책 0 = 뒷날 권한이 실수로 붙어도 0행(원칙 15)"
+  },
+  {
    "key": "rls_enabled_no_policy_public_user_profiles",
    "kind": "intended",
    "why": "개인정보 표 — anon·authenticated 권한 0 · 화면 직접 조회 0 · EF save-user-profile·delete-account(service_role)만 읽고 쓴다. 정책 없음 = 클라이언트 전면 거부가 의도(원칙 15 · 2026-10-12 고지 회차 3 · 5에서 정책 셋 걷음)"
