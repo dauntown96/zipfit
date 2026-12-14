@@ -10161,7 +10161,8 @@ function renderSpecialNotes(cardEl, id){
   }
   const wrap = document.createElement('details');
   wrap.className = 'policy-wrap';
-  wrap.innerHTML = `<summary class="policy-title">⚠️ 특이사항 안내</summary>` + items.join('');
+  // 🔵 2026-12-14(판 E 덧 · 다운님 12-14 10:38 채널 권장 ㉯) — 머리 「⚠️ 특이사항 안내」 → 「⚠️ 공고문에서 다시 볼 것」(설명 줄은 「이 공고의 특이점」으로 옮겨 경고 상자만 남는다)
+  wrap.innerHTML = `<summary class="policy-title">⚠️ 공고문에서 다시 볼 것</summary>` + items.join('');
   const slot = document.getElementById('notes-slot-'+id);
   if(slot) slot.appendChild(wrap);
   if(typeof zfOddTidy === 'function') zfOddTidy(cardEl);   // 🧪 판 E 2
@@ -10188,7 +10189,7 @@ function appendSpecialNoteItem(id, itemHtml){
   if(!wrap){
     wrap = document.createElement('details');
     wrap.className = 'policy-wrap';
-    wrap.innerHTML = `<summary class="policy-title">⚠️ 특이사항 안내</summary>`;
+    wrap.innerHTML = `<summary class="policy-title">⚠️ 공고문에서 다시 볼 것</summary>`;
     slot.appendChild(wrap);
   }
   wrap.insertAdjacentHTML('beforeend', itemHtml);
