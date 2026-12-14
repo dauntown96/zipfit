@@ -8431,7 +8431,8 @@ function zfLimitsFor(c, tier, dual, members, tables){
 //    매칭 ✓ 소득 관문(zfTargetIncomeGate)이 같은 값을 쓴다(사본 0).
 function zfDiagMoneyInputs(){
   const children=parseInt(document.getElementById('children').value)||0;
-  const members=Math.min(parseInt(document.getElementById('members').value)||2,8);
+  // 🔵 2026-12-14(사이트 점검 높음 1) — 빈 칸을 2인으로 셈하지 않는다(칸 기본값을 빈 선택지로 바꿈) · 0 = 모름 → 밑값 표를 못 골라 소득 관문은 「계산하지 못했어요」(nocalc) · 진단은 필수 칸이라 0으로 판정하지 않는다
+  const members=Math.min(parseInt(document.getElementById('members').value)||0,8);
   // 🔴 사용자 입력이다 — 2026-09-11 이전에는 문구 문자열에서 되짚어 추정했다.
   // 'yes'일 때만 맞벌이 기준을 쓴다. 'unknown'·'no'는 단독 기준이고, 'unknown'이면 갈리는 유형만 안내한다.
   const dualInput=document.getElementById('dualIncome')?.value||'unknown';
@@ -9352,7 +9353,7 @@ function zfTargetVerdict(rows, f){
 function zfTargetDiagFacts(){
   const by = parseInt(document.getElementById('birthYear')?.value) || 0;
   const ch = document.getElementById('children')?.value;
-  // 🔴 2026-10-15(우편함 「코드 — 가구원수 칸 안 건드림 = check …」 1단계) — 가구원 수 칸은 기본값 「2인」이 선택돼 있어 빈 값이 없다.
+  // 🔴 2026-10-15(우편함 「코드 — 가구원수 칸 안 건드림 = check …」 1단계) — 가구원 수 칸은 기본값 「2인」이 선택돼 있어 빈 값이 없었다(2026-12-14 빈 선택지 기본으로 바뀜 — 이 가드는 그대로 둔다).
   //    사용자가 만졌거나(zfMatchTouched) 저장 조건에서 채운 값 그대로일 때(zfMatchFilledVals)만 그 값 · 아니면 0 = 모름 → 가구원수_최대는 check.
   //    이 값은 공급대상 판정에만 쓴다(소득 기준 등 다른 판정은 칸 값을 그대로 읽는다).
   const mbEl = document.getElementById('members');
