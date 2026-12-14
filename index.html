@@ -1180,7 +1180,7 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
 .zf3-whint.on{opacity:1}
 /* S1 PR-2 조건 스위치 — 노선 아래 접수 창 단추(누름 칸 36px) · 끝난 창을 고르면 카드 안 노선·접수기간만 흐리게 */
 .zf3-wsw{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
-.zf3-wsw button{min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--paper);color:var(--ink-2);font:500 var(--t-s)/1.2 var(--f-ui);cursor:pointer}
+.zf3-wsw button{min-height:28px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--paper);color:var(--ink-2);font:500 var(--t-s)/1.2 var(--f-ui);cursor:pointer}
 .zf3-wsw button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .zf3-wsw button small{margin-left:2px;font-size:var(--t-xs);font-weight:400;opacity:.8}
 .zf3-wsw button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -10511,7 +10511,10 @@ function zfScheduleItemHTML(r, showScope){
   const inner = dl
     ? `<summary>${head}<span class="policy-content">${escapeHtml(dl)}<span class="zf-sch-more" aria-hidden="true">원문</span></span>${rl}</summary><div class="zf-sch-raw">${raw}</div>`
     : `<summary>${head}<span class="policy-content zf-sch-nd">${raw}</span></summary>`;
-  return `<div class="policy-item${r._side ? ' zf-sch-side' : ''}" data-zf-d="${zfAttr(d1)}" data-zf-e="${zfAttr(d2)}"${r.id != null ? ` data-sch-id="${zfAttr(r.id)}"` : ''}${grp ? ` data-sch-ids="${zfAttr(grp.map(g => g.id).join(' '))}"` : ''}><details class="zf-sch-stop">${inner}</details></div>`;
+  // 🔵 2026-12-14(우편함 「표시층 — 다운님 실사용 피드백 ② 순위 단추 안 가」) — 접수 역에 범위 글자(scope_text 원문)를 싣는다 — 고른 순위 창 밖 역을 숨기는 재료(zfSchRankSync)
+  const rk = r.stage === '접수' ? (grp || [r]).map(g => g.scope_text || '') : [];
+  const rkA = rk.length && rk.every(Boolean) ? ` data-sch-scope="${zfAttr(JSON.stringify(rk))}"` : '';
+  return `<div class="policy-item${r._side ? ' zf-sch-side' : ''}"${rkA} data-zf-d="${zfAttr(d1)}" data-zf-e="${zfAttr(d2)}"${r.id != null ? ` data-sch-id="${zfAttr(r.id)}"` : ''}${grp ? ` data-sch-ids="${zfAttr(grp.map(g => g.id).join(' '))}"` : ''}><details class="zf-sch-stop">${inner}</details></div>`;
 }
 // 🔵 2026-11-03(우편함 「표시층 — 다음 판 시안」 A · 백로그 「상세 「공급일정」 노선에서 현장 접수가 별 역으로 서…」) — 접수 단계에서 경로만 다른 행은 한 역.
 //    일정 표 접수 행이 이어서 둘 이상이고 날짜 창이 서로 겹치면(인터넷 11-16~18 · 현장 11-17 — …20896) 한 역으로 합치고(날짜 = 가장 이른 시작 ~ 가장 늦은 끝 ·
@@ -10557,12 +10560,32 @@ function zfSchMergeApply(list, routes){
 }
 function zfScheduleMarkLine(box){
   const today = zf3Today();
+  box.querySelectorAll(':scope > .policy-item').forEach(it => it.classList.remove('side', 'unk', 'now', 'past', 'next', 'fut', 'day1'));   // 다시 셀 때(순위 단추 — zfSchRankSync) 지난 표지를 지우고
   box.querySelectorAll(':scope > .policy-item.zf-sch-side').forEach(it => it.classList.add('side'));   // 판 C 5 ② — 곁가지는 역 차례(지남·진행 중·다음)에 들지 않는다
-  const items = [...box.querySelectorAll(':scope > .policy-item:not(.zf-sch-side)')];
+  const items = [...box.querySelectorAll(':scope > .policy-item:not(.zf-sch-side):not([hidden])')];   // 숨긴 역(다른 순위 접수)은 차례에 들지 않는다
   const nextI = items.findIndex(it => (it.dataset.zfD || '') > today);
   items.forEach((it, i) => it.classList.add(!it.dataset.zfD ? 'unk' : it.dataset.zfD <= today ? ((it.dataset.zfE || '') >= today ? 'now' : 'past') : i === nextI ? 'next' : 'fut'));
   items.forEach(it => { if(it.dataset.zfD && it.dataset.zfD === it.dataset.zfE) it.classList.add('day1'); });   // 🔵 노선 덧 6 — 시작 = 끝인 하루짜리 역
   return items.some(it => (it.dataset.zfE || '') >= today);
+}
+// 🔵 2026-12-14(우편함 「표시층 — 다운님 실사용 피드백 ② 순위 단추 안 가」 · 다운님 승인 13:41) — 창 단추(.zf3-wsw)로 고른 순위 창의 접수 역만 「공급일정」 노선에 둔다.
+//    접수 역의 범위 글자(data-sch-scope)가 모두 어느 창의 대상 글자(phase_text)이고 그중 고른 창 것이 하나도 없을 때만 숨긴다 —
+//    창과 이어지지 않는 범위 글자(인터넷 등)·범위 없는 역·접수 밖 단계는 그대로. 단추가 없는 카드(data-zf-win-ph 없음)는 종전 그대로.
+//    예: LH 하남풍산3 …21161 — 1순위 12-15 · 2,3순위 12-16. 숨긴 역은 지남·다음 차례에서도 빠진다(zfScheduleMarkLine).
+function zfSchRankSync(card){
+  const id = card && card.getAttribute('data-card-id'), det = id && document.getElementById(id);
+  const sch = det && det.querySelector('[id^="schedule-slot-"] details.zf-sch'); if(!sch) return;
+  let pk = null, all = null;
+  try{ const o = JSON.parse(card.dataset.zfWinPh || 'null'); if(o){ pk = new Set(o.pick); all = new Set(o.all); } }catch(e){}
+  sch.querySelectorAll('.zf-sch-panel').forEach(p => {
+    let ch = false;
+    p.querySelectorAll(':scope > .policy-item[data-sch-scope]').forEach(it => {
+      let sc = []; try{ sc = JSON.parse(it.dataset.schScope || '[]'); }catch(e){}
+      const hide = !!pk && sc.length > 0 && sc.every(x => all.has(x)) && !sc.some(x => pk.has(x));
+      if(it.hidden !== hide){ it.hidden = hide; ch = true; }
+    });
+    if(ch) zfScheduleMarkLine(p);
+  });
 }
 function zfScheduleTab(btn){
   const w = btn.closest('details'); if(!w) return;
@@ -10672,6 +10695,7 @@ function loadScheduleLine(annId, cardEl, id){
     slot.innerHTML = '';
     slot.appendChild(wrap);
     if(typeof zf12WinToSch === 'function') zf12WinToSch(cardElFor(id));   // 🔵 판 U 3 — 창 단추·순위별 줄을 이 접기 맨 위로
+    zfSchRankSync(cardElFor(id));   // 🔵 2026-12-14 ② — 고른 순위 창의 접수 역만
   }).catch(() => {});
 }
 
@@ -17437,6 +17461,8 @@ function zf3WinPaint(card, n){
   card.dataset.winnerAnnounce = ds ? ds.win : (o[0] || '');
   card.dataset.contractStart = ds ? ds.cs : (o[1] || '');
   card.dataset.contractEnd = ds ? ds.ce : (o[2] || '');
+  card.dataset.zfWinPh = JSON.stringify({ pick: S.W.merged[S.i].ph, all: S.W.merged.flatMap(m => m.ph) });   // 🔵 2026-12-14 ② — 고른 순위 창의 접수 역만(zfSchRankSync)
+  zfSchRankSync(card);
 }
 // 상태 — 불러오는 중: 빈 노선 카드 둘(숨쉬기 · 움직임 줄이기면 멈춤)
 function zf3Skeleton(){
