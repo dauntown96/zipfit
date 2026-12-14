@@ -217,8 +217,19 @@ try {
   // 🔵 2026-12-01(우편함 「코드·운영 — 마흔째」 1) — 첫 열기 쪽을 다시 만들 수 있게(목록 기다림이 막히면 새 쪽으로 한 번 더) 듣개를 함수 하나로.
   //    목록 요청 상태(listReq)도 여기서 센다 — 보냄 · 응답(상태·바이트) · 실패(requestfailed) · 다시 연 쪽은 새로 센다.
   let listReq = null
+  // 🔵 2026-12-14(1214 코드·운영 세션 · #1555) — 첫 열기 실패 때 무엇이 걸렸는지 남긴다: 문서 응답 상태(goto 가 끝나기 전에도 — 종전 mainRes 는
+  //    goto 가 끝나야 채워져 시한 초과 땐 늘 「?」) · 끝나지 않은 요청(시작 뒤 경과 ms · 주소 앞 120자). 12-14 08:53 · 11-24 · 11-20 실패는
+  //    제목만 차고 글자·noticeData 가 비었다(머리 동기 스크립트가 걸린 꼴로 보이나 어느 요청인지 기록이 없었다). 기록만 — 판정 뜻은 그대로.
+  let docSeen = null
+  let inflight = null
   const wire = p => {
     listReq = { sent: 0, answered: 0, failed: [], status: [], bytes: 0 }
+    docSeen = null
+    inflight = new Map()
+    p.on('request', r => { inflight.set(r, { t: Date.now(), u: r.url().replace(/\?.*$/, '').slice(0, 120) }) })
+    p.on('requestfinished', r => { inflight.delete(r) })
+    p.on('requestfailed', r => { inflight.delete(r) })
+    p.on('response', r => { try { if (r.request().isNavigationRequest() && r.frame() === p.mainFrame()) docSeen = { status: r.status(), ctype: r.headers()['content-type'] || null } } catch (_) {} })
     p.on('request', r => { if (/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) listReq.sent++ })
     p.on('requestfailed', r => { if (/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) listReq.failed.push(String((r.failure() || {}).errorText || '?').slice(0, 60)) })
     p.on('response', r => { if (/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) { listReq.answered++; listReq.status.push(r.status()); r.body().then(b => { listReq.bytes += b.length }).catch(() => {}) } })
@@ -282,9 +293,13 @@ try {
     const h = mainRes ? mainRes.headers() : {}
     const st = await withTimeout(page.evaluate(() => ({ nd: typeof noticeData === 'undefined' ? 'undef' : noticeData.length, title: document.title,
       txt: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 120) })), 10000, '쪽 상태').catch(() => null)
-    return { stage, err: String(err && err.message || err).slice(0, 120), doc: mainRes ? mainRes.status() : null, ctype: h['content-type'] || null,
-      csp: h['content-security-policy'] ? h['content-security-policy'].slice(0, 80) : null, list: { ...listReq }, page: st }
+    const now = Date.now()
+    const pending = inflight ? [...inflight.values()].map(x => ({ ms: now - x.t, u: x.u })).sort((a, b) => b.ms - a.ms).slice(0, 8) : []
+    return { stage, err: String(err && err.message || err).slice(0, 120), doc: mainRes ? mainRes.status() : (docSeen ? docSeen.status : null),
+      ctype: h['content-type'] || (docSeen ? docSeen.ctype : null),
+      csp: h['content-security-policy'] ? h['content-security-policy'].slice(0, 80) : null, list: { ...listReq }, page: st, pending }
   }
+  const pendingText = s => s.pending && s.pending.length ? ` · 안 끝난 요청 ${s.pending.length}: ${s.pending.slice(0, 3).map(x => `${x.u}(${Math.round(x.ms / 1000)}초)`).join(', ')}` : ''
   extra.list_wait = []
   let openErr = null
   try { await openOnce('첫 열기') } catch (e) { openErr = e }
@@ -301,7 +316,7 @@ try {
       const s2 = await snap(openErr)
       extra.list_wait.push(s2)
       const L = s2.list, ok2xx = L.status.some(x => x === 200 || x === 206)
-      const detail = `${s2.err} · 문서 ${s2.doc ?? '?'} ${s2.ctype || ''}${s2.csp ? ' · CSP ' + s2.csp : ''} · 목록 요청 보냄 ${L.sent} · 응답 ${L.answered}(${L.status.join(',') || '-'}) · ${L.bytes}B${L.failed.length ? ' · 실패 ' + L.failed.join('/') : ''} · 쪽 ${s2.page ? `noticeData ${s2.page.nd} · 제목 「${s2.page.title}」 · 글자 「${s2.page.txt}」` : '응답 없음(10초)'}`
+      const detail = `${s2.err} · 문서 ${s2.doc ?? '?'} ${s2.ctype || ''}${s2.csp ? ' · CSP ' + s2.csp : ''} · 목록 요청 보냄 ${L.sent} · 응답 ${L.answered}(${L.status.join(',') || '-'}) · ${L.bytes}B${L.failed.length ? ' · 실패 ' + L.failed.join('/') : ''} · 쪽 ${s2.page ? `noticeData ${s2.page.nd} · 제목 「${s2.page.title}」 · 글자 「${s2.page.txt}」` : '응답 없음(10초)'}${pendingText(s2)}`
       if (!s2.page) {
         extra.blind = ['runner']; extra.blind_reason = 'page_hang'
         throw Object.assign(new Error(`점검 불능 — 두 번 다 쪽이 응답 없음(러너 쪽 멈춤 · 화면 고장과 가름) · ${detail}`), { blind: true })
