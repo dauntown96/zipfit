@@ -485,6 +485,37 @@ def split_pending(files, led):
 
 
 # ───────────────────────── check ─────────────────────────
+# 🔵 2026-12-14(우편함 「코드·운영 — V13 예외(run 672) + 💡 권한 점검 2건」 1(가) · 💡 4298aaa7e155813a96e4) — 표 다시 쓰기를 글 꼴(TABLE_REWRITE_WARN)이
+#    아니라 **실측**으로도 본다. 되돌리기 전용 트랜잭션 안에서 적용 전·후 pg_class.relfilenode 를 견주면, 표를 통째로 다시 쓴 ALTER(TYPE · SET EXPRESSION ·
+#    휘발성 DEFAULT · SET LOGGED …)와 TRUNCATE·CLUSTER 가 글 꼴과 상관없이 잡힌다(정규식이 모르는 꼴 · 함수 안 동적 SQL 포함). 적용 전에 없던 표(새로 만든 표)는 뺀다.
+#    판정은 글 꼴 ⚠️ 와 같은 자리 — ⚠️(실패 아님): 배타 잠금 동안 공개 읽기가 막히는 것이 위험이지 다시 쓰기 자체가 틀린 것은 아니다.
+RELFILE_SQL = r"""(select coalesce(jsonb_object_agg(n.nspname || '.' || c.relname,
+    jsonb_build_object('f', c.relfilenode::text, 'b', pg_total_relation_size(c.oid))), '{}'::jsonb)
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname in ('public','zipfit_ops') and c.relkind in ('r','m'))"""
+REWRITTEN_SQL = r"""(select coalesce(jsonb_agg(jsonb_build_object('rel', b.key, 'bytes', (b.value->>'b')::bigint) order by b.key), '[]'::jsonb)
+  from jsonb_each(coalesce(nullif(current_setting('zipfit.relfile_before', true), ''), '{}')::jsonb) b
+  join (select n.nspname || '.' || c.relname as rel, c.relfilenode::text as f
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname in ('public','zipfit_ops') and c.relkind in ('r','m')) a on a.rel = b.key
+ where a.f <> b.value->>'f')"""
+
+
+def rewrite_lines(res, pending):
+    """check 결과의 실측 다시 쓰기 목록 → 요약 줄(⚠️ · 실패 아님)."""
+    rw = res.get('rewritten')
+    if rw is None:
+        return []
+    if not rw:
+        return ['- ✅ 실측 표 다시 쓰기 0 — 적용 전·후 relfilenode 같음(public · zipfit_ops 표·구체화 뷰)']
+    text_warned = any('다시 쓰며' in w for f in pending for w in f['warnings'])
+    mb = lambda b: f'{b / 1048576:.1f}MB' if b >= 1048576 else f'{b // 1024}KB'
+    names = ', '.join(f'`{r["rel"]}`({mb(r["bytes"])})' for r in rw)
+    tail = '' if text_warned else ' · 🔎 글 꼴 ⚠️ 없이 실측으로만 잡힘'
+    return [f'- ⚠️ 실측 표 다시 쓰기 {len(rw)}표 — {names} · relfilenode 가 바뀜(ALTER 다시 쓰기·TRUNCATE·CLUSTER) · 그동안 배타 잠금으로 공개 읽기 막힘'
+            f' — 크기가 크면 바뀌는 행만 UPDATE 하는 꼴로(supabase/migrations/README.md){tail}']
+
+
 def build_check_sql(pending, inv_base):
     names = sorted({t for f in pending for t in f['touched']} | {s.split('(')[0] for f in pending for s in list(f['functions']) + f['dropped']})
     arr = 'array[' + ','.join(lit(n) for n in names) + ']::text[]'
@@ -492,6 +523,7 @@ def build_check_sql(pending, inv_base):
     parts = []
     parts.append(BOOTSTRAP_SQL)
     parts.append(f"DO $zz_nm0$ begin perform set_config('zipfit.names_before', ({NAMES_SQL})::text, true); end $zz_nm0$;\n")
+    parts.append(f"DO $zz_rf0$ begin perform set_config('zipfit.relfile_before', ({RELFILE_SQL})::text, true); end $zz_rf0$;\n")
     anon_all = [q for f in pending for q in f['anon']]
     if anon_all:
         # 적용 **전** — 파일이 새로 만드는 함수·표를 부르는 질의는 전에는 돌지 못한다(오류를 남기고 비율을 재지 않는다).
@@ -548,7 +580,8 @@ end
             parts.append(anon_probe_sql(q, i, 'after'))
         parts.append('reset statement_timeout;\nreset role;\n')
     parts.append(f"""DO $zz_end$ begin raise exception '{CHECK_TAG} %', (current_setting('zipfit.check')::jsonb
-  || jsonb_build_object('inv_steps', coalesce(nullif(current_setting('zipfit.inv_steps', true), ''), '[]')::jsonb,
+  || jsonb_build_object('rewritten', {REWRITTEN_SQL},
+                        'inv_steps', coalesce(nullif(current_setting('zipfit.inv_steps', true), ''), '[]')::jsonb,
                         'anon_before', coalesce(nullif(current_setting('zipfit.anon_before', true), ''), '{{}}')::jsonb,
                         'anon_after', coalesce(nullif(current_setting('zipfit.anon_after', true), ''), '{{}}')::jsonb,
                         'names_net', to_jsonb(array(select unnest(current_setting('zipfit.names_before')::text[])
@@ -661,6 +694,7 @@ def cmd_check():
         data['removed_names'] = prune_columns(res.pop('names_net', []))
         res.pop('names_steps', None)
         lines += rl
+        lines += rewrite_lines(res, pending)
     if fp0 != fp1:
         lines.append(f'- ❌ **운영 DB 지문이 바뀌었다** {fp0[:12]}… → {fp1[:12]}… — 되돌리기 전용이 아니었다. 즉시 확인할 것')
         ok = False
