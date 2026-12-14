@@ -84,6 +84,16 @@ multi_blocks AS (
   WHERE c.n >= 2 AND g.addr_core IS NOT NULL AND g.addr_core <> ''
   ORDER BY g.addr_core,
     CASE WHEN g.source = 'LH' THEN 0 ELSE 1 END,
+    -- 🔴 2026-12-14(코드·운영 — 하남 장기전세 세대 표기) — 정정 전 원공고(MYHOME)는 정정본 뒤로.
+    --   같은 묶음의 다른 MYHOME 행이 before_pblanc_id 로 이 행의 pblancId(announcement_id 첫 토막)를 지목하면 이 행은 정정 전 원공고다.
+    --   정정본과 created_at 이 같으면 아래 id DESC 가 원공고(먼저 넣은 쪽이 아니라 id 큰 쪽)를 골라 세대 0 블록이 섰다
+    --   (하남 …21192 — 21661_* 세대 0 · 21662_* 세대 3 · 같은 시각 · 실측 11묶음 33쌍). 정정본이 원공고보다 늦게 수집된 쌍은 0이라
+    --   이 키는 동률일 때만 승자를 바꾼다 · 고르는 주소(addr_core)는 그대로라 블록 수 = get_announcements_deduped 블록 수 규칙 불변.
+    CASE WHEN g.source = 'MYHOME' AND EXISTS (
+      SELECT 1 FROM group_rows o
+      WHERE o.source = 'MYHOME' AND o.before_pblanc_id = split_part(g.announcement_id, '_', 1)
+        AND split_part(o.announcement_id, '_', 1) <> split_part(g.announcement_id, '_', 1)
+    ) THEN 1 ELSE 0 END,
     g.created_at DESC,
     -- 🔴 2026-09-21 — 결정적 꼬리키. created_at 까지 완전히 같은 행이 실재한다
     --   (양산 21282_* · 21283_* 가 2026-09-17 02:10:55.247566+00 로 동일).
@@ -104,7 +114,13 @@ single_repr AS (
     g.announcement_id, g.source
   FROM group_rows g, distinct_addr_count c
   WHERE c.n < 2
-  ORDER BY CASE WHEN g.source = 'LH' THEN 0 ELSE 1 END, g.created_at DESC, g.id DESC
+  ORDER BY CASE WHEN g.source = 'LH' THEN 0 ELSE 1 END,
+    CASE WHEN g.source = 'MYHOME' AND EXISTS (   -- 🔴 2026-12-14 위 multi_blocks 와 같은 키(정정 전 원공고는 뒤로)
+      SELECT 1 FROM group_rows o
+      WHERE o.source = 'MYHOME' AND o.before_pblanc_id = split_part(g.announcement_id, '_', 1)
+        AND split_part(o.announcement_id, '_', 1) <> split_part(g.announcement_id, '_', 1)
+    ) THEN 1 ELSE 0 END,
+    g.created_at DESC, g.id DESC
   LIMIT 1
 )
 SELECT * FROM multi_blocks
