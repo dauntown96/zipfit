@@ -2905,6 +2905,18 @@ function zfRouteSchedOf(row, W, i){
   if(cr.length === 1){ out.cs = cr[0].start_date || ''; out.ce = cr[0].end_date || ''; }
   return out;
 }
+// 🔵 2026-12-14(우편함 「표시층 — 고른 순위 겉 줄: 범위 없는(공통) 결과발표를 모든 순위 창에 잇기」 · 다운님 16:24 ①) — 노선의 어느 창에도
+//    자기 결과발표(scope_text = 그 창 phase)가 없고 같은 공고에 범위 없는(scope_text 빈) 결과발표가 한 날이면 그 날(공고 전체 한 줄 · 다른 창의 날이 아니다).
+//    창마다 결과발표가 따로 있는 공고는 종전 그대로(이 함수는 '' · 섞인 꼴은 손대지 않음). 하남풍산3 …21161 「예비입주자 당첨발표 2027.05.07」.
+function zfRouteCommonWin(row, W){
+  if(!W || !zfSchedRows) return '';
+  const ids = new Set(W.merged.flatMap(m => m.ids).concat(String(row['announcement_id'] || '')));
+  const rows = [...ids].flatMap(id => zfSchedRows.get(id) || []).filter(r => r.stage === '결과발표');
+  const phs = new Set(W.merged.flatMap(m => m.ph));
+  if(rows.some(r => String(r.scope_text || '').trim() && phs.has(r.scope_text))) return '';
+  const wd = [...new Set(rows.filter(r => !String(r.scope_text || '').trim()).map(r => (r.start_date && r.end_date && r.start_date !== r.end_date) ? '#' : (r.start_date || r.end_date || '')).filter(Boolean))];
+  return wd.length === 1 && wd[0] !== '#' ? wd[0] : '';
+}
 function zfRouteSchedHit(row){ const d = zfRouteDefaultSched(row); return !!(d && (d.win || d.cs || d.ce)); }
 // 🔵 S1 PR-2 조건 스위치(설계서 2026-10-19 ① · 💡 다운님 설계 「단추 = 접수 창 · 기본 = 오늘 날짜의 창」) — 카드마다 고른 창(공고 id → 창 번호).
 //    이 탭 안에서만 기억한다(저장 0 · 새로고침이면 기본 창). 목록 상태·알약·숨기기·회색(isHiddenAsClosed · zf3Pill)은 고른 창과 관계없이 종전 그대로다.
@@ -17180,11 +17192,11 @@ function zf3Stations(n){
   const sp = zfShownApplySpan(n), s = zf3Real(sp.s), e = zf3Real(sp.e);   // 판 K 덧 1 — 같은 출처의 시작·끝 짝
   const ds = zfRouteDefaultSched(n);   // 🔵 2026-10-19 — 순위별 창 카드는 기본 창의 결과발표(일정 표 scope = 그 창 phase)
   // 🔵 S1 PR-2 — 단추 카드는 접수·마감·발표 역이 고른 창(기본 = 오늘 날짜의 창)을 따른다. 기본 창의 발표는 종전 식 그대로(위 ds · 카드 칸 대체) ·
-  //    기본 밖 창은 그 창 일정 표 결과발표만(없으면 「원문 확인」 — 카드 발표 칸은 다른 창 날일 수 있어 쓰지 않는다).
+  //    기본 밖 창은 그 창 일정 표 결과발표만 · 없으면 공고 전체 한 줄(zfRouteCommonWin · 12-14) · 그것도 없으면 「원문 확인」(카드 발표 칸은 다른 창 날일 수 있어 쓰지 않는다).
   //    🔴 기본 창의 카드 칸 대체는 믿을 수 있는 발표일만(zfWinnerTrusted · G3 #685) — 걷어 낸 카드는 일정 표의 짧은 글 · 없으면 「원문 확인」.
   const S = zfWinSwitch(n);
   const other = !!(S && S.i !== S.def);
-  const w = other ? zfRouteSchedOf(n, S.W, S.i).win : ((ds && ds.win) || zfWinnerTrusted(n) || zfWinFromSchedule(n['announcement_id']) || '');
+  const w = other ? (zfRouteSchedOf(n, S.W, S.i).win || zfRouteCommonWin(n, S.W)) : ((ds && ds.win) || zfWinnerTrusted(n) || zfWinFromSchedule(n['announcement_id']) || '');
   const m = S ? S.W.merged[S.i] : null;
   const out = [
     { k: '공고', d: ann, sub: rev ? '정정 ' + rev.slice(5) : '' },
