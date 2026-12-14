@@ -7287,7 +7287,7 @@ function zfNoticeCardHtml(n, idx){
         ${convBadges}
         ${zfWarnBadges({contractVerify:n['contract_before_verification']===true, selectionMethod:n['selection_method'], rentExemptUntil:n['rent_exemption_until'], rentExemptNote:n['rent_exemption_note'], specialNotes:n['special_notes']})}
       `}</div>
-      ${(pairKey && !isCancelRow)?`<div class="zf-warn-box" style="font-size:var(--t-xs);border-radius:var(--r-2);padding:5px 10px;margin-bottom:6px">⚠️ 동일 회차 짝공고와 <b>중복 신청 시 자동 탈락</b>될 수 있어요. 공고문을 반드시 확인하세요.</div>`:''}
+      ${(pairKey && !isCancelRow)?`<div class="zf-warn-box" style="font-size:var(--t-xs);border-radius:var(--r-2);padding:5px 10px;margin-bottom:6px">⚠️ 동일 회차 짝공고와 <b>중복 신청하실 수 없습니다 · 전부 무효처리합니다</b>. 공고문을 반드시 확인하세요.</div>`:''}
       ${isCancelRow?'':`<div data-sum-for="${(n['announcement_id']||'').toString().replace(/"/g,'&quot;')}" data-sum-url="${(n['공고URL']||'').replace(/"/g,'&quot;')}" data-sum-key="${zfAttr(zfDedupKey(n['공고명']))}" data-sum-org="${zfAttr(n['공급기관'] || n['source'] || '')}"></div>`}
       <p class="zf-dateline" style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-bottom:8px">${dateLine}</p>
       ${isCancelRow?'':zfRouteSlotHtml(n, n['공고명'])}
@@ -15260,7 +15260,7 @@ function renderMatchResults(rows){
         ${convBadgesM}
         ${zfWarnBadges({contractVerify:n.contract_before_verification===true, selectionMethod:n.selection_method, rentExemptUntil:n.rent_exemption_until, rentExemptNote:n.rent_exemption_note, specialNotes:n.special_notes})}
       </div>
-      ${pairKeyM?`<div class="zf-warn-box" style="font-size:var(--t-xs);border-radius:var(--r-2);padding:5px 10px;margin-bottom:6px">⚠️ 동일 회차 짝공고와 <b>중복 신청 시 자동 탈락</b>될 수 있어요. 공고문을 반드시 확인하세요.</div>`:''}
+      ${pairKeyM?`<div class="zf-warn-box" style="font-size:var(--t-xs);border-radius:var(--r-2);padding:5px 10px;margin-bottom:6px">⚠️ 동일 회차 짝공고와 <b>중복 신청하실 수 없습니다 · 전부 무효처리합니다</b>. 공고문을 반드시 확인하세요.</div>`:''}
       <div data-sum-for="${(n.announcement_id||'').toString().replace(/"/g,'&quot;')}" data-sum-url="${(n.url||'').replace(/"/g,'&quot;')}" data-sum-key="${zfAttr(zfDedupKey(n.title))}" data-sum-org="${zfAttr(n.supply_org || n.source || '')}"></div>
       <p class="zf-dateline" style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-bottom:8px">${dateLine}</p>
       ${n._zfTarget ? zfTargetNoteHtml(n._zfTarget) + zfCheckNoteHtml([], n._zfTypeCheck) : zfCheckNoteHtml(n._zfSupplyCheck, zfTargetNoneKind(n) === 'merge' ? null : n._zfTypeCheck) + zfTargetNoneHtml(n)}
