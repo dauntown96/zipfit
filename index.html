@@ -14549,7 +14549,7 @@ function zfWaitReserveHtml(units){
 }
 
 // 🧪 2026-12-14(우편함 「표시층 — 시안 판 F」 2 · 백로그 4318 「예비자 알약 자리」) — 주택형 안 계층마다 대기예비자수 값이 달라 머리 줄에 한 값을 못 둘 때도
-//    머리 줄에 자리를 두고 「지금 기다리는 예비자 계층별 최소~최대명」(원문 값의 최소·최대 · 범위 표기만 꼭집 말). 계층 줄의 각 값은 종전 그대로.
+//    머리 줄에 자리를 두고 「예비자 계층별 최소~최대명」(병합 때 「지금 기다리는」을 뺐다 — 1280 상세 창 한 줄 · 다운님 15:52)(원문 값의 최소·최대 · 범위 표기만 꼭집 말). 계층 줄의 각 값은 종전 그대로.
 //    모든 행에 숫자 값이 있을 때만(칸 없는 행이 하나라도 있으면 범위가 그 행을 말하는 것처럼 읽혀 종전처럼 머리 줄 비움) · 원문 조각은 title.
 function zfWaitRangeHtml(units){
   const nums = [], tips = [];
@@ -14559,7 +14559,7 @@ function zfWaitRangeHtml(units){
     for(const it of a){ const v = it && Number(it.value); if(!it || it.value == null || !Number.isFinite(v)) return ''; nums.push(v); const tp = zfReserveTip(it); if(tp && tips.indexOf(tp) === -1) tips.push(tp); }
   }
   if(new Set(nums).size < 2) return '';
-  return `<span class="chip hu-wait-badge hu-wait-range" title="${zfAttr('원문: ' + tips.join(' / '))}">지금 기다리는 예비자 계층별 ${Math.min(...nums)}~${Math.max(...nums)}명</span>`;
+  return `<span class="chip hu-wait-badge hu-wait-range" title="${zfAttr('원문: ' + tips.join(' / '))}">예비자 계층별 ${Math.min(...nums)}~${Math.max(...nums)}명</span>`;
 }
 // 🔵 2026-11-05(우편함 「표시층 — 「얼마·될까」 상세 묶음」 3 · 다운님 승인 2026-11-05) — 공고문 최대 전환 한 줄(세대 줄 아래 · 펼쳤을 때만).
 //    재료 = extracted_facts.최대전환(원문 문장 text + 증액·감액 {보증금, 월임대료}) · 금액 줄임은 카드 요약과 같은 zfPriceRange · 원 단위 원문은 title.
