@@ -73,7 +73,14 @@ site_pick AS (
   FROM hu
   JOIN public.announcements a ON a.announcement_id = hu.announcement_id
   WHERE hu.site <> ''
-  ORDER BY hu.site, CASE WHEN hu.source = 'LH' THEN 0 ELSE 1 END, a.created_at DESC, a.id DESC
+  ORDER BY hu.site, CASE WHEN hu.source = 'LH' THEN 0 ELSE 1 END,
+    -- 🔵 2026-12-14(우편함 「코드·운영 — 집계 셋 원공고 키 …」) — 정정 전 원공고(MYHOME)를 뒤로 — get_announcement_blocks 와 같은 키.
+    CASE WHEN hu.source = 'MYHOME' AND EXISTS (
+      SELECT 1 FROM public.announcements o
+      WHERE o.source = 'MYHOME' AND o.before_pblanc_id = split_part(hu.announcement_id, '_', 1)
+        AND split_part(o.announcement_id, '_', 1) <> split_part(hu.announcement_id, '_', 1)
+    ) THEN 1 ELSE 0 END,
+    a.created_at DESC, a.id DESC
 ),
 site_addr AS (
   SELECT hu.site, hu.announcement_id, mode() WITHIN GROUP (ORDER BY hu.addr_core) AS addr_core
