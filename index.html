@@ -42,10 +42,11 @@ body.theme-dark .hu-group-head:hover{background:#262932}
 body.theme-dark .hu-round-badge{background:#1f2229;color:var(--ink-2);border-color:var(--line)}
 body.theme-dark .hu-round-badge.hu-round-old{background:#3a2f14;color:#e9c979;border-color:#6b5320}
 body.theme-dark .zf-round-tag{background:#3a2f14;color:#e9c979;border-color:#6b5320}
-body.fs-small{font-size:13px}
-body.fs-large{font-size:17px}
+/* 🔵 2026-12-14 실사용 7회차 — 글자 크기 설정: 화면 글자는 px·토큰마다 calc(N*var(--fs,1))로 묶였다(배율 하나) · 기본 1 = 바뀜 0 */
+body.fs-small{font-size:13px;--fs:.9}
+body.fs-large{font-size:17px;--fs:1.2}
 .wrap{max-width:720px;margin:0 auto;padding:1.5rem 1rem}
-.sub{font-size:14px;color:#666;line-height:1.7}
+.sub{font-size:calc(14px*var(--fs,1));color:#666;line-height:1.7}
 .badge{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-size:var(--t-xs);padding:4px 12px;border-radius:var(--r-l);background:#E1F5EE;color:#085041;margin-top:0.75rem;font-weight:500}
 .steps{display:flex;gap:8px;margin-bottom:1.5rem}
 /* 대탭 (메인 카테고리) */
@@ -54,19 +55,19 @@ body.fs-large{font-size:17px}
 .maintab.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,0.08)}
 /* 소탭 (서브 네비게이션) */
 .subtabs{display:flex;gap:8px;margin-bottom:1.25rem}
-.subtab{flex:1;padding:0.6rem 0.5rem;border-radius:var(--r-s);border:1px solid #e0e0d8;font-size:13px;color:#888;text-align:center;cursor:pointer;background:#fff;font-weight:500}
+.subtab{flex:1;padding:0.6rem 0.5rem;border-radius:var(--r-s);border:1px solid #e0e0d8;font-size:calc(13px*var(--fs,1));color:#888;text-align:center;cursor:pointer;background:#fff;font-weight:500}
 .subtab.active{background:var(--surface-2);border-color:var(--ink);color:var(--ink)}
 .subtab.done{background:#f5f5f0;color:#aaa;border-color:#e8e8e0}
 /* 짓는 중 placeholder */
 .building-box{text-align:center;padding:3rem 1.5rem;background:#fafaf6;border-radius:var(--r-l);border:1.5px dashed #d8d4c8}
-.building-icon{font-size:48px;margin-bottom:1rem}
-.building-title{font-size:17px;font-weight:700;color:#444;margin-bottom:8px}
-.building-desc{font-size:13px;color:#999;line-height:1.7;max-width:320px;margin:0 auto}
-.building-progress{display:inline-flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line-2);border-radius:var(--r-l);padding:6px 16px;margin-top:1.25rem;font-size:12px;color:var(--ink-3);font-weight:600}
+.building-icon{font-size:calc(48px*var(--fs,1));margin-bottom:1rem}
+.building-title{font-size:calc(17px*var(--fs,1));font-weight:700;color:#444;margin-bottom:8px}
+.building-desc{font-size:calc(13px*var(--fs,1));color:#999;line-height:1.7;max-width:320px;margin:0 auto}
+.building-progress{display:inline-flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line-2);border-radius:var(--r-l);padding:6px 16px;margin-top:1.25rem;font-size:calc(12px*var(--fs,1));color:var(--ink-3);font-weight:600}
 /* 환경설정 - 토글 스위치 */
 .setting-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #f0f0e8;gap:12px}
 .setting-row:last-child{border-bottom:none}
-.setting-label{font-size:13px;font-weight:500;color:#111}
+.setting-label{font-size:calc(13px*var(--fs,1));font-weight:500;color:#111}
 .setting-sub{font-size:var(--t-xs);color:#999;margin-top:2px}
 .toggle{position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0}
 .toggle input{opacity:0;width:0;height:0}
@@ -74,15 +75,15 @@ body.fs-large{font-size:17px}
 .toggle-slider:before{position:absolute;content:"";height:18px;width:18px;left:3px;bottom:3px;background-color:#fff;border-radius:var(--r-round);transition:0.2s}
 .toggle input:checked + .toggle-slider{background-color:var(--ink)}
 .toggle input:checked + .toggle-slider:before{transform:translateX(18px)}
-.step{flex:1;padding:0.65rem 0.5rem;border-radius:var(--r-s);border:1px solid #e0e0d8;font-size:12px;color:#888;text-align:center;cursor:pointer;background:#fff;transition:all 0.15s;font-weight:500}
+.step{flex:1;padding:0.65rem 0.5rem;border-radius:var(--r-s);border:1px solid #e0e0d8;font-size:calc(12px*var(--fs,1));color:#888;text-align:center;cursor:pointer;background:#fff;transition:all 0.15s;font-weight:500}
 .step.active{background:var(--surface-2);border-color:var(--ink);color:var(--ink)}
 .step.done{background:#f5f5f0;color:#aaa;border-color:#e8e8e0}
 .panel{background:#fff;border:1px solid #e8e8e0;border-radius:var(--r-l);padding:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
-.panel-title{font-size:17px;font-weight:600;margin-bottom:1.25rem;color:#111}
+.panel-title{font-size:calc(17px*var(--fs,1));font-weight:600;margin-bottom:1.25rem;color:#111}
 .field{margin-bottom:1rem}
-.label{font-size:13px;color:#555;margin-bottom:6px;display:block;font-weight:500}
+.label{font-size:calc(13px*var(--fs,1));color:#555;margin-bottom:6px;display:block;font-weight:500}
 .zf-agex>summary{cursor:pointer;margin:0}
-.diag-hint{font-size:12px;color:#6B6B63;margin:0.35rem 0 0;line-height:1.5;word-break:keep-all}
+.diag-hint{font-size:calc(12px*var(--fs,1));color:#6B6B63;margin:0.35rem 0 0;line-height:1.5;word-break:keep-all}
 .zf-car-none{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--t-s,14px);color:var(--ink,#333);cursor:pointer}   /* 판 Y 2 */
 .zf-car-none input{width:18px;height:18px;margin:0}
 .zf-cls{border:0;margin:0;padding:0;min-width:0}
@@ -93,67 +94,69 @@ body.fs-large{font-size:17px}
 .zf3-sgg-l .chip b{font-family:var(--f-led);font-weight:700}
 .zf-cls>legend{padding:0}
 .zf-cls-opts{display:flex;flex-wrap:wrap;gap:6px}
-.zf-cls-opts label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid #ddd;border-radius:var(--r-s);background:#fff;font-size:14px;color:#333;cursor:pointer}
+.zf-cls-opts label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid #ddd;border-radius:var(--r-s);background:#fff;font-size:calc(14px*var(--fs,1));color:#333;cursor:pointer}
 .zf-cls-opts input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 .zf-cls-opts label:has(input:checked){border-color:var(--ink);background:var(--surface-2);color:var(--ink);font-weight:600}
 body.theme-dark .diag-hint{color:#9aa0aa}
 body.theme-dark .zf-cls-opts label{background:#1f2229;border-color:#3a3e48;color:#d8dbe0}
 body.theme-dark .zf-cls-opts label:has(input:checked){background:var(--surface-2);border-color:var(--ink);color:var(--ink)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-select,input[type=number],input[type=text],input[type=email]{width:100%;padding:9px 12px;font-size:14px;border:1px solid #ddd;border-radius:var(--r-s);background:#fff;color:#111;outline:none;transition:border 0.15s}
+select,input[type=number],input[type=text],input[type=email]{width:100%;padding:9px 12px;font-size:calc(14px*var(--fs,1));border:1px solid #ddd;border-radius:var(--r-s);background:#fff;color:#111;outline:none;transition:border 0.15s}
 select:focus,input:focus{border-color:var(--focus)}
 /* 공고 검색창(flex 레이아웃)은 전역 width:100% 규칙과 충돌해 찌그러지므로 이 두 요소만 예외 처리 */
 #noticeSearchInput{width:auto;flex:1;min-width:0}
 #noticeSearchScopeSel{width:auto;flex:0 0 auto}
-.btn{width:100%;padding:11px;border-radius:var(--r-s);font-size:14px;font-weight:600;cursor:pointer;border:none;margin-top:0.5rem;transition:all 0.15s}
+.btn{width:100%;padding:11px;border-radius:var(--r-s);font-size:calc(14px*var(--fs,1));font-weight:600;cursor:pointer;border:none;margin-top:0.5rem;transition:all 0.15s}
 .btn-primary{background:var(--brand);color:#fff}
 .btn-primary:hover{background:var(--brand-ink)}
 .btn-sec{background:#f5f5f0;color:#333;border:1px solid #ddd}
-.btn-sm{width:auto;padding:7px 14px;font-size:12px;font-weight:500;border-radius:var(--r-s)}
+.btn-sm{width:auto;padding:7px 14px;font-size:calc(12px*var(--fs,1));font-weight:500;border-radius:var(--r-s)}
 .result{margin-top:1rem}
 .rbox{border-radius:var(--r-s);padding:1rem 1.25rem;margin-bottom:0.75rem}
 .ok{background:#E1F5EE;border:1px solid #9FE1CB}
 .warn{background:#FAEEDA;border:1px solid #FAC775}
 .err{background:#FCEBEB;border:1px solid #F7C1C1}
-.rtitle{font-size:14px;font-weight:600;margin-bottom:5px}
-.rdesc{font-size:13px;line-height:1.65}
+.rtitle{font-size:calc(14px*var(--fs,1));font-weight:600;margin-bottom:5px}
+.rdesc{font-size:calc(13px*var(--fs,1));line-height:1.65}
 .ok .rtitle{color:var(--ink)}.ok .rdesc{color:var(--ink)}
 .warn .rtitle{color:#633806}.warn .rdesc{color:#854F0B}
 .err .rtitle{color:#501313}.err .rdesc{color:var(--warn)}
 .hcard{background:#fff;border:1px solid #e8e8e0;border-radius:var(--r-l);padding:1rem 1.25rem;margin-bottom:0.75rem;transition:border-color 0.15s}
 .hcard.top1{border:2px solid var(--ink)}
 .htop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;gap:8px}
-.hname{font-size:14px;font-weight:600;color:#111;margin-top:4px;flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hname{font-size:calc(14px*var(--fs,1));font-weight:600;color:#111;margin-top:4px;flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .htag{font-size:var(--t-xs);padding:3px 10px;border-radius:var(--r-s);font-weight:500;white-space:nowrap;flex-shrink:0}
 .tag-apt{background:var(--surface-2);color:var(--ink-2)}
 .tag-ofi{background:#EEEDFE;color:#3C3489}
 .tag-mix{background:#EAF3DE;color:#27500A}
-.haddr{font-size:12px;color:#888;margin-bottom:10px;line-height:1.5}
+.haddr{font-size:calc(12px*var(--fs,1));color:#888;margin-bottom:10px;line-height:1.5}
 .hgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 @media(max-width:400px){.hgrid{grid-template-columns:repeat(2,1fr)}.detail-grid{grid-template-columns:1fr}}
 .mcard{background:#f8f8f4;border-radius:var(--r-s);padding:7px 8px;text-align:center}
 .mlabel{font-size:var(--t-xs);color:#999;margin-bottom:2px}
-.mval{font-size:13px;font-weight:600;color:#111}
+.mval{font-size:calc(13px*var(--fs,1));font-weight:600;color:#111}
 .best{font-size:var(--t-xs);background:var(--surface-2);color:var(--ink-2);padding:3px 10px;border-radius:var(--r-s);margin-right:6px}
 .rank{font-size:var(--t-xs);color:#aaa}
 .checklist{list-style:none}
-.checklist li{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid #f0f0e8;font-size:13px;line-height:1.55}
+.checklist li{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid #f0f0e8;font-size:calc(13px*var(--fs,1));line-height:1.55}
 .checklist li:last-child{border-bottom:none}
 .cicon{width:20px;height:20px;border-radius:var(--r-round);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;font-size:var(--t-xs);font-weight:700}
 .creq{background:#E1F5EE;color:#085041}
 .ccond{background:#FAEEDA;color:#633806}
 .slabel{font-size:var(--t-xs);font-weight:600;color:#aaa;margin:1rem 0 0.5rem;text-transform:uppercase;letter-spacing:0.06em}
 .dday{text-align:center;background:#E1F5EE;border-radius:var(--r-s);padding:1rem;margin-bottom:1.25rem;border:1px solid #9FE1CB}
-.dday-num{font-size:26px;font-weight:700;color:#085041}
-.dday-sub{font-size:12px;color:var(--ink-2);margin-top:2px}
+.dday-num{font-size:calc(26px*var(--fs,1));font-weight:700;color:#085041}
+.dday-sub{font-size:calc(12px*var(--fs,1));color:var(--ink-2);margin-top:2px}
 .hidden{display:none}
-.count-info{font-size:13px;color:#888;margin-bottom:0.75rem;display:flex;justify-content:space-between;align-items:center}
+.count-info{font-size:calc(13px*var(--fs,1));color:#888;margin-bottom:0.75rem;display:flex;justify-content:space-between;align-items:center}
 /* 다중선택 칩 */
 .chip-group{display:flex;flex-wrap:wrap;gap:6px}
-.chip{padding:7px 14px;border-radius:var(--r-l);border:1px solid #ddd;background:#fff;font-size:13px;color:#444;cursor:pointer;transition:all 0.12s;user-select:none}
+.chip{padding:7px 14px;border-radius:var(--r-l);border:1px solid #ddd;background:#fff;font-size:calc(13px*var(--fs,1));color:#444;cursor:pointer;transition:all 0.12s;user-select:none}
 .chip:hover{border-color:var(--ink)}
 .chip.sel{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:500}
+/* 🔵 2026-12-14(실사용 7회차) — 어둡게: 칩 묶음(매칭 · 설정)의 안 고른 칩이 흰 바탕(#fff)이라 고른 칩(밝은 잉크)과 거의 같아 보였다 → 안 고른 칩은 어두운 면 */
+html[data-ui="d3"] body.theme-dark .chip-group > .chip:not(.sel){background:var(--surface);border-color:var(--line);color:var(--ink-2)}
 /* 🔵 2026-11-11(날값 토큰 1차) — 경고 칩·경고 상자·대상 맞음 줄: 인라인 날값 → 클래스 + 토큰 */
 .chip.sel.zf-chip-warn{background:var(--warn);border-color:var(--warn);color:var(--paper)}
 .zf-warn-box{color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-line)}
@@ -170,44 +173,44 @@ select:focus,input:focus{border-color:var(--focus)}
 /* 범위 입력 */
 .range-row{display:flex;align-items:center;gap:8px}
 .range-row input{flex:1}
-.range-sep{font-size:13px;color:#999;flex-shrink:0}
+.range-sep{font-size:calc(13px*var(--fs,1));color:#999;flex-shrink:0}
 /* 정렬 탭 */
 .sort-row{display:flex;gap:6px;margin-bottom:0.75rem;flex-wrap:wrap}
-.sort-btn{padding:6px 12px;font-size:12px;border-radius:var(--r-s);border:1px solid #ddd;background:#fff;color:#555;cursor:pointer;white-space:nowrap}
+.sort-btn{padding:6px 12px;font-size:calc(12px*var(--fs,1));border-radius:var(--r-s);border:1px solid #ddd;background:#fff;color:#555;cursor:pointer;white-space:nowrap}
 .sort-btn.active{background:#111;border-color:#111;color:#fff;font-weight:500}
-.more-btn{width:100%;padding:10px;border-radius:var(--r-s);border:1px dashed #ccc;background:#fafaf6;color:#666;font-size:13px;cursor:pointer;margin-top:0.5rem}
+.more-btn{width:100%;padding:10px;border-radius:var(--r-s);border:1px dashed #ccc;background:#fafaf6;color:#666;font-size:calc(13px*var(--fs,1));cursor:pointer;margin-top:0.5rem}
 .alert-signup-box{background:#E1F5EE;border:1px solid #9FE1CB;border-radius:var(--r-l);padding:16px 18px;margin-top:1rem}
-.alert-signup-box input[type=email]{padding:9px 12px;font-size:13px;border:1px solid var(--line);border-radius:var(--r-s)}
+.alert-signup-box input[type=email]{padding:9px 12px;font-size:calc(13px*var(--fs,1));border:1px solid var(--line);border-radius:var(--r-s)}
 .more-btn:hover{background:#f0f0e8}
-.detail-toggle-btn{width:100%;padding:8px;margin-top:8px;border-radius:var(--r-s);border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);font-size:12px;font-weight:500;cursor:pointer}
+.detail-toggle-btn{width:100%;padding:8px;margin-top:8px;border-radius:var(--r-s);border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);font-size:calc(12px*var(--fs,1));font-weight:500;cursor:pointer}
 .detail-toggle-btn:hover{background:#E1F5EE}
 .detail-box{margin-top:8px;padding-top:8px;border-top:1px dashed #e0e0d8}
 .detail-inner{display:flex;flex-direction:column;gap:8px}
 .detail-row{display:flex;gap:8px;flex-wrap:wrap}
-.detail-link{flex:1;min-width:140px;text-align:center;padding:8px 10px;background:var(--surface);border-radius:var(--r-s);font-size:12px;color:var(--ink-2);text-decoration:none;border:1px solid var(--line-2)}
+.detail-link{flex:1;min-width:140px;text-align:center;padding:8px 10px;background:var(--surface);border-radius:var(--r-s);font-size:calc(12px*var(--fs,1));color:var(--ink-2);text-decoration:none;border:1px solid var(--line-2)}
 .detail-link:hover{background:var(--surface-2)}
 .detail-note{font-size:var(--t-xs);color:#999;line-height:1.6;padding:0 2px}
 .map-box{width:100%;height:220px;border-radius:var(--r-s);overflow:hidden;border:1px solid #e8e8e0;background:#f0f0e8}
 .hu-wrap{margin-top:12px;border-top:1px solid #e8e8e0;padding-top:12px}
-.hu-title{font-size:13px;font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
+.hu-title{font-size:calc(13px*var(--fs,1));font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
 .policy-wrap{margin-top:12px;border-top:1px solid #e8e8e0;padding-top:12px}
-.stale-src{display:block;background:#fff8e6;border:1px solid #f0d9a0;border-radius:var(--r-s);padding:8px 10px;margin:0 0 10px;font-size:12px;line-height:1.5;color:#6b5320}
+.stale-src{display:block;background:#fff8e6;border:1px solid #f0d9a0;border-radius:var(--r-s);padding:8px 10px;margin:0 0 10px;font-size:calc(12px*var(--fs,1));line-height:1.5;color:#6b5320}
 .stale-src-msg{display:block}
 .stale-src-note{display:block;margin-top:4px;color:#7a6533;white-space:pre-wrap}
 .stale-src-note:empty{display:none}
-.policy-title{font-size:13px;font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
+.policy-title{font-size:calc(13px*var(--fs,1));font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
 .policy-item{border:1px solid #e8e8e0;border-radius:var(--r-s);padding:10px 12px;margin-bottom:8px}
 .policy-item:last-child{margin-bottom:0}
-.policy-category{font-size:12px;font-weight:600;color:var(--ink-2,#3D424A);margin-bottom:4px}   /* 🔵 2026-11-10(12월 재편 ④ ①) — #1D9E75 글자(약 3.4:1) → 4.5:1 이상 */
+.policy-category{font-size:calc(12px*var(--fs,1));font-weight:600;color:var(--ink-2,#3D424A);margin-bottom:4px}   /* 🔵 2026-11-10(12월 재편 ④ ①) — #1D9E75 글자(약 3.4:1) → 4.5:1 이상 */
 body.theme-dark .policy-category{color:var(--ink-2,#C5C9D0)}
-.policy-content{font-size:12px;color:#555;line-height:1.5;white-space:pre-wrap}
+.policy-content{font-size:calc(12px*var(--fs,1));color:#555;line-height:1.5;white-space:pre-wrap}
 /* 🔵 B62 ⑦ — 정책 안내: 고정 → 검색 → 칩 → 제목 목록(누르면 펼침) */
 .pol-pinned{border-color:#F0D9A8;background:#FFFBF1}
-.pol-search{width:100%;box-sizing:border-box;font-size:13px;padding:7px 10px;border:1px solid #d8d8d0;border-radius:var(--r-s);margin:2px 0 8px}
+.pol-search{width:100%;box-sizing:border-box;font-size:calc(13px*var(--fs,1));padding:7px 10px;border:1px solid #d8d8d0;border-radius:var(--r-s);margin:2px 0 8px}
 /* 🔵 2026-11-02(우편함 「표시층 — … 검색창 × …」 B) — 검색 칸 오른쪽 끝 지우기(×). 글자가 있을 때만(:placeholder-shown — 코드가 칸을 비워도 저절로 숨는다) · 누름 칸 40px */
 .zf-clr-wrap{position:relative;flex:1;min-width:0;display:block}
 .zf-clr-wrap>input,.zf-clr-wrap>#noticeSearchInput{width:100%!important;box-sizing:border-box;padding-right:40px!important}
-.zf-clr{position:absolute;right:0;top:50%;transform:translateY(-50%);width:40px;height:40px;padding:0;border:0;background:transparent;color:#888;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:var(--r-round)}
+.zf-clr{position:absolute;right:0;top:50%;transform:translateY(-50%);width:40px;height:40px;padding:0;border:0;background:transparent;color:#888;font-size:calc(20px*var(--fs,1));line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:var(--r-round)}
 .zf-clr:hover{color:#333}
 .zf-clr:focus-visible{outline:2px solid var(--focus);outline-offset:-4px}
 .zf-clr-wrap>input:placeholder-shown+.zf-clr{display:none}
@@ -220,7 +223,7 @@ body.theme-dark .zf-clr{color:#aaa}
 .pol-chip[disabled]{opacity:.4;cursor:default}
 .pol-tools{display:flex;justify-content:flex-end;margin-bottom:6px}
 .pol-toggle-all{font-size:var(--t-xs);color:var(--ink-2);background:none;border:none;text-decoration:underline;cursor:pointer;padding:2px 0}
-.pol-group-head{font-size:12px;font-weight:700;color:#444;margin:10px 0 6px}
+.pol-group-head{font-size:calc(12px*var(--fs,1));font-weight:700;color:#444;margin:10px 0 6px}
 details.pol-item{padding:0}
 details.pol-item>summary{list-style:none;cursor:pointer;padding:10px 12px;font-size:var(--t-body);font-weight:600;color:var(--ink);line-height:1.45}
 details.pol-item>summary::-webkit-details-marker{display:none}
@@ -290,9 +293,9 @@ details.pol-item>.policy-content{padding:0 12px 10px}
 .pol-plain-off .pol-raw{margin:0;border-top:0}
 .pol-plain-off .pol-raw>.policy-content{padding:0 12px 10px}
 .pol-site{display:inline-block;margin-right:6px;padding:0 6px;border-radius:var(--r-pill);background:#EEF2FA;color:#3D5A99;font-size:var(--t-xs);font-weight:600;vertical-align:1px}
-.pol-empty{font-size:12px;color:#888;padding:6px 2px}
-.pol-xref{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:4px 0 8px;font-size:12px;color:#6B6B63}
-.pol-xref-btn{min-height:44px;padding:0 12px;border:1px solid #cfd8d3;border-radius:var(--r-s);background:#fff;color:var(--ink-2);text-decoration:underline;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+.pol-empty{font-size:calc(12px*var(--fs,1));color:#888;padding:6px 2px}
+.pol-xref{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:4px 0 8px;font-size:calc(12px*var(--fs,1));color:#6B6B63}
+.pol-xref-btn{min-height:44px;padding:0 12px;border:1px solid #cfd8d3;border-radius:var(--r-s);background:#fff;color:var(--ink-2);text-decoration:underline;font-size:calc(12px*var(--fs,1));font-weight:600;cursor:pointer;font-family:inherit}
 body.theme-dark .pol-xref{color:#9aa0aa}
 body.theme-dark .pol-xref-btn{background:#1f2229;border-color:#3a3e48;color:var(--ink-2)}
 .pol-site.pol-common{background:#F1F1EC;color:#5F5F57}
@@ -307,10 +310,10 @@ mark.zf-hl{background:#FFE27A;color:inherit;font-weight:700;padding:0;border-rad
 body.theme-dark mark.zf-hl{background:#7A5F00;color:#fff}
 /* 🔵 B62 ①② — 날짜 줄 아래 한 줄. 🔵 표시층 B ② 접힌 상태는 두 줄까지(첫 날짜가 보이게) · 펼침 표시 ▾는 말줄임 밖 별도 칸 · 누르면 펼친다 */
 .zf-org-sup{margin:4px 0 2px}
-.zf-org-sup span{display:inline-block;font-size:12px;font-weight:700;color:#3B4A6B;background:#E8EDF7;border-radius:var(--r-pill);padding:2px 10px}
-.zf-wave-slot{font-size:12px;color:var(--ink-2);background:var(--surface-2);border-radius:var(--r-s);padding:4px 10px;margin:4px 0 6px}
+.zf-org-sup span{display:inline-block;font-size:calc(12px*var(--fs,1));font-weight:700;color:#3B4A6B;background:#E8EDF7;border-radius:var(--r-pill);padding:2px 10px}
+.zf-wave-slot{font-size:calc(12px*var(--fs,1));color:var(--ink-2);background:var(--surface-2);border-radius:var(--r-s);padding:4px 10px;margin:4px 0 6px}
 html[data-ui="d3"] .zf-org-sup span{background:var(--surface-2);color:var(--ink)}
-.zf-route-line{font-size:12px;color:#8A5A12;background:#FBF0DC;border-radius:var(--r-s);padding:4px 10px;margin:-4px 0 8px;cursor:pointer;display:flex;align-items:flex-start;gap:6px}
+.zf-route-line{font-size:calc(12px*var(--fs,1));color:#8A5A12;background:#FBF0DC;border-radius:var(--r-s);padding:4px 10px;margin:-4px 0 8px;cursor:pointer;display:flex;align-items:flex-start;gap:6px}
 .zf-route-text{flex:1;min-width:0;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
 .zf-route-line.open .zf-route-text{display:block;-webkit-line-clamp:unset}
 .zf-route-more{flex-shrink:0;line-height:1.5;font-weight:700}
@@ -323,16 +326,16 @@ body.theme-dark .zf-route-line{background:var(--surface-2,#23262C);color:var(--i
 .hu-wait-badge{padding:2px 9px;font-size:var(--t-xs);cursor:help;display:inline-block;margin-left:6px;background:#F6F6F2;color:#6B6B63;border-color:#E8E8E0;font-weight:600}
 .zf-rentlow-head{margin:0 0 6px}
 .docs-wrap{margin-top:12px;border-top:1px solid #e8e8e0;padding-top:12px}
-.docs-title{font-size:13px;font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
+.docs-title{font-size:calc(13px*var(--fs,1));font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
 .docs-group{border:1px solid #e8e8e0;border-radius:var(--r-s);padding:10px 12px;margin-bottom:8px}
 .docs-group-required{border-color:var(--ink)}
-.docs-level{font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:4px}
+.docs-level{font-size:calc(12px*var(--fs,1));font-weight:600;color:var(--ink-2);margin-bottom:4px}
 .docs-list{margin:0;padding-left:18px}
-.docs-list li{font-size:12px;color:#555;line-height:1.6}
+.docs-list li{font-size:calc(12px*var(--fs,1));color:#555;line-height:1.6}
 .docs-note{font-size:var(--t-xs);color:#888;line-height:1.5;margin-top:6px}
 .elig-wrap{margin-top:12px;border-top:1px solid #e8e8e0;padding-top:12px}
-.elig-title{font-size:13px;font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
-.elig-item{border:1px solid #e8e8e0;border-radius:var(--r-s);padding:10px 12px;margin-bottom:8px;font-size:12px}
+.elig-title{font-size:calc(13px*var(--fs,1));font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
+.elig-item{border:1px solid #e8e8e0;border-radius:var(--r-s);padding:10px 12px;margin-bottom:8px;font-size:calc(12px*var(--fs,1))}
 .elig-item:last-child{margin-bottom:0}
 .elig-head{font-weight:600;color:var(--ink);margin-bottom:4px}
 .elig-row{display:flex;justify-content:space-between;gap:8px;color:#555;padding:2px 0;margin-bottom:6px;align-items:flex-start}
@@ -354,8 +357,8 @@ body.theme-dark .elig-key{color:#e8e8e8}
 body.theme-dark .elig-subrow{border-left-color:#3a3d47}
 body.theme-dark .elig-subrow span:first-child{color:#9aa0aa}
 .extras-wrap{margin-top:12px;border-top:1px solid #e8e8e0;padding-top:12px}
-.extras-title{font-size:13px;font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
-.extras-group-label{font-size:12px;font-weight:600;color:#555;margin:8px 0 6px}
+.extras-title{font-size:calc(13px*var(--fs,1));font-weight:600;color:#333;margin-bottom:8px;cursor:pointer}
+.extras-group-label{font-size:calc(12px*var(--fs,1));font-weight:600;color:#555;margin:8px 0 6px}
 .extras-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
 .extras-thumb{display:block;border-radius:var(--r-s);overflow:hidden;border:1px solid #e8e8e0;aspect-ratio:1/1;position:relative;background:#f8f8f8}
 .extras-thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -366,7 +369,7 @@ body.theme-dark .elig-subrow span:first-child{color:#9aa0aa}
 .extras-thumb-nopreview{background:#f4f6f8}
 .extras-thumb-missing-mark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;font-size:var(--t-xs);line-height:1.3;color:#8a8a80}
 .extras-missing-note{font-size:var(--t-xs);line-height:1.5;color:#8a6d3b;background:#fdf6e3;border:1px solid #f0e2c0;border-radius:var(--r-s);padding:6px 8px;margin:6px 0}
-.extras-modal-unavailable{color:#bbb;font-size:13px;line-height:1.6;text-align:center;padding:24px 16px}
+.extras-modal-unavailable{color:#bbb;font-size:calc(13px*var(--fs,1));line-height:1.6;text-align:center;padding:24px 16px}
 body.theme-dark .extras-thumb-missing{background:#24262d;border-color:#3a3d47}
 body.theme-dark .extras-thumb-nopreview{background:#23262c}
 body.theme-dark .extras-thumb-missing-mark{color:#8b9099}
@@ -379,36 +382,36 @@ body.theme-dark .extras-missing-note{color:#d8c48a;background:#2a2721;border-col
 .extras-modal-body .zf-rot-wrap{position:relative;display:block;flex:0 0 auto;overflow:hidden}
 .extras-modal-body .zf-rot-wrap img{position:absolute;left:50%;top:50%;max-width:none;max-height:none;transform-origin:center}
 .extras-modal-body iframe{width:100%;height:80vh;border:0}
-.extras-modal-close{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:var(--r-round);border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.45);color:#fff;font-size:16px;cursor:pointer;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center}
-.extras-modal-nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:var(--r-round);border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.45);color:#fff;font-size:22px;cursor:pointer;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center}
+.extras-modal-close{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:var(--r-round);border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.45);color:#fff;font-size:calc(16px*var(--fs,1));cursor:pointer;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center}
+.extras-modal-nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:var(--r-round);border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.45);color:#fff;font-size:calc(22px*var(--fs,1));cursor:pointer;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center}
 .extras-modal-prev{left:8px}
 .extras-modal-next{right:8px}
-.extras-modal-footer{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#1a1a1a;color:#ddd;font-size:12px}
+.extras-modal-footer{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#1a1a1a;color:#ddd;font-size:calc(12px*var(--fs,1))}
 .extras-modal-caption{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .extras-modal-caption .extras-modal-same{display:block;white-space:normal;overflow-wrap:anywhere;opacity:.85}   /* 2026-11-03 — 「(○○형과 같은 파일)」 꼬리는 말줄임 밖 한 줄(390px에서 잘리면 뜻이 사라짐 · claude.ai 판정) */
 .extras-modal-counter{color:#999}
 .extras-modal-drive-link{color:inherit;white-space:nowrap;text-decoration:underline}
 .hu-list{display:flex;flex-direction:column;gap:8px}
 .hu-row{background:#f8f8f8;border:1px solid #e8e8e0;border-radius:var(--r-s);padding:8px 10px}
-.hu-addr{font-size:12px;font-weight:600;color:#333;margin-bottom:6px}
+.hu-addr{font-size:calc(12px*var(--fs,1));font-weight:600;color:#333;margin-bottom:6px}
 /* grid auto-fit는 트랙 폭을 컬럼 개수만 보고 균등 분배해서, 라벨+값(white-space:nowrap)이
    실제 필요한 폭보다 트랙이 좁으면 옆 항목과 겹쳐 보이는 문제가 있어 flex-wrap으로 변경.
    각 항목이 자기 내용 폭만큼만 차지하고, 공간이 부족하면 항목 전체가 통째로 다음 줄로 넘어간다. */
 .hu-fields{display:flex;flex-wrap:wrap;gap:4px 12px}
-.hu-item{font-size:12px;white-space:nowrap;flex:0 0 auto}
+.hu-item{font-size:calc(12px*var(--fs,1));white-space:nowrap;flex:0 0 auto}
 /* 임대조건 칸만 예외 — 「보증금 A·월 B 또는 보증금 C·월 D」는 한 줄로는 360px 폭을 넘긴다.
    🔴 .hu-item 전체를 풀지 않는다. 나머지 항목의 「자기 내용 폭만큼 차지하고 통째로 넘어간다」는
    배치가 그대로 유지돼야 한다 — 여기만 한 줄을 통째로 쓰고 안에서 접는다. */
 .hu-item-wide{white-space:normal;flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 /* 세대 정보가 아직 없는 블록 — 빈 상자를 남기지 않는다(「세대수 정보 없음」과 같은 형태). */
-.blk-empty,.blk-round-note{font-size:12px;color:#999;margin:6px 0;padding:8px 10px;background:#f4f4f2;border-radius:var(--r-s)}
+.blk-empty,.blk-round-note{font-size:calc(12px*var(--fs,1));color:#999;margin:6px 0;padding:8px 10px;background:#f4f4f2;border-radius:var(--r-s)}
 /* 페이저 — 360px 한 줄에 들어가야 하므로 버튼을 최소로 줄인다. 새 색을 만들지 않고 기존 회색 토큰만 쓴다. */
-.pg-range{font-size:12px;color:#888;margin:0 0 8px;text-align:right}
+.pg-range{font-size:calc(12px*var(--fs,1));color:#888;margin:0 0 8px;text-align:right}
 .pg-bar{display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:nowrap;margin:14px 0 4px}
-.pg-btn{min-width:28px;height:30px;padding:0 6px;font-size:12px;border:1px solid var(--line-2);border-radius:var(--r-s);background:var(--paper);color:var(--ink-2);cursor:pointer;flex:0 0 auto}
+.pg-btn{min-width:28px;height:30px;padding:0 6px;font-size:calc(12px*var(--fs,1));border:1px solid var(--line-2);border-radius:var(--r-s);background:var(--paper);color:var(--ink-2);cursor:pointer;flex:0 0 auto}
 .pg-btn[aria-current="page"]{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:700}
 .pg-btn:disabled{color:#ccc;cursor:default}
-.pg-gap{min-width:14px;text-align:center;font-size:12px;color:#bbb;flex:0 0 auto}
+.pg-gap{min-width:14px;text-align:center;font-size:calc(12px*var(--fs,1));color:#bbb;flex:0 0 auto}
 .hu-label{color:#999;margin-right:4px}
 .hu-note-wrap{margin-top:8px;padding-top:8px;border-top:1px dashed #e0e0d8}
 .hu-note-item{margin:4px 0}
@@ -440,16 +443,18 @@ body.theme-dark .extras-missing-note{color:#d8c48a;background:#2a2721;border-col
 .hu-diff-item.hu-diff-down{border-color:#cfdcea;background:#f2f7fc;color:#2f5f8f}
 /* 지난 회차 — 접어서 둔다. 🔴 거르는 것이 아니라 계층을 나누는 것이라 언제든 펼쳐 볼 수 있다. */
 .hu-past{margin-top:10px;border-top:1px dashed #e0e0d8;padding-top:10px}
-.hu-past-title{font-size:12px;font-weight:600;color:#777;cursor:pointer}
+.hu-past-title{font-size:calc(12px*var(--fs,1));font-weight:600;color:#777;cursor:pointer}
 /* 🔵 2026-11-11(우편함 「표시층 — 커트라인 칸 셋」) — 계산 값 꼬리 · 추이는 넓으면 열, 좁으면(390 · 1280 상세 패널 480px) 주택형 줄 아래 둘째 줄 */
-.zf-cut-calc{color:var(--ink-3,#5A616B);font-size:12px}
+.zf-cut-calc{color:var(--ink-3,#5A616B);font-size:calc(12px*var(--fs,1))}
 .zf-cut-detail{container-type:inline-size}
 .zf-cut-trc{display:none}
-.zf-cut-trr td{font-size:12px;color:var(--ink-2,#3D424A);line-height:1.5}
+.zf-cut-trr td{font-size:calc(12px*var(--fs,1));color:var(--ink-2,#3D424A);line-height:1.5}
 @container (min-width:600px){.zf-cut-trc{display:table-cell}.zf-cut-trr{display:none}}
+.zf-cut-trc-note{display:none}
+@container (min-width:600px){.zf-cut-trc-note{display:block}}
 .hu-past-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .hu-past-list .hu-row{background:#fafaf6}
-.policy-round-head{font-size:12px;font-weight:600;color:#777;margin:10px 0 6px}
+.policy-round-head{font-size:calc(12px*var(--fs,1));font-weight:600;color:#777;margin:10px 0 6px}
 .hu-past-only{padding:2px 9px;font-size:var(--t-xs);cursor:default;display:inline-block;margin-left:6px;background:#f0efe9;color:#777;border-color:#ddd}
 /* 🔵 2026-11-02 — 2주차 화면 판 ②③④: 자격 머리 칩 · 정책 칸 위 원문 근거 줄(접힘 밖 · 경고 / 안내 두 꼴) */
 .zf-rent-line{font-size:var(--t-xs);color:#4f6b62;margin:-2px 0 6px;padding:0 2px;line-height:1.5}
@@ -463,7 +468,7 @@ body.theme-dark .zf-rent-line b{color:#7fd8b5}
 .zf-fixed-head .zf-fixed-raw{margin-top:4px;font-weight:400}
 .zf-fixed-head .zf-fixed-raw>summary{cursor:pointer;color:var(--ink-2);font-size:.92em}
 .zf-weak-chip{font-size:var(--t-xs);padding:1px 6px;background:#EEF2FB;border-color:#CFD9F0;color:#2B4C8C}
-.zf-pol-note{font-size:12px;line-height:1.55;margin:0 0 6px;padding:7px 10px;border-radius:var(--r-s);background:#f4f4f2;color:#555}
+.zf-pol-note{font-size:calc(12px*var(--fs,1));line-height:1.55;margin:0 0 6px;padding:7px 10px;border-radius:var(--r-s);background:#f4f4f2;color:#555}
 .zf-pol-note.warn{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn)}
 .zf-pol-note .zf-pol-src{display:block;margin-top:3px;font-size:var(--t-xs);color:#777}
 .zf-pol-note.warn .zf-pol-src{color:var(--warn)}
@@ -482,12 +487,12 @@ body.theme-dark .zf-pol-note .zf-pol-src{color:#9a9a9a}
 [data-zf-tip]:focus-visible{outline:2px solid #1F5FBF;outline-offset:2px}
 .zf-round-tag{padding:2px 9px;font-size:var(--t-xs);cursor:pointer;display:inline-block;margin-left:6px;background:#fff3d6;color:#8a6a1c;border-color:#e0b96a;font-weight:600;white-space:normal;text-align:left}
 body.theme-dark .hu-past-title{color:#cfcfcf}
-.hu-note-price{font-size:12px;color:#555;margin-top:2px}
+.hu-note-price{font-size:calc(12px*var(--fs,1));color:#555;margin-top:2px}
 .hu-value{color:#333;font-weight:500}
-.hu-more-btn{width:100%;padding:8px;border-radius:var(--r-s);border:1px dashed #ccc;background:#fafaf6;color:#666;font-size:12px;cursor:pointer;margin-top:4px}
+.hu-more-btn{width:100%;padding:8px;border-radius:var(--r-s);border:1px dashed #ccc;background:#fafaf6;color:#666;font-size:calc(12px*var(--fs,1));cursor:pointer;margin-top:4px}
 .hu-more-btn:hover{background:#f0f0e8}
 .hu-group{border:1px solid #e8e8e0;border-radius:var(--r-s);overflow:hidden}
-.hu-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f8f8f8;padding:8px 10px;cursor:pointer;font-size:12px}
+.hu-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f8f8f8;padding:8px 10px;cursor:pointer;font-size:calc(12px*var(--fs,1))}
 .hu-group-head:hover{background:#f0f0e8}
 .hu-group-head.hu-group-active{background:var(--surface-2);border-color:var(--ink)}
 .hu-group-name{font-weight:600;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -511,8 +516,8 @@ body.theme-dark .hu-x-chip{background:#1f2229;border-color:#2c2f38;color:var(--i
    🔵 5단계 시안 — 묶음이 하나면 펼친 채 · 둘 이상이면 모두 접음(행 하나뿐인 묶음도). 접힌 머리 둘째 줄(.hu-ug-range)에
    원문 값 범위(보증금 · 월)와 계층 수를 둬 펼치지 않고도 묶음끼리 견준다(renderHousingUnitList · zfUgRangeText). */
 .hu-ug{border:1px solid #e8e8e0;border-radius:var(--r-s);overflow:hidden;background:#fff}
-.hu-ug>.hu-ug-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;background:#f8f8f8;padding:8px 10px;font-size:12px}
-.hu-ug>summary{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;background:#f8f8f8;padding:8px 10px;cursor:pointer;font-size:12px;list-style:none}
+.hu-ug>.hu-ug-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;background:#f8f8f8;padding:8px 10px;font-size:calc(12px*var(--fs,1))}
+.hu-ug>summary{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;background:#f8f8f8;padding:8px 10px;cursor:pointer;font-size:calc(12px*var(--fs,1));list-style:none}
 .hu-ug>summary::-webkit-details-marker{display:none}
 .hu-ug>summary::before{content:'▸';color:#999;margin-right:4px;flex:0 0 auto}
 .hu-ug[open]>summary::before{content:'▾'}
@@ -528,7 +533,7 @@ body.theme-dark .hu-x-chip{background:#1f2229;border-color:#2c2f38;color:var(--i
 .hu-ug-list{display:flex;flex-direction:column;gap:8px;padding:8px}
 .hu-ug-row{border-bottom:1px dashed #eee;padding-bottom:8px}
 .hu-ug-row:last-child{border-bottom:0;padding-bottom:0}
-.hu-ug-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:12px}
+.hu-ug-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:calc(12px*var(--fs,1))}
 .hu-ug-target{font-weight:600;color:#333;flex:0 0 auto}
 .hu-ug-area{color:#888;flex:0 0 auto}
 .hu-ug-price{color:#333;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
@@ -545,22 +550,22 @@ body.theme-dark .hu-ug-name,body.theme-dark .hu-ug-target,body.theme-dark .hu-ug
 .poi-tab{padding:5px 11px;font-size:var(--t-xs);border-radius:var(--r-l);border:1px solid #ddd;background:#fff;color:#666;cursor:pointer}
 .poi-tab.active{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:500}
 .poi-list{display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto}
-.poi-item{display:flex;justify-content:space-between;font-size:12px;color:#444;padding:6px 8px;background:#f8f8f4;border-radius:var(--r-s)}
+.poi-item{display:flex;justify-content:space-between;font-size:calc(12px*var(--fs,1));color:#444;padding:6px 8px;background:#f8f8f4;border-radius:var(--r-s)}
 .poi-dist{color:#999;font-size:var(--t-xs)}
-.poi-loading{font-size:12px;color:var(--ink-2,#3d424a);padding:8px;text-align:center}   /* 🔵 판 V 4 — 바탕 글자 변수(종전 #999 · 흰 바탕 2.8:1) */
+.poi-loading{font-size:calc(12px*var(--fs,1));color:var(--ink-2,#3d424a);padding:8px;text-align:center}   /* 🔵 판 V 4 — 바탕 글자 변수(종전 #999 · 흰 바탕 2.8:1) */
 /* 추정 핀 안내. 색은 기존 .warn 토큰(#FAEEDA/#FAC775/#854F0B) 그대로 — 새 색을 만들지 않는다 */
 .map-src{margin:6px 2px 0;font-size:var(--t-xs);line-height:1.5;color:var(--ink-3)}   /* 2026-11-22 상세 지도 출처 줄(주소정보 좌표 핀일 때만) */
-.map-approx{font-size:12px;line-height:1.55;color:#854F0B;background:#FAEEDA;border:1px solid #FAC775;border-radius:var(--r-s);padding:7px 10px;margin-top:6px}
+.map-approx{font-size:calc(12px*var(--fs,1));line-height:1.55;color:#854F0B;background:#FAEEDA;border:1px solid #FAC775;border-radius:var(--r-s);padding:7px 10px;margin-top:6px}
 /* 시·도까지만 아는 공고 — 지도 대신 문구로 닫는다. 빈 상자를 만들지 않는다 */
-.map-closed{display:flex;flex-direction:column;justify-content:center;height:100%;margin:0;padding:0 18px;text-align:center;font-size:13px;line-height:1.6;color:#666}
-.map-closed strong{display:block;margin-bottom:6px;font-size:13px;color:#444}
-.map-closed .sub,body.theme-dark .map-closed .sub{font-size:12px;color:#5f5f57}   /* 🔵 2026-11-26(판 L 4) — 지도 자리 바탕은 두 모드 모두 밝은 #f0f0e8 — #888 3.09:1 · 어둡게 #9aa0aa 2.3:1 → #5f5f57(AA 4.5:1 넘음) */
+.map-closed{display:flex;flex-direction:column;justify-content:center;height:100%;margin:0;padding:0 18px;text-align:center;font-size:calc(13px*var(--fs,1));line-height:1.6;color:#666}
+.map-closed strong{display:block;margin-bottom:6px;font-size:calc(13px*var(--fs,1));color:#444}
+.map-closed .sub,body.theme-dark .map-closed .sub{font-size:calc(12px*var(--fs,1));color:#5f5f57}   /* 🔵 2026-11-26(판 L 4) — 지도 자리 바탕은 두 모드 모두 밝은 #f0f0e8 — #888 3.09:1 · 어둡게 #9aa0aa 2.3:1 → #5f5f57(AA 4.5:1 넘음) */
 .zf-footer{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #e8e8e0;text-align:center}
 /* 🔵 2026-10-07(Z-2 ③ 1 · AI기본법 투명성 고지 · 다운님 승인 4) — 첫 화면(히어로 배지 자리 — 정적 글자는 「경기북부 2차 공고 6.30~7.2」였고 updateBannerFromDB 가 공고 하나로 덮어썼다. 배지를 걷어 그 함수는 할 일이 없다)과 푸터에 같은 문장. 줄바꿈 허용(배지는 한 줄 말줄임이라 문장이 잘렸다). */
-.zf-ai-note{margin:0.75rem 0 0;font-size:12px;line-height:1.6;color:#5F5F57;word-break:keep-all}
+.zf-ai-note{margin:0.75rem 0 0;font-size:calc(12px*var(--fs,1));line-height:1.6;color:#5F5F57;word-break:keep-all}
 .zf-footer .zf-ai-note{margin:0 0 6px;color:#888}
 /* 🔵 2026-11-10 비제휴 한 줄 — 상세 「원문 보기」 아래 · 바닥 첫 줄. 대비 4.5:1 이상(밝음 #5F5F57/#F8F8F8 · 어두움 #9AA0AA · d3 var(--ink-3)) — 바닥은 #888(3.5:1) 대신 진하게. */
-.zf-nonaffil{margin:8px 0 0;font-size:12px;line-height:1.55;color:#5F5F57;word-break:keep-all}
+.zf-nonaffil{margin:8px 0 0;font-size:calc(12px*var(--fs,1));line-height:1.55;color:#5F5F57;word-break:keep-all}
 .zf-footer .zf-nonaffil-foot{color:#5F5F57}
 body.theme-dark .zf-nonaffil,body.theme-dark .zf-footer .zf-nonaffil-foot{color:#9aa0aa}
 html[data-ui="d3"] .zf-nonaffil,html[data-ui="d3"] .zf-footer .zf-nonaffil-foot{color:var(--ink-3)}
@@ -579,7 +584,7 @@ body.theme-dark .zf-ai-note{color:#9aa0aa}
 .zf-fb-send{background:var(--ink,#15171b);color:var(--paper,#fff);border-color:var(--ink,#15171b);font-weight:700}
 .zf-fb-more{border-color:transparent;background:transparent;text-decoration:underline;padding:0 4px}
 .zf-fb-done{padding:6px 0;color:var(--ink-2,#3d424a)}
-.zf-fb-foot{border:0;background:none;padding:0 4px;font:inherit;font-size:12px;color:#888;cursor:pointer;min-height:24px;vertical-align:middle}   /* 바닥 고지 링크와 같은 꼴 */
+.zf-fb-foot{border:0;background:none;padding:0 4px;font:inherit;font-size:calc(12px*var(--fs,1));color:#888;cursor:pointer;min-height:24px;vertical-align:middle}   /* 바닥 고지 링크와 같은 꼴 */
 html[data-ui="d3"] .zf-fb-foot{display:inline-flex;align-items:center;min-height:var(--hit);color:var(--ink-2)}
 body.theme-dark .zf-fb-foot{color:#9aa0aa}
 body.zf-fb-lock{overflow:hidden}
@@ -589,10 +594,10 @@ body.zf-fb-lock{overflow:hidden}
 @media (min-width:720px){.zf-fb-ov{align-items:center}.zf-fb-sheet{border-radius:var(--r-3)}}
 .zf-fb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .zf-fb-head h2{margin:0;font-size:var(--t-xl,18px)}
-.zf-fb-x{width:var(--hit,44px);height:var(--hit,44px);border:0;background:none;color:inherit;font-size:18px;cursor:pointer}
+.zf-fb-x{width:var(--hit,44px);height:var(--hit,44px);border:0;background:none;color:inherit;font-size:calc(18px*var(--fs,1));cursor:pointer}
 .zf-fb-form label{display:block;margin:12px 0 6px;font-size:var(--t-m,14px);font-weight:700}
 .zf-fb-opt{font-weight:400;color:var(--ink-3,#5a616b)}
-.zf-fb-form textarea,.zf-fb-form input{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid var(--line,#ccc);border-radius:var(--r-2);background:var(--paper,#fff);color:var(--ink,#15171b);font:inherit;font-size:16px}
+.zf-fb-form textarea,.zf-fb-form input{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid var(--line,#ccc);border-radius:var(--r-2);background:var(--paper,#fff);color:var(--ink,#15171b);font:inherit;font-size:calc(16px*var(--fs,1))}
 .zf-fb-count{text-align:right;font-size:var(--t-xs);color:var(--ink-3,#5a616b);margin-top:4px}
 .zf-fb-about{margin:0 0 4px;padding:8px 10px;border-radius:var(--r-1);background:var(--surface-2,#eeece6);font-size:var(--t-s,13px)}
 .zf-fb-note{margin:12px 0 0;font-size:var(--t-xs);line-height:1.6;color:var(--ink-3,#5a616b)}
@@ -606,10 +611,10 @@ body.zf-fb-lock{overflow:hidden}
 .zf-ops-dot{all:unset;box-sizing:border-box;width:var(--hit,44px);height:var(--hit,44px);margin-left:-8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:var(--r-round)}
 .zf-ops-dot i{width:10px;height:10px;border-radius:var(--r-round);background:#3d424a;box-shadow:0 0 0 3px rgba(61,66,74,.18)}
 .zf-ops-dot:focus-visible{outline:2px solid var(--focus,#3d424a);outline-offset:-4px}
-.zf-ops-pop{position:absolute;left:0;top:calc(100% - 4px);z-index:140;white-space:nowrap;padding:0 4px 0 10px;border-radius:var(--r-s);background:#3d424a;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.2);display:inline-flex;align-items:center}
+.zf-ops-pop{position:absolute;left:0;top:calc(100% - 4px);z-index:140;white-space:nowrap;padding:0 4px 0 10px;border-radius:var(--r-s);background:#3d424a;color:#fff;font-size:calc(12px*var(--fs,1));font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.2);display:inline-flex;align-items:center}
 .zf-ops-pop[hidden]{display:none}
 .zf-ops-pop a{color:#fff;text-decoration:underline;margin-left:4px;display:inline-flex;align-items:center;min-height:var(--hit,44px);padding:0 6px}
-.zf-footer a{font-size:12px;color:#888;text-decoration:none}
+.zf-footer a{font-size:calc(12px*var(--fs,1));color:#888;text-decoration:none}
 body.theme-dark .zf-footer{border-top-color:#2c2f38}
 body.theme-dark .zf-footer a{color:#9aa0aa}
 /* 개인정보 처리방침 링크는 굵게 — 이용약관 등 다른 고지와 구분(2026 처리방침 작성지침 88쪽 · 우편함 「G8 고지 2차」 F2). 바닥 · 설정 · 공지 띠 모든 자리 */
@@ -618,7 +623,7 @@ a[href^="./privacy.html"]{font-weight:700}
    가로 자리는 .wrap(최대 720px) 오른쪽 안쪽에 맞춘다 — 넓은 화면에서 본문과 떨어져 뜨지 않게.
    아래 탭 바가 없어 바닥에서 띄우는 것은 안전 영역(홈 인디케이터)뿐이다. 겹칠 수 있는 고정 요소는 사진 보기
    오버레이(z-index 1000)뿐이라 그 아래(90)에 둔다 — 위쪽 탭 줄(sticky 100)과도 자리가 다르다. */
-.zf-totop{position:fixed;right:max(16px,calc((100vw - 720px) / 2 + 16px));bottom:calc(20px + env(safe-area-inset-bottom, 0px));z-index:90;width:44px;height:44px;border-radius:var(--r-round);border:1px solid #d8d8d0;background:#fff;color:var(--ink-2);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.15);display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s,transform .2s,visibility .2s}
+.zf-totop{position:fixed;right:max(16px,calc((100vw - 720px) / 2 + 16px));bottom:calc(20px + env(safe-area-inset-bottom, 0px));z-index:90;width:44px;height:44px;border-radius:var(--r-round);border:1px solid #d8d8d0;background:#fff;color:var(--ink-2);font-size:calc(20px*var(--fs,1));line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.15);display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s,transform .2s,visibility .2s}
 .zf-totop.show{opacity:1;visibility:visible;transform:none}
 /* 🔵 2026-10-20 실사용 5회차 D2 — 맨 위로 단추가 카드 펼침 단추 「›」를 덮지 않게: 단 밖 여백이 있으면 단 밖으로(840~) ·
    좁은 화면에서 「›」와 겹치는 동안은 숨는다(zf-dodge — 아래 스크립트가 스크롤마다 잰다). */
@@ -649,7 +654,7 @@ html[data-ui="d3"] body{
   --map-sea:#E9EEF3; --map-land:#FFFFFF; --map-line:#B7BEC8; --map-dot:#1F5FBF; --map-hot:#B3261E;
   --f-ui:"Kkokzip Sans","IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --f-led:"Kkokzip LED","Nanum Gothic Coding",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --t-xs:12px; --t-s:13px; --t-m:14px; --t-l:16px; --t-xl:18px; --t-2xl:22px; --t-led:34px;   /* t-led = 인사이트 LED 큰 숫자 한 자리만(취향 ③ 유지 · 2026-10-13) */
+  --t-xs:calc(12px*var(--fs,1)); --t-s:calc(13px*var(--fs,1)); --t-m:calc(14px*var(--fs,1)); --t-l:calc(16px*var(--fs,1)); --t-xl:calc(18px*var(--fs,1)); --t-2xl:calc(22px*var(--fs,1)); --t-led:calc(34px*var(--fs,1));   /* t-led = 인사이트 LED 큰 숫자 한 자리만(취향 ③ 유지 · 2026-10-13) */
   /* 🔵 2026-11-18 디자인 2차 1단계(세 축 ①) — 글자 역할 셋: 본문 14 · 보조 12 · 카드 제목 16. 칩·배지·노선 낱말은 보조(12) 그대로. 12px 밑은 쓰지 않는다. */
   --t-body:var(--t-m); --t-sub:var(--t-xs); --t-title:var(--t-l);
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px;
@@ -679,7 +684,7 @@ html[data-ui="d3"] .maintabs.zf3-ind-on .maintab:focus-visible{outline:2px solid
 html[data-ui="d3"] body.theme-dark .zf-target-out{background:var(--surface-2)!important}
 /* 앱 머리 */
 .zf3-top[hidden],.zf3-band[hidden],.zf3-nhead[hidden],.zf3-ai-full[hidden]{display:none!important}
-.zf3-badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border-radius:var(--r-s);background:var(--ln,var(--ln-gi));color:var(--ln-ink);font-size:12px;font-weight:700}   /* 노선 배지 부품 — 단계 b 카드에서 쓴다 */
+.zf3-badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border-radius:var(--r-s);background:var(--ln,var(--ln-gi));color:var(--ln-ink);font-size:calc(12px*var(--fs,1));font-weight:700}   /* 노선 배지 부품 — 단계 b 카드에서 쓴다 */
 .zf3-top{display:flex;align-items:center;gap:10px;padding:10px 2px;background:transparent}
 .zf3-brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:var(--t-l);color:var(--ink)}
 /* 🔵 2026-10-15 — 앱 머리 「꼭집」 = 첫 화면으로 가는 단추(로고 그림은 상표 뒤 · 자리와 동작만) · 누름 칸 44px */
@@ -687,7 +692,7 @@ button.zf3-brand{background:none;border:0;padding:0 6px 0 0;margin:0;font-family
 button.zf3-brand:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-s)}
 .zf3-mark{display:inline-block;width:26px;height:26px;border-radius:var(--r-round);border:4px solid var(--ink)}
 .zf3-ai{margin-left:auto;font:inherit;font-size:var(--t-xs);color:var(--ink-2);background:none;border:0;min-height:var(--hit);padding:0 2px 0 8px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;text-align:right}
-.zf3-ai-ic{font-size:13px;color:var(--ink-3)}
+.zf3-ai-ic{font-size:calc(13px*var(--fs,1));color:var(--ink-3)}
 .zf3-ai[aria-expanded="true"]{color:var(--ink)}
 .zf3-ai-full{margin:0 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-2);background:var(--paper);font-size:var(--t-s);line-height:1.6;color:var(--ink-2);word-break:keep-all}
 .zf3-ai-full a{color:var(--ink);font-weight:700;display:inline-flex;align-items:center;min-height:var(--hit)}
@@ -700,7 +705,7 @@ html[data-ui="d3"] .maintab.active{background:transparent;color:var(--ink);font-
 .zf3-mq{display:flex;align-items:stretch;min-height:var(--hit-band)}
 .zf3-view{flex:1;min-width:0;overflow:hidden;position:relative;display:flex;align-items:center;mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent)}
 .zf3-view::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,var(--led-gap) 1px,transparent 1px),linear-gradient(to bottom,var(--led-gap) 1px,transparent 1px);background-size:3px 3px;mix-blend-mode:multiply}
-.zf3-track{display:inline-flex;align-items:center;white-space:nowrap;gap:14px;padding-inline:12px;font-size:15px;font-weight:700;will-change:transform}
+.zf3-track{display:inline-flex;align-items:center;white-space:nowrap;gap:14px;padding-inline:12px;font-size:calc(15px*var(--fs,1));font-weight:700;will-change:transform}
 .zf3-run .zf3-track{animation:zf3mq var(--mq-dur,30s) linear infinite;gap:0;padding-inline:0;flex:none}
 .zf3-half{display:inline-flex;align-items:center;gap:14px;padding-right:14px}   /* 두 반쪽이 같은 너비라 -50% 가 이음매 없이 맞는다 */
 .zf3-run .zf3-view:hover .zf3-track,.zf3-run .zf3-view:focus-within .zf3-track,.zf3-mq.zf3-hold .zf3-track{animation-play-state:paused}
@@ -715,17 +720,17 @@ span.zf3-mi{cursor:default}
 .zf3-tg.rev{color:var(--led-white);border:1px solid currentColor;border-radius:var(--r-s);padding:0 4px}
 .zf3-tg.notice{color:#17181C;background:var(--led-cyan);border-radius:var(--r-s);padding:0 5px;text-shadow:none}
 .zf3-tg.empty{color:var(--led-white)}
-.zf3-star{color:var(--led);font-size:13px}
+.zf3-star{color:var(--led);font-size:calc(13px*var(--fs,1))}
 .zf3-nm{color:var(--led)}
-.zf3-pl{color:var(--board-ink-2);text-shadow:none;font-weight:400;font-size:13px;font-family:var(--f-ui)}
+.zf3-pl{color:var(--board-ink-2);text-shadow:none;font-weight:400;font-size:calc(13px*var(--fs,1));font-family:var(--f-ui)}
 .zf3-ntc{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .zf3-ntc .zf3-nm{color:var(--led-white);text-shadow:0 0 5px rgba(242,241,236,.35)}
 /* 🔵 2026-10-16(우편함 「표시층 — 실사용 2회차 다듬기 묶음」 A2 · S4 ②) — 공지는 공고와 같은 LED 줄로 흘러 같은 무게로 보였다 → 청록 테두리 상자 + 일반 글꼴(빛 번짐 없음)로 「안내」임을 가른다. */
 .zf3-ntc{border:1px solid rgba(143,220,255,.55);background:rgba(143,220,255,.10);border-radius:var(--r-s);padding:0 2px 0 6px}
 .zf3-ntc .zf3-nm{font-family:var(--f-ui);font-weight:600;color:#E3F6FF;text-shadow:none}
 .zf3-ntc .zf3-nl{font-family:var(--f-ui)}
-.zf3-nl{color:var(--led-white);text-decoration:underline;text-underline-offset:3px;font-weight:400;font-size:13px;display:inline-flex;align-items:center;min-height:var(--hit);text-shadow:none}
-.zf3-nx{all:unset;box-sizing:border-box;display:inline-grid;place-items:center;min-width:var(--hit);min-height:var(--hit);color:var(--board-ink-2);cursor:pointer;font-family:var(--f-ui);font-size:13px}
+.zf3-nl{color:var(--led-white);text-decoration:underline;text-underline-offset:3px;font-weight:400;font-size:calc(13px*var(--fs,1));display:inline-flex;align-items:center;min-height:var(--hit);text-shadow:none}
+.zf3-nx{all:unset;box-sizing:border-box;display:inline-grid;place-items:center;min-width:var(--hit);min-height:var(--hit);color:var(--board-ink-2);cursor:pointer;font-family:var(--f-ui);font-size:calc(13px*var(--fs,1))}
 .zf3-sep{color:#8A8E97;font-size:var(--t-xs);text-shadow:none}
 .zf3-ico{all:unset;box-sizing:border-box;display:grid;place-items:center;flex:none;width:var(--hit);min-height:var(--hit-band);color:var(--led);cursor:pointer;border-left:1px solid #2b2e35;background:var(--board)}
 .zf3-ico:focus-visible{outline:2px solid var(--led);outline-offset:-3px}
@@ -735,7 +740,7 @@ span.zf3-mi{cursor:default}
 .zf3-one .zf3-track{display:flex;justify-content:space-between;white-space:normal;width:100%;gap:8px;padding-block:4px}
 .zf3-one .zf3-mi{white-space:normal;flex-wrap:wrap;min-width:0}
 .zf3-one .zf3-ntc,.zf3-quiet .zf3-ntc{white-space:normal;flex-wrap:wrap;min-width:0;row-gap:0}   /* 한 줄씩 · 소식 없음 모드는 흐르지 않으니 접어서 다 보인다 */
-.zf3-cnt{font-size:12px;color:var(--board-ink-2);text-shadow:none;flex:none;font-weight:400;font-family:var(--f-ui)}
+.zf3-cnt{font-size:calc(12px*var(--fs,1));color:var(--board-ink-2);text-shadow:none;flex:none;font-weight:400;font-family:var(--f-ui)}
 .zf3-quiet .zf3-view{mask-image:none;-webkit-mask-image:none}
 .zf3-quiet .zf3-track{white-space:normal;padding-block:6px}
 .zf3-quiet .zf3-mi{white-space:normal}
@@ -759,7 +764,7 @@ span.zf3-mi{cursor:default}
 .zf3-ctl{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;margin:var(--sp-2) 0}
 .zf3-ctl + .zf3-chips{margin-top:-2px}
 .zf3-fbtn .ic,.zf3-sortsel .ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.zf3-fbtn b{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:var(--r-pill);background:var(--ink);color:var(--paper);font-size:12px;font-family:var(--f-led)}
+.zf3-fbtn b{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:var(--r-pill);background:var(--ink);color:var(--paper);font-size:calc(12px*var(--fs,1));font-family:var(--f-led)}
 .zf3-sortsel{position:relative;display:inline-flex;align-items:center;min-height:var(--hit);border:1px solid var(--line);border-radius:var(--r-pill);background:var(--paper);color:var(--ink)}
 .zf3-sortsel .ic{position:absolute;left:13px;pointer-events:none;color:var(--ink-3)}
 .zf3-sortsel .cv{position:absolute;right:13px;pointer-events:none;font-size:var(--t-xs);color:var(--ink-3)}
@@ -811,10 +816,10 @@ html[data-ui="d3"] .zf-footer a{color:var(--ink-2)}
 html[data-ui="d3"] :is(#notice-list,#match-result) .hcard.zf3-closed{background:var(--surface)}
 html[data-ui="d3"] :is(#notice-list,#match-result) .hcard.zf3-closed::before{background:var(--rail)}
 .zf3-ctop{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 6px}
-.zf3-card .zf3-badge{width:24px;min-width:24px;height:24px;padding:0;border-radius:var(--r-round);font-size:13px}
+.zf3-card .zf3-badge{width:24px;min-width:24px;height:24px;padding:0;border-radius:var(--r-round);font-size:calc(13px*var(--fs,1))}
 .zf3-ctype{font-size:var(--t-s);font-weight:700;color:var(--ink)}
 .zf3-always{font-size:var(--t-xs);font-weight:700;border:1px dashed var(--ink-3);border-radius:var(--r-pill);padding:1px 8px;color:var(--ink-2)}
-.zf3-dpill{margin-left:auto;font-family:var(--f-led);font-size:12px;font-weight:700;border-radius:var(--r-pill);padding:2px 10px;white-space:nowrap;border:1px solid var(--ink);color:var(--ink);background:var(--paper)}
+.zf3-dpill{margin-left:auto;font-family:var(--f-led);font-size:calc(12px*var(--fs,1));font-weight:700;border-radius:var(--r-pill);padding:2px 10px;white-space:nowrap;border:1px solid var(--ink);color:var(--ink);background:var(--paper)}
 .zf3-dpill.open{background:var(--ink);color:var(--paper)}
 .zf3-dpill.hot{background:var(--warn);border-color:var(--warn);color:var(--paper)}
 .zf3-dpill.closed{border-color:var(--line);color:var(--ink-3);background:transparent}
@@ -825,10 +830,10 @@ html[data-ui="d3"] :is(#notice-list,#match-result) .hcard.zf3-closed::before{bac
 .zf3-hmparts{margin:-2px 0 6px;text-align:right;font-size:var(--t-xs);color:var(--ink-2)}
 .zf3-card .htag{display:none}
 .zf3-card .htop{margin-bottom:2px}
-html[data-ui="d3"] .zf3-card .hname{font-size:15px;font-weight:700;color:var(--ink);line-height:1.42;margin-top:0}
-html[data-ui="d3"] .zf3-card .haddr{font-size:12px;color:var(--ink-3);margin-bottom:6px}
+html[data-ui="d3"] .zf3-card .hname{font-size:calc(15px*var(--fs,1));font-weight:700;color:var(--ink);line-height:1.42;margin-top:0}
+html[data-ui="d3"] .zf3-card .haddr{font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-bottom:6px}
 .zf3-off{display:none!important}
-.zf3-dl-tags{margin:0 0 6px;font-size:12px}
+.zf3-dl-tags{margin:0 0 6px;font-size:calc(12px*var(--fs,1))}
 html[data-ui="d3"] .zf3-card .chip-row{margin:4px 0 8px!important;gap:6px!important}
 html[data-ui="d3"] .zf3-card .chip-row .chip{font-size:var(--t-xs)!important;padding:3px 9px!important;border-radius:var(--r-pill)!important;background:var(--surface)!important;border:1px solid var(--line)!important;color:var(--ink-2)!important;font-weight:600}
 html[data-ui="d3"] .zf3-card .chip-row .chip.zf-chip-new{background:var(--ink)!important;border-color:var(--ink)!important;color:var(--paper)!important}
@@ -852,17 +857,17 @@ html[data-ui="d3"] .zf3-card>div[id^="ncard-"]{margin:0 -14px 0 -18px!important;
 .zf3-stn .v .yr .yd{display:none}
 @media (min-width:720px){.zf3-stn .v .yr{display:inline}.zf3-stn .v .yr .yd{display:inline}}   /* 🔵 2026-11-17(우편함 「표시층 — 작은 판 2」 6) — 연도는 두 자리 「27-04-30」(겉 줄 꼴) · 붙임표는 글자로(종전 ::after 라 글자가 「202704-30」이었다) · 좁은 화면은 연도 한 줄 위 그대로 */   /* 2026-11-02(다운님 「(나)」) — 넓은 화면은 「2027-01-26(화)」 한 줄(상세 공급일정 zfSchDay 와 같은 꼴) · 좁은 화면(390 역 폭 약 70px — 한 줄이면 날짜 중간에서 꺾임)은 위 두 줄 그대로 */
 html[data-ui="d3"] .hcard .zf3-dup{display:none!important}   /* 🔴 2026-10-19(덧 셋 ③) — 카드 안(접은 같은 말 칩)만. 종전 전역 규칙이 전광판 둘째 반쪽(.zf3-half.zf3-dup)까지 숨겨 -50% 가 첫 반쪽 가운데서 처음으로 되감겼다(#451 이후) */
-.zf3-stn .v{font-size:12px;font-weight:700;font-family:var(--f-led);color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
+.zf3-stn .v{font-size:calc(12px*var(--fs,1));font-weight:700;font-family:var(--f-led);color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
 .zf3-stn .v small{display:block;font-family:var(--f-ui);font-weight:400;font-size:var(--t-xs);color:var(--ink-3)}
 .zf3-stn.unk .v{font-family:var(--f-ui);font-weight:400;color:var(--ink-3)}
 .zf3-today{position:absolute;top:-4px;left:calc(50% / var(--n) + (100% - 100% / var(--n)) * var(--p,0));transform:translateX(-50%);z-index:2;pointer-events:none;animation:zf3flag var(--m-slow) var(--ease) both}
 .zf3-today b{display:block;border-radius:var(--r-s);padding:0 5px;font:700 var(--t-xs)/16px var(--f-ui);color:var(--paper);background:var(--ink);position:relative;white-space:nowrap}
 .zf3-today b::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:7px;margin-left:-1px;background:var(--ink)}
-.zf3-bhead{margin:0 0 2px;font-size:12px;font-weight:700;color:var(--ink-2)}
+.zf3-bhead{margin:0 0 2px;font-size:calc(12px*var(--fs,1));font-weight:700;color:var(--ink-2)}
 .zf3-branch{border-left:2px solid var(--ln,var(--ink));padding-left:8px;margin:6px 0 0 2px}
-.zf3-bn{margin:0 0 6px;font-size:12px;font-weight:700;color:var(--ink-2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.zf3-bn{margin:0 0 6px;font-size:calc(12px*var(--fs,1));font-weight:700;color:var(--ink-2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 /* 아래 줄 — 「내 희망 조건」 · 「상세 ›」 */
-.zf3-go{all:unset;box-sizing:border-box;min-height:var(--hit);min-width:var(--hit);padding:0 12px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:var(--r-1)}
+.zf3-go{all:unset;box-sizing:border-box;min-height:var(--hit);min-width:var(--hit);padding:0 12px;font-size:calc(13px*var(--fs,1));font-weight:700;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:var(--r-1)}
 .zf3-go span{display:inline-block;transition:transform var(--m-fast) var(--ease)}
 .zf3-go[aria-expanded="true"] span{transform:rotate(90deg)}
 .zf3-go:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
@@ -885,7 +890,7 @@ html[data-ui="d3"] #notice-status .btn{min-height:var(--hit);padding:0 16px;bord
 /* ── 단계 c — 상세(d3) ── */
 html[data-ui="d3"] .zf3-card .detail-grid{background:var(--board);background-image:radial-gradient(circle at center,var(--led-dot) 0 1px,transparent 1.4px);background-size:4px 4px;border-radius:var(--r-2);padding:12px 14px;gap:10px 18px;border:1px solid #2b2e35}
 html[data-ui="d3"] .zf3-card .detail-grid>div>span:first-child{color:var(--board-ink-2)!important;font-size:var(--t-xs)}
-html[data-ui="d3"] .zf3-card .detail-grid>div>span:last-child{color:var(--led)!important;font-family:var(--f-led);font-weight:700!important;font-size:13px;text-shadow:0 0 6px var(--led-glow);font-variant-numeric:tabular-nums}
+html[data-ui="d3"] .zf3-card .detail-grid>div>span:last-child{color:var(--led)!important;font-family:var(--f-led);font-weight:700!important;font-size:calc(13px*var(--fs,1));text-shadow:0 0 6px var(--led-glow);font-variant-numeric:tabular-nums}
 /* 🔵 2026-10-20 — 검은 판 위 덧말(입주월 「· ○○ 기준」 · 세대수 「· LH 단지 등록 기준」)은 읽혀야 하는 말이라 이름표 색으로
    (S1 3 — 입주월 회신 ② · claude.ai 판정 「맞춘다」: 세대수 줄도 같은 색 · 회색 --ink-3 은 검은 판에서 잘 안 읽혔다) */
 html[data-ui="d3"] .zf3-card .detail-grid .zf-units-src{color:var(--board-ink-2);text-shadow:none}
@@ -899,8 +904,8 @@ html[data-ui="d3"] .zf3-vline .policy-item.past::before{background:var(--ln,var(
 html[data-ui="d3"] .zf3-vline .policy-item.past::after{background:var(--ln,var(--ink));border-color:var(--ln,var(--ink))}
 html[data-ui="d3"] .zf3-vline .policy-item.next::after{border-color:var(--ln,var(--ink));box-shadow:0 0 0 3px var(--surface-2)}
 html[data-ui="d3"] .zf3-vline .policy-item.unk::after{border-style:dashed;border-color:var(--ink-3)}
-html[data-ui="d3"] .zf3-vline .policy-category{font-size:12px!important;color:var(--ink-3)!important;font-weight:600}
-html[data-ui="d3"] .zf3-vline .policy-content{font-family:var(--f-led);font-weight:700;font-size:13px!important;color:var(--ink)!important;font-variant-numeric:tabular-nums}
+html[data-ui="d3"] .zf3-vline .policy-category{font-size:calc(12px*var(--fs,1))!important;color:var(--ink-3)!important;font-weight:600}
+html[data-ui="d3"] .zf3-vline .policy-content{font-family:var(--f-led);font-weight:700;font-size:calc(13px*var(--fs,1))!important;color:var(--ink)!important;font-variant-numeric:tabular-nums}
 html[data-ui="d3"] .zf3-vline .policy-item.next .policy-category::after{content:" · 다음";color:var(--ink);font-weight:700}
 html[data-ui="d3"] .zf3-vline .policy-item.now::before{background:linear-gradient(var(--ln,var(--ink)) 0 12px,var(--rail) 12px)}
 html[data-ui="d3"] .zf3-vline .policy-item.now::after{background:var(--ln,var(--ink));border-color:var(--ln,var(--ink));box-shadow:0 0 0 3px var(--surface-2)}
@@ -910,7 +915,7 @@ html[data-ui="d3"] .zf3-vline .policy-item.now.day1 .policy-category::after{cont
 .zf-sch .zf-sch-src{font-size:var(--t-xs);font-weight:600;color:var(--ink-3,#777);margin-left:6px}
 :is(.zf-sch,.zf-sch-ann) .zf-sch-scope{display:inline-block;font-size:var(--t-xs);font-weight:600;color:var(--ink-2,#555);background:var(--surface-2,#f1f1ee);border-radius:var(--r-s);padding:0 6px;margin-left:4px}
 .zf-sch .zf-sch-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
-.zf-sch .zf-sch-tabs button{font:inherit;font-size:12px;font-weight:600;padding:5px 10px;min-height:32px;border-radius:var(--r-pill);border:1px solid var(--line,#ddd);background:var(--paper,#fff);color:var(--ink-2,#555);cursor:pointer}
+.zf-sch .zf-sch-tabs button{font:inherit;font-size:calc(12px*var(--fs,1));font-weight:600;padding:5px 10px;min-height:32px;border-radius:var(--r-pill);border:1px solid var(--line,#ddd);background:var(--paper,#fff);color:var(--ink-2,#555);cursor:pointer}
 .zf-sch .zf-sch-tabs button[aria-selected="true"]{background:var(--ink,#222);border-color:var(--ink,#222);color:var(--paper,#fff)}
 html[data-ui="d3"] .zf-sch .policy-content{white-space:normal;overflow-wrap:anywhere}
 .zf-sch-stop>summary{list-style:none;cursor:pointer;display:block}
@@ -936,12 +941,12 @@ html[data-ui="d3"] .zf-sch .policy-content{white-space:normal;overflow-wrap:anyw
 .hcard.zf-lite>:not(.htop):not(.zf3-ctop):not([data-sum-for]){display:none!important}
 .hcard.zf-lite :is(.zf3-go,.zf3-dpill){display:none!important}
 .hcard.zf-lite{cursor:default!important}
-.zf-lite-line{font-size:12px;color:var(--ink-3,#6B6B63);margin:4px 0 0;line-height:1.6}
+.zf-lite-line{font-size:calc(12px*var(--fs,1));color:var(--ink-3,#6B6B63);margin:4px 0 0;line-height:1.6}
 .zf-lite-line a{color:var(--ink-2,#444);font-weight:600;text-decoration:underline}
-.zf-ops-hide{margin-top:14px;padding:10px 12px;border:1px dashed #C0392B;border-radius:var(--r-s);font-size:13px;background:#fff}
-.zf-ops-hide input{width:100%;box-sizing:border-box;margin:6px 0;padding:8px;font:inherit;font-size:13px}
-.zf-ops-hide .zf-ops-hide-msg{font-size:12px;color:#888;margin:4px 0 0}
-.zf-ana-box{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12px;color:#6B6B63;background:#F6F6F2;border:1px solid #E8E8E0;border-radius:var(--r-s);padding:6px 10px;margin-bottom:6px;line-height:1.5}
+.zf-ops-hide{margin-top:14px;padding:10px 12px;border:1px dashed #C0392B;border-radius:var(--r-s);font-size:calc(13px*var(--fs,1));background:#fff}
+.zf-ops-hide input{width:100%;box-sizing:border-box;margin:6px 0;padding:8px;font:inherit;font-size:calc(13px*var(--fs,1))}
+.zf-ops-hide .zf-ops-hide-msg{font-size:calc(12px*var(--fs,1));color:#888;margin:4px 0 0}
+.zf-ana-box{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:calc(12px*var(--fs,1));color:#6B6B63;background:#F6F6F2;border:1px solid #E8E8E0;border-radius:var(--r-s);padding:6px 10px;margin-bottom:6px;line-height:1.5}
 .zf-ana-pill{font-weight:700;color:#fff;background:#6B6B63;border-radius:var(--r-pill);padding:1px 8px}
 .zf-ana-org{font-weight:600;color:#333}
 html[data-ui="d3"] .zf-ana-box{background:var(--surface-2);border-color:var(--line-2);color:var(--ink-2)}
@@ -962,7 +967,7 @@ html[data-ui="d3"] .hcard:is(.zf-lo,.zf-lite) .zf3-ctop::after{background:var(--
 html[data-ui="d3"] .zf3-vline .policy-item.zf-sch-side{padding-left:46px!important}
 html[data-ui="d3"] .zf3-vline .policy-item.zf-sch-side::after{left:26px;top:5px;width:9px;height:9px;border-width:2px;border-style:dashed;border-color:var(--ink-3);background:var(--paper);box-shadow:none}
 html[data-ui="d3"] .zf3-vline .policy-item.zf-sch-side>details::before{content:"";position:absolute;left:12px;top:9px;width:14px;border-top:2px dashed var(--rail)}
-html[data-ui="d3"] .zf3-vline .policy-item.zf-sch-side .policy-content{font-size:12px!important;font-weight:600;color:var(--ink-2)!important}
+html[data-ui="d3"] .zf3-vline .policy-item.zf-sch-side .policy-content{font-size:calc(12px*var(--fs,1))!important;font-weight:600;color:var(--ink-2)!important}
 .zf-sch-stop>summary>.policy-category,.zf-sch-stop>summary>.policy-content{display:block}
 .zf-sch-stop .zf-sch-more{font-family:inherit;font-size:var(--t-xs);font-weight:600;color:var(--ink-3,#777);margin-left:8px;white-space:nowrap}
 .zf-sch-stop .zf-sch-more::after{content:" ▾"}
@@ -971,9 +976,9 @@ html[data-ui="d3"] .zf3-vline .policy-item.zf-sch-side .policy-content{font-size
 .zf-sch-stop>summary>.zf-sch-routes{display:block;margin-top:2px}   /* 2026-11-03(우편함 「표시층 — 다음 판 시안」 A) — 한 역 안 경로 줄 */
 .zf-sch-route{display:block;font-size:var(--t-xs);line-height:1.5;color:var(--ink-2,#555)}
 .zf-sch-route b{font-weight:600;color:var(--ink,#222)}
-.zf-sch-stop .zf-sch-raw{margin-top:4px;font-size:12px;line-height:1.55;color:var(--ink-2,#555);white-space:normal;overflow-wrap:anywhere}
-.zf3-none{margin:8px 0;padding:10px 12px;font-size:12px;color:var(--ink-2);background:var(--surface-2);border-radius:var(--r-1);word-break:keep-all;line-height:1.5}
-.zf3-maplbl{margin-left:14px;padding:2px 8px;font:700 12px/18px var(--f-ui);color:var(--paper);background:var(--ink);border-radius:var(--r-pill);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.18);max-width:60vw;overflow:hidden;text-overflow:ellipsis}
+.zf-sch-stop .zf-sch-raw{margin-top:4px;font-size:calc(12px*var(--fs,1));line-height:1.55;color:var(--ink-2,#555);white-space:normal;overflow-wrap:anywhere}
+.zf3-none{margin:8px 0;padding:10px 12px;font-size:calc(12px*var(--fs,1));color:var(--ink-2);background:var(--surface-2);border-radius:var(--r-1);word-break:keep-all;line-height:1.5}
+.zf3-maplbl{margin-left:14px;padding:2px 8px;font:700 calc(12px*var(--fs,1))/18px var(--f-ui);color:var(--paper);background:var(--ink);border-radius:var(--r-pill);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.18);max-width:60vw;overflow:hidden;text-overflow:ellipsis}
 .zf3-maplbl.left{margin-left:0;margin-right:14px}
 .zf3-maplbl.clip{max-width:min(46vw,260px)}
 /* 탭 — 미끄러지는 표시(둘러보기 ⑤) · 390 아래 고정 탭(⑨) · 스크롤하면 붙는 얇은 머리(⑩) — 2026-10-12 */
@@ -1014,7 +1019,7 @@ html[data-ui="d3"] .zf3-card:has(.zf3-dpill.hot) .zf3-today b{animation:zf3ping 
 .zf3-gotop:hover span{background:var(--line)}
 .zf3-gotop[aria-expanded="true"] span{transform:rotate(90deg)}
 .zf3-gotop:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.zf3-close{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:var(--hit);margin-top:8px;border-top:1px solid var(--line-2);font-size:13px;font-weight:700;color:var(--ink-2);cursor:pointer}
+.zf3-close{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:var(--hit);margin-top:8px;border-top:1px solid var(--line-2);font-size:calc(13px*var(--fs,1));font-weight:700;color:var(--ink-2);cursor:pointer}
 .zf3-close:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 html[data-ui="d3"] .zf3-card .chip-row .chip.zf3-vb.ok{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important;font-weight:700}
 html[data-ui="d3"] .zf3-card .chip-row .chip.zf3-vb.check{background:var(--paper)!important;color:var(--ink)!important;border:1.5px solid var(--ink)!important;font-weight:700}
@@ -1030,7 +1035,7 @@ html[data-ui="d3"] .zf3-card .chip-row .chip.zf3-minechip{background:var(--surfa
 .zf3-kc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 6px 14px;text-align:center}
 .zf3-kc + .zf3-kc{border-left:1px solid rgba(255,255,255,.08)}
 .zf3-kc b{font-family:var(--f-led);font-size:var(--t-led);line-height:1;color:var(--c);text-shadow:0 0 10px color-mix(in srgb,var(--c) 45%,transparent);font-variant-numeric:tabular-nums}
-.zf3-kc span{font-size:12px;color:var(--board-ink-2);word-break:keep-all;line-height:1.3}
+.zf3-kc span{font-size:calc(12px*var(--fs,1));color:var(--board-ink-2);word-break:keep-all;line-height:1.3}
 .zf3-ins-card{background:var(--paper);border:1px solid var(--line-2);border-radius:var(--r-3);padding:16px}
 .zf3-ins-card h3{margin:0 0 2px;font-size:var(--t-l);color:var(--ink);display:flex;align-items:baseline;gap:8px}
 .zf3-ins-card h3 span{font-size:var(--t-xs);color:var(--ink-3);font-weight:500}
@@ -1051,7 +1056,7 @@ html[data-ui="d3"] .zf3-card .chip-row .chip.zf3-minechip{background:var(--surfa
 .zf3-rr .nm{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zf3-rr .tr{height:8px;border-radius:var(--r-pill);background:var(--surface-2);overflow:hidden}
 .zf3-rr .tr i{display:block;height:100%;width:calc(var(--w) * 1%);background:var(--ink);border-radius:var(--r-s);transform-origin:left;animation:zf3grow-x 600ms var(--ease) both}
-.zf3-rr .ct{font:700 13px/1 var(--f-led);color:var(--ink);min-width:2.5em;text-align:right}
+.zf3-rr .ct{font:700 calc(13px*var(--fs,1))/1 var(--f-led);color:var(--ink);min-width:2.5em;text-align:right}
 .zf3-more{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--hit);margin-top:10px;border:1px solid var(--line);border-radius:var(--r-2);font-size:var(--t-s);font-weight:700;color:var(--ink);cursor:pointer}
 .zf3-more:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .zf3-tr{display:flex;align-items:flex-end;gap:2px;height:90px}
@@ -1065,8 +1070,8 @@ html[data-ui="d3"] .zf3-card .chip-row .chip.zf3-minechip{background:var(--surfa
 .zf3-trc.z i{height:2px;background:var(--line-2)}
 .zf3-trc.none{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--line-2) 3px 4px);opacity:.6}
 .zf3-trnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
-.zf3-trnav span{font:700 12px/1.3 var(--f-led);color:var(--ink-2);text-align:center}
-.zf3-trnav button{all:unset;box-sizing:border-box;width:var(--hit);height:var(--hit);display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:var(--r-round);font-size:18px;color:var(--ink);cursor:pointer}
+.zf3-trnav span{font:700 calc(12px*var(--fs,1))/1.3 var(--f-led);color:var(--ink-2);text-align:center}
+.zf3-trnav button{all:unset;box-sizing:border-box;width:var(--hit);height:var(--hit);display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:var(--r-round);font-size:calc(18px*var(--fs,1));color:var(--ink);cursor:pointer}
 .zf3-trnav button:hover:not([disabled]){background:var(--surface)}
 .zf3-trnav button[disabled]{color:var(--ink-3);border-color:var(--line-2);cursor:default}
 .zf3-trnav button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -1119,11 +1124,11 @@ html[data-ui="d3"] .step[data-zf-dim]{color:var(--ink-3)}   /* goStep 이 classN
 .zf3-my-l li::after{content:"";position:absolute;left:1px;top:3px;width:13px;height:13px;box-sizing:border-box;border-radius:var(--r-round);background:var(--paper);border:3px solid var(--ink)}
 .zf3-my-l li.now::after{background:var(--ink)}
 .zf3-my-l li.hot::after{border-color:var(--warn)}
-.zf3-my-l .dt{font:700 13px/1.4 var(--f-led);color:var(--ink);white-space:nowrap}
+.zf3-my-l .dt{font:700 calc(13px*var(--fs,1))/1.4 var(--f-led);color:var(--ink);white-space:nowrap}
 .zf3-my-l .dd{font:700 var(--t-xs)/1.6 var(--f-led);color:var(--ink-3);white-space:nowrap;min-width:3.4em}
 .zf3-my-l li.hot .dd{color:var(--warn)}
 .zf3-my-l .tx{min-width:0;display:flex;flex-direction:column}
-.zf3-my-l .k{font-size:12px;font-weight:700;color:var(--ink-2);line-height:1.4}
+.zf3-my-l .k{font-size:calc(12px*var(--fs,1));font-weight:700;color:var(--ink-2);line-height:1.4}
 .zf3-my-l li.hot .k{color:var(--warn)}
 .zf3-my-l .nm{all:unset;box-sizing:border-box;min-height:var(--hit);display:flex;align-items:flex-start;font-size:var(--t-s);color:var(--ink);line-height:1.45;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;word-break:keep-all}
 .zf3-my-l .nm:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -1185,7 +1190,7 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
 @keyframes zf3pulse{0%{transform:scale(1);opacity:.75}100%{transform:scale(3.2);opacity:0}}
 .zf3-radar.live .pt{animation:zf3ptin var(--m-mid) var(--ease) both;animation-delay:calc(var(--i,0) * 18ms);transform-box:fill-box;transform-origin:center}
 @keyframes zf3ptin{from{opacity:0;transform:scale(.4)}}
-.zf3-radar .lbl{font-size:14px;font-family:var(--f-ui);font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--map-land);stroke-width:3.5px;stroke-linejoin:round;pointer-events:none}
+.zf3-radar .lbl{font-size:calc(14px*var(--fs,1));font-family:var(--f-ui);font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--map-land);stroke-width:3.5px;stroke-linejoin:round;pointer-events:none}
 .zf3-radar .cap{position:absolute;left:8px;bottom:6px;font-size:var(--t-xs);color:var(--ink-2);background:var(--paper);padding:1px 6px;border-radius:var(--r-s)}
 /* 🔵 2026-10-16(다듬기 묶음 A1) — 확대·이동: 선 굵기는 배율과 무관(non-scaling) · 확대했을 때만 끌기(그 밖에는 세로 스크롤 그대로) · 확대 단추 44 */
 .zf3-radar :is(.land,.dot,.ring,.pulse,.inset,.bd){vector-effect:non-scaling-stroke}
@@ -1204,14 +1209,14 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
 .zf3-zoom button[data-zoom="all"]{font-size:var(--t-xs)}
 .zf3-zoom button:disabled{opacity:.4;cursor:default}
 .zf3-zoom button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.zf3-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--ink-2);margin:8px 2px 0}
+.zf3-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:calc(12px*var(--fs,1));color:var(--ink-2);margin:8px 2px 0}
 .zf3-legend i,.zf3-places i{display:inline-block;width:10px;height:10px;border-radius:var(--r-round);margin-right:5px;vertical-align:-1px;background:var(--map-dot);box-sizing:border-box}
 .zf3-legend i.soon,.zf3-places i.soon{background:var(--map-land);border:2px solid var(--map-dot)}
 .zf3-legend i.hot,.zf3-places i.hot{background:var(--map-hot)}
 .zf3-legend i.ring,.zf3-places i.ring{background:none;border:1.5px dashed var(--map-dot)}
 .zf3-map-n{margin:8px 2px 4px;font-size:var(--t-xs);color:var(--ink-3)}
 .zf3-places{display:flex;flex-wrap:wrap;gap:6px}
-.zf3-places button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;min-height:var(--hit);padding:0 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--paper);color:var(--ink);font-size:13px;cursor:pointer;gap:2px}
+.zf3-places button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;min-height:var(--hit);padding:0 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--paper);color:var(--ink);font-size:calc(13px*var(--fs,1));cursor:pointer;gap:2px}
 .zf3-places button b{font-family:var(--f-led);margin-left:4px}
 .zf3-places .zf3-pall{border-style:dashed;font-weight:700}
 .zf3-places .zf3-pback{border-style:dashed}
@@ -1222,7 +1227,7 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
 .zf12-wsub{font-size:var(--t-xs,12px);color:var(--ink-3,#666)}
 .zf3-multisido{margin:4px 0 0;font-size:var(--t-xs);color:var(--ink-3)}
 .zf3-places-h small{font-weight:400;font-size:var(--t-xs);color:var(--ink-3);margin-left:6px}
-.zf-units-src{font-family:var(--f-ui);font-size:12px;font-weight:400;letter-spacing:0;color:var(--ink-3,#666)}
+.zf-units-src{font-family:var(--f-ui);font-size:calc(12px*var(--fs,1));font-weight:400;letter-spacing:0;color:var(--ink-3,#666)}
 .zf3-places button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .zf3-places button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media (min-width:1200px){
@@ -1233,7 +1238,7 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
   html[data-ui="d3"] .wrap{margin-left:max(24px,calc((100vw - 1232px) / 2));margin-right:auto}
   html[data-ui="d3"] :is(.maintabs,#zf3Board){max-width:720px;box-sizing:border-box}
   html[data-ui="d3"] :is(#zf3Top,#zf3AiFull){max-width:688px;box-sizing:border-box}
-  html[data-ui="d3"] body:has(#main2:not(.hidden)) #zf3Map{position:fixed;top:60px;left:calc(max(24px,calc((100vw - 1232px) / 2)) + 752px);width:480px;max-height:calc(100vh - 76px);overflow:auto;margin:0;padding:2px}
+  html[data-ui="d3"] body:has(#main2:not(.hidden)) #zf3Map{position:fixed;top:60px;left:calc(max(24px,calc((100vw - 1232px) / 2)) + 752px);width:min(480px,calc(100vw - max(24px,calc((100vw - 1232px) / 2)) - 768px));max-height:calc(100vh - 76px);overflow:auto;margin:0;padding:2px}
   html[data-ui="d3"] body:has(#main2:not(.hidden)) .zf3-sticky{left:max(24px,calc((100vw - 1232px) / 2));transform:none;width:720px;animation-name:zf3slidev}
   html[data-ui="d3"] body:has(#main2:not(.hidden)) .zf3-radar svg{max-height:calc(100vh - 300px)}
   html[data-ui="d3"] .zf-totop{right:auto;left:calc(max(24px,calc((100vw - 1232px) / 2)) + 706px)}
@@ -1265,6 +1270,9 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
 .zf3-snav .btn{margin-top:0;min-height:48px}
 .zf3-snav [data-act="prev"]{flex:0 0 auto;width:auto;padding:0 16px}
 .zf3-snav [data-act="next"]{flex:1}
+/* 🔵 2026-12-14(실사용 7회차) — 마지막 역의 「자격 진단하기」는 1~5역의 「다음 질문」처럼 「이전」 옆 한 줄(zf3RecPlaceGo가 단추를 노선 단추 줄로 옮긴다) */
+.zf3-snav > .btn-primary[onclick="diagnose()"]{flex:1;margin-top:0;min-height:48px;width:auto}
+.zf-req{display:inline-block;margin-left:4px;padding:0 6px;border-radius:var(--r-pill);font-size:var(--t-xs);font-weight:600;line-height:1.6;color:var(--warn,#B3261E);border:1px solid currentColor;vertical-align:1px}
 #panel1.zf3-stepping .zf3-hintf .label{display:none}
 #panel1.zf3-stepping .zf3-hintf p{margin-top:-6px!important}
 #panel1.zf3-resulting #zfMatchPrefillNote,#panel1.zf3-resulting .row,#panel1.zf3-resulting > .btn-primary[onclick="diagnose()"],#panel1.zf3-resulting .zf3-snav{display:none}
@@ -1278,7 +1286,7 @@ html[data-ui="d3"] .rbox.err{background:var(--warn-bg);border-left-color:var(--w
 html[data-ui="d3"] .ok .rtitle,html[data-ui="d3"] .warn .rtitle{color:var(--ink)}
 html[data-ui="d3"] .err .rtitle{color:var(--warn)}
 html[data-ui="d3"] .ok .rdesc,html[data-ui="d3"] .warn .rdesc,html[data-ui="d3"] .err .rdesc{color:var(--ink-2)}
-html[data-ui="d3"] #panel1 select,html[data-ui="d3"] #panel1 input[type=number],html[data-ui="d3"] #panel2 input[type=number]{min-height:var(--hit);font-size:15px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-1);text-overflow:ellipsis}
+html[data-ui="d3"] #panel1 select,html[data-ui="d3"] #panel1 input[type=number],html[data-ui="d3"] #panel2 input[type=number]{min-height:var(--hit);font-size:calc(15px*var(--fs,1));background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-1);text-overflow:ellipsis}
 @media (min-width:1200px){
   html[data-ui="d3"] body:has(#main1:not(.hidden)) .wrap{max-width:1232px}
   html[data-ui="d3"] #panel1{display:grid;grid-template-columns:minmax(0,1fr) 439px;column-gap:48px;align-items:start}   /* 2026-10-20 D1 — 둘째 단을 공고 탭 지도와 같은 L+752 에(첫 단 끝 = L+704 = 공고 단 끝 · 그 틈 48 에 「맨 위로」) · 종전 520 · 틈 28 */
@@ -1313,21 +1321,22 @@ html[data-ui="d3"] #notice-status.zf3-empty{background:var(--surface)!important;
 .zf3-pmine{color:var(--ln-jeon);margin-right:4px;font-weight:700}
 .zf3-places button[aria-pressed="true"] .zf3-pmine{color:var(--led)}
 .zf3-stats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:8px 0 2px;padding-bottom:2px;mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent)}
-.zf3-stat{all:unset;box-sizing:border-box;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:var(--hit);padding:0 12px;border-radius:var(--r-2);background:var(--board);color:var(--board-ink-2);font-size:12px;cursor:pointer;background-image:radial-gradient(circle at center,var(--led-dot) 0 1px,transparent 1.4px);background-size:4px 4px}
+.zf3-stat{all:unset;box-sizing:border-box;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:var(--hit);padding:0 12px;border-radius:var(--r-2);background:var(--board);color:var(--board-ink-2);font-size:calc(12px*var(--fs,1));cursor:pointer;background-image:radial-gradient(circle at center,var(--led-dot) 0 1px,transparent 1.4px);background-size:4px 4px}
 .zf3-stat b{font:700 var(--t-xl)/1 var(--f-led);color:var(--led);text-shadow:0 0 6px var(--led-glow)}
 .zf3-stat.hot b{color:var(--led-red);text-shadow:0 0 6px rgba(255,122,102,.45)}
 .zf3-stat.on{box-shadow:inset 0 -3px 0 var(--led)}
-.zf3-statk{flex:none;align-self:center;font-size:12px;color:var(--ink-2);white-space:nowrap;padding-right:2px}
+.zf3-statk{flex:none;align-self:center;font-size:calc(12px*var(--fs,1));color:var(--ink-2);white-space:nowrap;padding-right:2px}
 .zf3-stat:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.zf3-eart circle.q{animation:none!important}}
 /* 아이디어 ③ — 1200px 이상 공고 탭: 펼친 상세는 오른쪽 패널(지도 자리) */
 .zf3-dtop{display:none}
 @media (min-width:1200px){
-  html[data-ui="d3"] body:has(#main2:not(.hidden)) #notice-list .zf3-card.zf3-open > [data-ann-id]{position:fixed;top:60px;left:calc(max(24px,calc((100vw - 1232px) / 2)) + 752px);width:480px;max-height:calc(100vh - 76px);overflow:auto;margin:0!important;z-index:115;background:var(--paper)!important;border:1px solid var(--ink)!important;border-radius:var(--r-3);box-shadow:0 12px 32px rgba(0,0,0,.14);padding:0 16px 16px!important;box-sizing:border-box}
+  /* 🔵 2026-12-14(사이트 점검 높음 3) — 오른쪽 판(지도 · 펼친 상세) 폭 = min(480, 화면 오른쪽 끝 16px 안) — 1200~1279 에서 480 이 화면 밖으로 56px 나가 닫기·저장 단추와 본문 끝이 잘렸다(1280 이상은 480 그대로) */
+  html[data-ui="d3"] body:has(#main2:not(.hidden)) #notice-list .zf3-card.zf3-open > [data-ann-id]{position:fixed;top:60px;left:calc(max(24px,calc((100vw - 1232px) / 2)) + 752px);width:min(480px,calc(100vw - max(24px,calc((100vw - 1232px) / 2)) - 768px));max-height:calc(100vh - 76px);overflow:auto;margin:0!important;z-index:115;background:var(--paper)!important;border:1px solid var(--ink)!important;border-radius:var(--r-3);box-shadow:0 12px 32px rgba(0,0,0,.14);padding:0 16px 16px!important;box-sizing:border-box}
   html[data-ui="d3"] body:has(#notice-list .zf3-card.zf3-open) #zf3Map{visibility:hidden}
   html[data-ui="d3"] #notice-list .zf3-card.zf3-open .zf3-dtop{display:flex;position:sticky;top:0;z-index:2;align-items:center;gap:8px;margin:0 -16px 10px;padding:6px 8px 6px 16px;background:var(--paper);border-bottom:1px solid var(--line-2)}
   .zf3-dtop b{flex:1;min-width:0;font-size:var(--t-s);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .zf3-dx{all:unset;box-sizing:border-box;width:var(--hit);height:var(--hit);display:inline-flex;align-items:center;justify-content:center;border-radius:var(--r-round);font-size:16px;color:var(--ink);cursor:pointer}
+  .zf3-dx{all:unset;box-sizing:border-box;width:var(--hit);height:var(--hit);display:inline-flex;align-items:center;justify-content:center;border-radius:var(--r-round);font-size:calc(16px*var(--fs,1));color:var(--ink);cursor:pointer}
   .zf3-dx:hover{background:var(--surface)}
   .zf3-dx:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
   html[data-ui="d3"] #notice-list .zf3-card.zf3-open .zf3-close{display:none}
@@ -1343,11 +1352,11 @@ html[data-ui="d3"] #notice-status.zf3-empty{background:var(--surface)!important;
 .zf3-stl b{font-family:var(--f-led);color:var(--ink)}
 .zf3-stl.on{color:var(--ink);font-weight:700;text-decoration-color:var(--ink)}
 .zf3-stl:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.zf3-pl{font-family:var(--f-led);color:var(--board-ink-2);text-shadow:none;font-weight:400;font-size:13px}
+.zf3-pl{font-family:var(--f-led);color:var(--board-ink-2);text-shadow:none;font-weight:400;font-size:calc(13px*var(--fs,1))}
 html[data-ui="d3"] body.theme-dark{color-scheme:dark}
 @media (hover:hover){.zf3-ai:hover{color:var(--ink)}.zf3-chip:hover{background:var(--surface)}.zf3-chip.on:hover{background:var(--ink-2)}.zf3-sheet-x:hover{background:var(--surface)}.zf3-vseg button:hover{color:var(--ink)}.zf3-places button:hover{border-color:var(--ink-3)}.zf3-stat:hover{filter:brightness(1.15)}}
 .zf3-chips{mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);padding-right:20px}
-.zf3-chip.on span{font-size:13px!important}
+.zf3-chip.on span{font-size:calc(13px*var(--fs,1))!important}
 @keyframes zf3breath{from{opacity:.55}to{opacity:1}}
 @keyframes zf3grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes zf3flag{from{opacity:0;transform:translate(-50%,-4px)}to{opacity:1;transform:translateX(-50%)}}
@@ -1481,11 +1490,11 @@ html.zf12 .zf12-card:not(:has(.zf3-wsw,.zf3-bhead)) .zf3-route{display:none!impo
 html.zf12 .zf12-l2 > .zf3-route{display:none!important}
 html.zf12 .zf12-l2 > :empty{display:none}
 /* 🧪 재편 시안 상세 읽기(?read=a|b) — 위계 세 층: 절 18px/700 · 소절 16px/700 · 본문 14px(행 머리는 13px/600 이름표) · 행은 접지 않음 */
-.pol-sub-head{margin:14px 0 6px;font-size:16px;font-weight:700;color:var(--ink);line-height:1.4}
+.pol-sub-head{margin:14px 0 6px;font-size:calc(16px*var(--fs,1));font-weight:700;color:var(--ink);line-height:1.4}
 .pol-blk{padding:8px 0 10px;border-bottom:1px solid var(--line-2,#e2e3e6)}
 .pol-blk:last-child{border-bottom:0}
-.pol-blk-h{font-size:13px;font-weight:600;color:var(--ink-2);margin:0 0 4px;line-height:1.4}
-.pol-blk .policy-content,.pol-blk .pol-pl{font-size:14px;line-height:1.65;color:var(--ink)}
+.pol-blk-h{font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--ink-2);margin:0 0 4px;line-height:1.4}
+.pol-blk .policy-content,.pol-blk .pol-pl{font-size:calc(14px*var(--fs,1));line-height:1.65;color:var(--ink)}
 .pol-nav-a button{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pol-nav-src{font-weight:600}
 html.zf12 .zf12-l2 > .zf3-dl-tags:not(:has(> :not([style*="display: none"]))){display:none}   /* 판 V 3 — 「단지마다 일정이 달라요」 칩이 꺼진(style display:none) 태그 줄도 띠 0 */   /* 🔵 판 V 3 — 아직 안 찬(또는 채울 것 없는) 자리표(경로·공고문·지난 회차 자리)는 flex 간격 띠도 남기지 않는다 · 차면 :empty 가 풀려 그대로 선다 */
@@ -1838,7 +1847,7 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
     <p id="zfMatchPrefillNote" class="hidden" style="font-size:var(--t-body);color:var(--ink);margin:-0.25rem 0 0.75rem">✅ 저장한 조건으로 채웠어요</p>
     <div class="row">
       <div class="field">
-        <label class="label" for="marital">혼인 상태</label>
+        <label class="label" for="marital">혼인 상태 <span class="zf-req">필수</span></label>
         <select id="marital">
           <option value="">혼인 상태를 선택하세요</option>
           <option value="single">결혼한 적 없음</option>
@@ -1863,10 +1872,13 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
     </div>
     <div class="row">
       <div class="field">
-        <label class="label" for="members">가구원 수</label>
+        <label class="label" for="members">가구원 수 <span class="zf-req">필수</span></label>
+        <!-- 🔵 2026-12-14(실사용 7회차 · 사이트 점검 높음 1 · 다운님 12-11 11:32 필수 셋 = 나이·혼인·가구원 수) — 기본값 「2인」을 걷었다.
+             1인 가구가 손대지 않고 넘기면 2인 기준으로 판정되던 자리다. 고르지 않으면 진단하지 않고 그 칸으로 데려간다. -->
         <select id="members">
+          <option value="" selected>가구원 수를 선택하세요</option>
           <option value="1">가구원 수: 1인</option>
-          <option value="2" selected>가구원 수: 2인</option>
+          <option value="2">가구원 수: 2인</option>
           <option value="3">가구원 수: 3인</option>
           <option value="4">가구원 수: 4인</option>
           <option value="5">가구원 수: 5인</option>
@@ -1902,22 +1914,23 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
              자녀가 있을 때만 성립하고, 그때는 그 전에 태어난 미성년 자녀도 함께 세어 최대 2자녀다(원문 정의).
              「자녀 수」만으로는 이것을 가를 수 없어 따로 묻는다. 기본값 「모름」은 가산을 적용하지 않는다(과다 통과 방지).
              진단에서만 쓰고 프로필에 저장하지 않는다 — 맞벌이 문항과 같다. -->
-        <label class="label" for="birthAfterBase">2023년 3월 28일 이후 출산(입양·임신 포함)한 자녀가 있나요?</label>
+        <!-- 🔵 2026-12-14(실사용 7회차) — 원문 정의에 「공고일 기준 태아 포함」이라 자녀 수가 0이어도 해당자가 있다(임신 중). 문항이 그것을 말하게 고쳤다 · 값·판정 그대로. -->
+        <label class="label" for="birthAfterBase">2023년 3월 28일 이후 출산·입양한 자녀가 있거나, 지금 임신 중인가요?</label>
         <select id="birthAfterBase">
-          <option value="unknown" selected>'23.3.28 이후 출산 자녀: 모름</option>
-          <option value="no">'23.3.28 이후 출산 자녀: 아니오</option>
-          <option value="yes">'23.3.28 이후 출산 자녀: 예</option>
+          <option value="unknown" selected>'23.3.28 이후 출산·입양·임신: 모름</option>
+          <option value="no">'23.3.28 이후 출산·입양·임신: 아니오</option>
+          <option value="yes">'23.3.28 이후 출산·입양·임신: 예</option>
         </select>
       </div>
     </div>
     <div class="row">
       <div class="field">
         <label class="label" for="assets">총 자산 (만원)</label>
-        <input type="number" id="assets" placeholder="예: 15000" min="0">
+        <input type="number" id="assets" placeholder="모르면 비워두세요 · 예: 15000" min="0">
         <!-- 🔵 2026-09-23 B24 — 공고 공통 정의 「총자산가액 = 부동산가액+자동차가액+금융자산가액+기타자산가액-부채」
              (예: …020255 원문 p.5)를 옮긴 안내다. 원문 정의를 벗어나는 말을 더하지 않는다.
              판정은 바꾸지 않는다 — 입력값 그대로 총자산 한도와 견주며 자동차 가액을 더하지 않는다. -->
-        <p class="diag-hint">부동산·자동차·금융자산 등을 모두 더하고 부채를 뺀 금액이에요.</p>
+        <p class="diag-hint">부동산·자동차·금융자산 등을 모두 더하고 부채를 뺀 금액이에요. 비워두면 자산 기준은 판정에서 빼요.</p>
       </div>
       <div class="field">
         <label class="label" for="owned">주택 소유 여부</label>
@@ -1929,12 +1942,12 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
     </div>
     <div class="row">
       <div class="field">
-        <label class="label" for="birthYear">출생연도</label>
+        <label class="label" for="birthYear">출생연도 <span class="zf-req">필수</span></label>
         <input type="number" id="birthYear" placeholder="예: 1995" min="1900" max="2100">
       </div>
       <div class="field">
         <label class="label">&nbsp;</label>
-        <p class="diag-hint" style="margin-top:0.55rem">나이 요건이 있는 유형을 가려내는 데 써요.<br>비워두면 그 유형은 「확인 필요」로 표시돼요.</p>
+        <p class="diag-hint" style="margin-top:0.55rem">나이 요건이 있는 유형을 가려내는 데 써요.</p>
       </div>
     </div>
     <div class="row">
@@ -2015,9 +2028,10 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
       <div class="chip-group" id="typeChips"></div>
     </div>
 
-    <button class="btn btn-primary" onclick="matchHouses()">맞춤 주택 찾기 →</button>
+    <!-- 🔵 2026-12-14(실사용 7회차) — 지역·보증금·유형을 바꾸면 곧바로 다시 찾는다(zfMatchSoon) · 단추는 지우지 않고 숨긴다(원칙 7) -->
+    <button class="btn btn-primary" onclick="matchHouses()" hidden>맞춤 주택 찾기 →</button>
     <div style="display:flex;align-items:center;justify-content:flex-end;margin-top:10px">
-      <select id="matchSortSel" aria-label="매칭 결과 정렬" onchange="applyMatchSortAndRender()" style="font-size:13px;padding:5px 8px;border:1px solid #e0e0e0;border-radius:var(--r-2);background:#fff;color:#333;cursor:pointer">
+      <select id="matchSortSel" aria-label="매칭 결과 정렬" onchange="applyMatchSortAndRender()" style="font-size:calc(13px*var(--fs,1));padding:5px 8px;border:1px solid #e0e0e0;border-radius:var(--r-2);background:#fff;color:#333;cursor:pointer">
         <option value="date-desc">최신 공고순</option>
         <option value="end-asc">마감 임박순</option>
         <option value="start-asc">접수 시작순</option>
@@ -2048,9 +2062,9 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
          그 줄은 걷혀 있다 — 그리는 쪽은 칸 value 를 쓰지 않는다(applyNoticeSubFilters 의 q 인자). -->
     <div style="display:flex;gap:8px;margin-bottom:0.75rem">
       <span class="zf-clr-wrap"><input type="text" id="noticeSearchInput" placeholder="공고명, 지역 등으로 검색" aria-label="공고 검색" oninput="applyNoticeFiltersAndRender();zfLogSearchSoon(this.value)" onkeydown="zfClearKey(event,this)"
-        style="flex:1;min-width:0;padding:9px 12px;border:1px solid #e0e0e0;border-radius:var(--r-2);font-size:14px"><button type="button" class="zf-clr" aria-label="검색어 지우기" onmousedown="event.preventDefault()" onclick="zfClearSearch(this,event)">×</button></span>
+        style="flex:1;min-width:0;padding:9px 12px;border:1px solid #e0e0e0;border-radius:var(--r-2);font-size:calc(14px*var(--fs,1))"><button type="button" class="zf-clr" aria-label="검색어 지우기" onmousedown="event.preventDefault()" onclick="zfClearSearch(this,event)">×</button></span>
       <select id="noticeSearchScopeSel" aria-label="검색 범위" onchange="applyNoticeFiltersAndRender()"
-        style="font-size:13px;padding:5px 8px;border:1px solid #e0e0e0;border-radius:var(--r-2);background:#fff;color:#333;cursor:pointer">
+        style="font-size:calc(13px*var(--fs,1));padding:5px 8px;border:1px solid #e0e0e0;border-radius:var(--r-2);background:#fff;color:#333;cursor:pointer">
         <option value="title">제목만</option>
         <option value="title-region" selected>제목+지역</option>
         <option value="all">전체</option>
@@ -2090,21 +2104,21 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:0.5rem">
         <div style="display:flex;align-items:center;gap:8px">
           <input type="checkbox" id="hideClosedChk" checked style="width:16px;height:16px;cursor:pointer">
-          <label for="hideClosedChk" style="font-size:13px;color:var(--ink-2);cursor:pointer;margin:0">신청할 수 없는 공고 숨기기</label>
+          <label for="hideClosedChk" style="font-size:calc(13px*var(--fs,1));color:var(--ink-2);cursor:pointer;margin:0">신청할 수 없는 공고 숨기기</label>
         </div>
-        <button onclick="resetNoticeFilters()" style="font-size:12px;padding:5px 12px;border:1px solid #ddd;border-radius:var(--r-2);background:#fff;color:var(--ink-2);cursor:pointer">필터 초기화</button>
+        <button onclick="resetNoticeFilters()" style="font-size:calc(12px*var(--fs,1));padding:5px 12px;border:1px solid #ddd;border-radius:var(--r-2);background:#fff;color:var(--ink-2);cursor:pointer">필터 초기화</button>
       </div>
     </div>
 
     <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-bottom:8px">
       <select id="noticePageSizeSel" aria-label="한 쪽에 보여줄 공고 수" onchange="noticeSetPageSize(this.value)"
-        style="font-size:13px;padding:5px 8px;border:1px solid #e0e0e0;border-radius:var(--r-2);background:#fff;color:#333;cursor:pointer">
+        style="font-size:calc(13px*var(--fs,1));padding:5px 8px;border:1px solid #e0e0e0;border-radius:var(--r-2);background:#fff;color:#333;cursor:pointer">
         <option value="10">10개씩</option>
         <option value="20" selected>20개씩</option>
         <option value="30">30개씩</option>
         <option value="50">50개씩</option>
       </select>
-      <select id="noticeSortSel" autocomplete="off" style="font-size:13px;padding:5px 8px;border:1px solid #e0e0e0;border-radius:var(--r-2);background:#fff;color:#333;cursor:pointer" onchange="applyNoticeFiltersAndRender()">
+      <select id="noticeSortSel" autocomplete="off" style="font-size:calc(13px*var(--fs,1));padding:5px 8px;border:1px solid #e0e0e0;border-radius:var(--r-2);background:#fff;color:#333;cursor:pointer" onchange="applyNoticeFiltersAndRender()">
         <option value="date-desc">최신 공고순</option>
         <option value="end-asc">마감 임박순</option>
         <option value="start-asc">접수 시작순</option>
@@ -2124,7 +2138,7 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
   <div id="main3" class="main-section hidden">
     <div id="insightContent">
       <div class="rbox" style="text-align:center;padding:2rem 1rem">
-        <p style="color:var(--ink-3);font-size:14px">📊 통계 데이터를 불러오는 중...</p>
+        <p style="color:var(--ink-3);font-size:calc(14px*var(--fs,1))">📊 통계 데이터를 불러오는 중...</p>
       </div>
     </div>
   </div> <!-- /main3 -->
@@ -2329,7 +2343,7 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
           <p style="font-size:var(--t-body);color:var(--ink-3);margin:6px 0 0;line-height:1.5">계정과 이 계정에 저장된 정보를 삭제합니다.</p>
 
           <div id="zfDeleteConfirm" class="hidden" style="margin-top:10px;padding:12px;border:1px solid #C0392B;border-radius:var(--r-2);background:#FDF3F2">
-            <p style="font-size:13px;color:#7B241C;margin:0 0 10px;line-height:1.6">탈퇴하면 저장한 조건·찜한 공고·알림 설정과 이 계정에 연결된 이용 기록이 삭제됩니다. 되돌릴 수 없습니다.</p>
+            <p style="font-size:calc(13px*var(--fs,1));color:#7B241C;margin:0 0 10px;line-height:1.6">탈퇴하면 저장한 조건·찜한 공고·알림 설정과 이 계정에 연결된 이용 기록이 삭제됩니다. 되돌릴 수 없습니다.</p>
             <button id="zfDeleteGo" class="btn" style="background:#C0392B;color:#fff;border-color:#C0392B" onclick="zfDeleteAccountRun()">탈퇴합니다</button>
             <button class="btn btn-sec" style="margin-left:6px" onclick="zfDeleteAccountCancel()">취소</button>
           </div>
@@ -2348,7 +2362,7 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
     <p class="zf-ai-note zf-nonaffil-foot">꼭집은 공공기관이 운영하지 않는 서비스예요. 정보는 각 기관 공고 원문을 정리한 것이며, 신청은 원문에서 하세요.</p>
     <p class="zf-ai-note">꼭집의 공고 정보는 AI가 공고문 원문을 읽고 정리했어요. 신청 전에는 공고 원문을 꼭 확인해 주세요.</p>
     <p class="zf-ai-note zf-src">출처: LH · 마이홈 · SH · GH 공고 원문 → 꼭집 정리</p>
-    <a href="./terms.html">이용약관</a><span style="font-size:12px;color:var(--ink-3)"> · </span><a href="./privacy.html">개인정보 처리방침</a>
+    <a href="./terms.html">이용약관</a><span style="font-size:calc(12px*var(--fs,1));color:var(--ink-3)"> · </span><a href="./privacy.html">개인정보 처리방침</a>
   </footer>
 
 </div> <!-- /wrap -->
@@ -3687,7 +3701,7 @@ function zfFillNoticeSlots(){
     if(!list) return;
     const same = list.every(x => x.start === list[0].start && x.end === list[0].end && x.state === list[0].state);
     // 🟡 2026-11-12(토큰 3차 시안 ③) — 상자째 토큰(--surface · --line-2 · --ink-2) — 종전 날값 #FAFAF6/#444 상자는 어두움에서 밝게 남았다(2-2절 「남긴 것」).
-    const box = 'font-size:12px;color:var(--ink-2);background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px;line-height:1.7';
+    const box = 'font-size:calc(12px*var(--fs,1));color:var(--ink-2);background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px;line-height:1.7';
     const name = x => `<span title="${zfAttr(x.title)}" style="font-weight:600;color:var(--ink)">${escapeHtml(x.name || x.title)}</span>`;
     // 🔵 2026-10-01 — class zf-nt-line·zf-nt-span·zf-nt-state 는 화면 점검(health-screen 「공고문 자리 ↔ DB」)이 읽는 표지다. 모양은 그대로다.
     el.innerHTML = same
@@ -4141,7 +4155,7 @@ function zfPostLinkHtml(key){
   const text = zfPostLinkOrganized(key)
     ? `이 공고는 「${escapeHtml(title)}」 공고에 함께 정리돼 있어요 →`
     : `이 공고는 「${escapeHtml(title)}」 공고와 같은 게시물에 올라왔어요 →`;
-  return `<div style="font-size:12px;color:#1F5E4A;background:#F2F9F6;border:1px solid #DCEDE6;border-radius:var(--r-2);padding:6px 10px;margin-bottom:6px">`
+  return `<div style="font-size:calc(12px*var(--fs,1));color:#1F5E4A;background:#F2F9F6;border:1px solid #DCEDE6;border-radius:var(--r-2);padding:6px 10px;margin-bottom:6px">`
     + `<a href="#" role="button" data-open-key="${zfAttr(lk.lhKey)}" onclick="event.preventDefault();event.stopPropagation();zfOpenNoticeByKey(this.dataset.openKey)" style="color:var(--ink-2);font-weight:600;text-decoration:underline">`
     + `${text}</a></div>`;
 }
@@ -4849,7 +4863,7 @@ function zfPlacesLineInner(regionNames, units){
   const u = Array.isArray(units) ? units.filter(Boolean) : [];
   const places = zfPlaceNames(u.length ? zfMergeUnitPlaces(regionNames, u) : regionNames);
   if(places.length < 2) return '';
-  return `<p style="font-size:12px;color:var(--ink-2);margin:8px 0 0;line-height:1.6">📍 <span style="color:var(--ink-3)">이 공고의 주택이 있는 지역</span> ${places.map(x => escapeHtml(zfShortPlace(x))).join(' · ')}</p>`;
+  return `<p style="font-size:calc(12px*var(--fs,1));color:var(--ink-2);margin:8px 0 0;line-height:1.6">📍 <span style="color:var(--ink-3)">이 공고의 주택이 있는 지역</span> ${places.map(x => escapeHtml(zfShortPlace(x))).join(' · ')}</p>`;
 }
 const zfPlacesArgs = new Map();
 function zfPlacesLine(regionNames, aid){
@@ -5823,7 +5837,7 @@ function zfFbSubmit(ov){
 function zfFbFooter(){
   if(!zfV2On() || document.getElementById('zfFbFoot')) return;
   const ft = document.querySelector('.zf-footer'); if(!ft) return;
-  const sep = document.createElement('span'); sep.style.cssText = 'font-size:12px;color:var(--ink-3)'; sep.textContent = ' · ';
+  const sep = document.createElement('span'); sep.style.cssText = 'font-size:calc(12px*var(--fs,1));color:var(--ink-3)'; sep.textContent = ' · ';
   const b = document.createElement('button'); b.type = 'button'; b.id = 'zfFbFoot'; b.className = 'zf-fb-foot'; b.textContent = '의견 보내기';
   b.addEventListener('click', () => zfFbOpen('', null));
   ft.appendChild(sep); ft.appendChild(b);
@@ -6072,19 +6086,19 @@ function renderSavedNotices(){
     el.innerHTML = `<div class="rbox" style="text-align:center;padding:2rem 1rem">
       <p style="font-size:2rem;margin-bottom:8px">🔖</p>
       <p style="font-weight:600;color:#333;margin-bottom:6px">아직 저장한 공고가 없어요</p>
-      <p style="font-size:13px;color:var(--ink-3)">공고 카드에서 🔖 저장 버튼을 눌러보세요</p>
+      <p style="font-size:calc(13px*var(--fs,1));color:var(--ink-3)">공고 카드에서 🔖 저장 버튼을 눌러보세요</p>
     </div>`;
     if(typeof zf3On === 'function' && zf3On()) el.innerHTML = zf3EmptyHTML('아직 저장한 공고가 없어요', '공고 상세의 🔖 저장을 누르면 여기 모이고, 다음 일정이 「나의 노선도」에 이어져요.', { label: '공고 보러 가기 →', on: 'goMain(2)' });   // 🔵 빈 상태 한 꼴
     if(typeof zf3MyRoute === 'function') zf3MyRoute();
     return;
   }
-  let html = `<p style="font-size:13px;color:var(--ink-3);margin-bottom:12px">총 ${saved.length}건 저장됨</p>`;
+  let html = `<p style="font-size:calc(13px*var(--fs,1));color:var(--ink-3);margin-bottom:12px">총 ${saved.length}건 저장됨</p>`;
   saved.forEach(s=>{
     const dateStr = s.savedAt ? new Date(s.savedAt).toLocaleDateString('ko-KR') : '';
     html += `<div class="hcard">
       <div class="htop">
         <p class="hname">${escapeHtml(s.title||'(공고명 없음)')}</p>
-        <button style="background:none;border:none;font-size:18px;cursor:pointer;padding:2px 4px;color:#ccc" title="저장 삭제" data-save-del="${zfAttr(s.id)}" onclick="toggleSaveNotice(this.dataset.saveDel).then(renderSavedNotices)">✕</button>
+        <button style="background:none;border:none;font-size:calc(18px*var(--fs,1));cursor:pointer;padding:2px 4px;color:#ccc" title="저장 삭제" data-save-del="${zfAttr(s.id)}" onclick="toggleSaveNotice(this.dataset.saveDel).then(renderSavedNotices)">✕</button>
       </div>
       <p class="haddr">${escapeHtml(s.cover||s.region||'')} · ${zfTypeHtml(s.source, s.type, s.title)}</p>${zfOrgSupplyHtml(s.title)}
       ${(s.cancelled || zfCancelInfoFor(s.title||'', s.apply_end))
@@ -6332,7 +6346,7 @@ function zfNotAnalyzedHtml(url, text){
   const link = zfSafeUrl(url)
     ? ` <span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a href="${zfSafeHref(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--ink-2);font-weight:600;text-decoration:underline">원문 보기 →</a>`
     : '';
-  return `<div style="font-size:12px;color:#6B6B63;background:#F6F6F2;border:1px solid #E8E8E0;border-radius:var(--r-2);padding:6px 10px;margin-bottom:6px">${text || '아직 공고 원문을 정리하지 못했어요 · 보증금·면적은 원문에서 확인해 주세요'}${link}</div>`;
+  return `<div style="font-size:calc(12px*var(--fs,1));color:#6B6B63;background:#F6F6F2;border:1px solid #E8E8E0;border-radius:var(--r-2);padding:6px 10px;margin-bottom:6px">${text || '아직 공고 원문을 정리하지 못했어요 · 보증금·면적은 원문에서 확인해 주세요'}${link}</div>`;
 }
 
 // 🔵 2026-09-29 코드 회차 2 잔여 — 요약·세대가 빈 카드가 「왜」 비었는지를 RPC 두 칸으로 가른다(다운님 확정 문구).
@@ -6754,7 +6768,7 @@ function zfCutoffLineHtml(rows){
   // 🔵 2026-11-17(우편함 「표시층 — 작은 판 2」 4) — 주택형 수 = 펼친 「지난 회차」 표의 줄 수 그대로(단지마다 일반공급·예비자 행이 있는 ltst_nm · 계층 행만 있는 형은 표에 없어 세지 않는다).
   //    종전: 대표 단지·대표 회차만 세어 펼친 표와 달랐다(…21089 표 8줄 ↔ 겉 3).
   const types = new Set(rows.filter(x => zfCutKind(x) !== 'cls').map(x => (x.complex_name || '') + '\u0001' + (x.ltst_nm || ''))).size;
-  return `<button type="button" class="zf-cut-line" onclick="zfOpenCutoffDetail(this,event)" style="display:block;width:100%;text-align:left;font:inherit;font-size:12px;color:var(--ink-2,#555);background:var(--surface,#f7f6f2);border:1px solid var(--line-2,#e2e3e6);border-radius:var(--r-2);padding:6px 10px;margin-bottom:6px;line-height:1.5;cursor:pointer">`
+  return `<button type="button" class="zf-cut-line" onclick="zfOpenCutoffDetail(this,event)" style="display:block;width:100%;text-align:left;font:inherit;font-size:calc(12px*var(--fs,1));color:var(--ink-2,#555);background:var(--surface,#f7f6f2);border:1px solid var(--line-2,#e2e3e6);border-radius:var(--r-2);padding:6px 10px;margin-bottom:6px;line-height:1.5;cursor:pointer">`
     + `🕘 지난 회차(${escapeHtml(String(r.rcr_pan_dt || '').slice(0, 7))}) 주택형 ${types}개 · 신청 기록 보기 ›</button>`;
 }
 // 카드 한 줄을 누르면 — 카드가 접혀 있으면 펼치고(종전 펼침과 같은 길) 상세 「지난 회차」 접힘을 열어 그 자리로.
@@ -6914,7 +6928,7 @@ async function zfRenderCutoffDetail(annId, id){
         + `<details class="zf-cut-all"><summary>전체 ${h.length}회 보기</summary><ol>${all}</ol></details>`;
     };
     const ncol = 1 + (waitOnlyAll ? 1 : 2) + (dropCut ? 0 : 1);   // 둘째 줄(좁은 칸) 열 수 — 추이 열은 좁을 때 숨는다
-    let noGenRow = false;   // 판 B ③ — 이 단지 표에 일반공급 행 없는 주택형이 있으면 표 아래 범례 한 줄
+    let noGenRow = false, noTrend = false;   // noTrend — 「지난 신청」 칸 — 이 있으면(그 주택형 회차 기록 2회 미만) 넓은 화면 범례 한 줄   // 판 B ③ — 이 단지 표에 일반공급 행 없는 주택형이 있으면 표 아래 범례 한 줄
     const trs = types.map(g => {
       const dot = mine.has(ukey(g.name)) ? '●\u00a0' : '';   // 점과 주택형이 갈라지지 않게
       let mid;
@@ -6948,6 +6962,7 @@ async function zfRenderCutoffDetail(annId, id){
         cutTd = `<td style="${td}">${parts.length ? parts.join('<br>') : '—'}</td>`;
       }
       const tr = trendOf(g);
+      if(!tr) noTrend = true;
       return `<tr><td style="${td};overflow-wrap:break-word;min-width:4.5em">${dot}${escapeHtml(g.name)}</td>${mid}${cutTd}<td class="zf-cut-trc" style="${td}">${tr || '—'}</td></tr>`
         + (tr ? `<tr class="zf-cut-trr"><td colspan="${ncol}" style="padding:0 4px 6px;border-bottom:1px solid var(--line-2,#e2e3e6)">${tr}</td></tr>` : '');
     }).join('');
@@ -6957,7 +6972,8 @@ async function zfRenderCutoffDetail(annId, id){
       + (anyMine ? `<p class="zf-cut-legend" style="${note}">● 이번 공고와 같은 주택형</p>` : '');
     const below = (whyTypes.size
       ? `<p class="zf-cut-why" style="${note}">— : ${[...whyTypes].map(([w, t]) => `${escapeHtml(w)}(${[...t].map(escapeHtml).join(' · ')})`).join(' / ')}</p>` : '')
-      + (noGenRow ? `<p class="zf-cut-nogen" style="${note}">일반공급 칸 — = 그 회차 일반공급 행 없음</p>` : '');   // 판 B ③ — LH 자료에 그 회차 일반공급 행이 없다는 사실만
+      + (noGenRow ? `<p class="zf-cut-nogen" style="${note}">일반공급 칸 — = 그 회차 일반공급 행 없음</p>` : '')
+      + (noTrend ? `<p class="zf-cut-trc-note" style="${note}">지난 신청 칸 — = 그 주택형 회차 기록이 2회 미만</p>` : '');   // 판 B ③ — LH 자료에 그 회차 일반공급 행이 없다는 사실만
     // 계층(특별공급) 행 — 주택형마다 「계층 n명」 · 신청 많은 순 · 공급·경쟁률은 쓰지 않는다.
     // 🔵 2026-11-11(우편함 「표시층 — 커트라인 칸 셋」 2) — 신청 0인 계층은 빼고 · 그 회차 계층 신청이 전부 0이면 접힘 자체를 숨긴다 · 「(특별공급)」은 원천에 없는 말이라 걷는다.
     const clsLines = [...types, ...clsOnly].map(g => ({ ...g, cls: g.cls.filter(r => (num(r.rqpr_cnt) || 0) > 0) })).filter(g => g.cls.length).map(g => {
@@ -6969,12 +6985,12 @@ async function zfRenderCutoffDetail(annId, id){
       ? `<details class="zf-cut-cls" style="margin-top:6px"><summary style="${note};cursor:pointer">계층별 신청 보기</summary>`
         + `<ul style="font-size:var(--t-xs);color:var(--ink-2,#555);margin:4px 0 0;padding-left:16px;line-height:1.5">${clsLines.join('')}</ul></details>` : '';
     const head = waitOnlyAll
-      ? `<th style="${th}">예비입주자 모집</th>`
+      ? `<th style="${th}">최근 회차 신청·정원</th>`   // 🔵 2026-12-14(실사용 7회차) — 값은 표 위 「모집공고」 회차(예비입주자 모집)의 신청·정원 · 종전 머리 「예비입주자 모집」은 값이 무엇인지 말하지 않았다
       : `<th style="${th}">일반공급</th><th style="${th}">예비자</th>`;
     const bns = [...new Set(rs.map(r => String(r.building_name || '').trim()).filter(Boolean))];   // 🔵 판 W 1 — RPC 끝 칸(카드 세대 행 단지명 = 블록 site_label)
-    body += `<div class="zf-cut-cx" data-zf-cx="${zfAttr(cx)}" data-zf-bn="${zfAttr(bns.join('\u0001'))}">` + ((byCx.size > 1 || (multiSite && cx)) ? `<div style="font-size:12px;font-weight:600;margin:8px 0 4px">${escapeHtml(cx)}</div>` : '')
+    body += `<div class="zf-cut-cx" data-zf-cx="${zfAttr(cx)}" data-zf-bn="${zfAttr(bns.join('\u0001'))}">` + ((byCx.size > 1 || (multiSite && cx)) ? `<div style="font-size:calc(12px*var(--fs,1));font-weight:600;margin:8px 0 4px">${escapeHtml(cx)}</div>` : '')
       + above
-      + (types.length ? `<div style="overflow-x:auto;margin-top:6px"><table class="zf-cut-table" style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr>`
+      + (types.length ? `<div style="overflow-x:auto;margin-top:6px"><table class="zf-cut-table" style="border-collapse:collapse;font-size:calc(12px*var(--fs,1));width:100%"><thead><tr>`
         + `<th style="${th}">주택형</th>${head}${dropCut ? '' : `<th style="${th}">커트라인(공고문 당첨자)</th>`}<th class="zf-cut-trc" style="${th}">지난 신청(회차별)</th></tr></thead><tbody>${trs}</tbody></table></div>` : '')
       + below + clsHtml + '</div>';
   });
@@ -7175,7 +7191,7 @@ function zfNoticeCardHtml(n, idx){
     const detailHTML = detailRows.length
       ? `<div id="${cardId}" data-ann-id="${(n['announcement_id']||'').toString().replace(/"/g,'&quot;')}" style="display:none;margin:12px -1.25rem -1rem;padding:12px 1.25rem 1rem;background:#f8f8f8;border-top:1px solid #e8e8e0;border-radius:0 0 var(--r-l) var(--r-l);transition:all 0.2s" onclick="event.stopPropagation()">
           <div class="detail-grid">
-            ${detailRows.map(([k,v])=>`<div${ZF_DCELL_DATE.test(k)?` class="zf-dcell-date${k==='접수기간'?' zf-dcell-apply':''}"`:''} style="font-size:12px"><span style="color:var(--ink-3)">${k}</span><br><span style="color:#333;font-weight:500">${v}</span></div>`).join('')}
+            ${detailRows.map(([k,v])=>`<div${ZF_DCELL_DATE.test(k)?` class="zf-dcell-date${k==='접수기간'?' zf-dcell-apply':''}"`:''} style="font-size:calc(12px*var(--fs,1))"><span style="color:var(--ink-3)">${k}</span><br><span style="color:#333;font-weight:500">${v}</span></div>`).join('')}
           </div>
           ${zfPlacesLine(n['region_names'], n['announcement_id'])}
           ${zfSafeUrl(n['공고URL'])?'<span class="zf-ai-lbl zf-ai-tag zf-ai-top">AI 정리</span>':''}
@@ -7215,7 +7231,7 @@ function zfNoticeCardHtml(n, idx){
       `}</div>
       ${(pairKey && !isCancelRow)?`<div class="zf-warn-box" style="font-size:var(--t-xs);border-radius:var(--r-2);padding:5px 10px;margin-bottom:6px">⚠️ 동일 회차 짝공고와 <b>중복 신청 시 자동 탈락</b>될 수 있어요. 공고문을 반드시 확인하세요.</div>`:''}
       ${isCancelRow?'':`<div data-sum-for="${(n['announcement_id']||'').toString().replace(/"/g,'&quot;')}" data-sum-url="${(n['공고URL']||'').replace(/"/g,'&quot;')}" data-sum-key="${zfAttr(zfDedupKey(n['공고명']))}" data-sum-org="${zfAttr(n['공급기관'] || n['source'] || '')}"></div>`}
-      <p class="zf-dateline" style="font-size:12px;color:var(--ink-3);margin-bottom:8px">${dateLine}</p>
+      <p class="zf-dateline" style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-bottom:8px">${dateLine}</p>
       ${isCancelRow?'':zfRouteSlotHtml(n, n['공고명'])}
       ${isCancelRow?'':zfNoticesSlotHtml(n)}
       ${detailHTML}
@@ -7505,19 +7521,33 @@ function buildChipGroup(wrapId,options,selSet,onItem,onAll){
 function toggleRegion(r){
   if(selectedRegions.has(r))selectedRegions.delete(r);else selectedRegions.add(r);
   renderChipState('regionChips',selectedRegions);
+  zfMatchSoon();
 }
 function toggleAllRegions(){
   selectedRegions.clear();
   renderChipState('regionChips',selectedRegions);
+  zfMatchSoon();
 }
 function toggleType(t){
   if(selectedTypes.has(t))selectedTypes.delete(t);else selectedTypes.add(t);
   renderChipState('typeChips',selectedTypes);
+  zfMatchSoon();
 }
 function toggleAllTypes(){
   selectedTypes.clear();
   renderChipState('typeChips',selectedTypes);
+  zfMatchSoon();
 }
+// 🔵 2026-12-14(실사용 7회차) — 매칭 조건을 바꾸면 곧바로 다시 찾는다(「맞춤 주택 찾기」 단추 없이). 매칭 단계(#panel2)가 열려 있을 때만 · 연달아 누르면 마지막 한 번(0.3초).
+//    목록 RPC 는 zfListRpc 캐시를 거쳐 같은 인자면 다시 부르지 않는다 · 먼저 간 요청의 늦은 응답은 matchHouses 의 zfMatchSeq 가 버린다.
+let zfMatchSoonT = 0;
+function zfMatchSoon(){
+  const p2 = document.getElementById('panel2');
+  if(!p2 || p2.classList.contains('hidden')) return;
+  clearTimeout(zfMatchSoonT);
+  zfMatchSoonT = setTimeout(() => { try{ matchHouses(); }catch(e){} }, 300);
+}
+['minDeposit', 'maxDeposit'].forEach(id => { const el = document.getElementById(id); if(el) el.addEventListener('input', zfMatchSoon); });
 function renderChipState(wrapId,selSet){
   const wrap=document.getElementById(wrapId);
   [...wrap.children].forEach(c=>{
@@ -7686,7 +7716,7 @@ function renderPersonalizedRecommendations(){
         ${zfRentLowSlotHtml(n, n['공고명']||n['name'])}
       </div>
       <div data-sum-for="${(n['announcement_id']||'').toString().replace(/"/g,'&quot;')}" data-sum-url="${(n['공고URL']||n['url']||'').replace(/"/g,'&quot;')}" data-sum-key="${zfAttr(zfDedupKey(n['공고명']||n['name']))}" data-sum-org="${zfAttr(n['공급기관'] || n['source'] || '')}"></div>
-      <p class="zf-rec-date" style="font-size:12px;color:var(--ink-3);margin-bottom:8px">${dateLine}</p>
+      <p class="zf-rec-date" style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-bottom:8px">${dateLine}</p>
       ${n._zfTarget ? zfTargetNoteHtml(n._zfTarget) : zfCheckNoteHtml(zfSupplyCheckLabels(n['공고명']||n['name'], zfProfileFacts()), '')}
       ${zfRouteSlotHtml(n, n['공고명']||n['name'])}
       ${zfNoticesSlotHtml(n)}
@@ -7843,7 +7873,7 @@ async function loadInsightData(){
   const wrap = document.getElementById('insightContent');
   if(!wrap) return;
   if(insightLoaded) return;
-  wrap.innerHTML = '<div class="rbox" style="text-align:center;padding:2rem 1rem"><p style="color:var(--ink-3);font-size:14px">📊 통계 데이터를 불러오는 중...</p></div>';
+  wrap.innerHTML = '<div class="rbox" style="text-align:center;padding:2rem 1rem"><p style="color:var(--ink-3);font-size:calc(14px*var(--fs,1))">📊 통계 데이터를 불러오는 중...</p></div>';
   try{
     // 🔵 2026-10-08(숫자가 말하는 「지금」) — 같은 게시물 공고문(zfLoadPostNotices)이 온 뒤에 센다. 공고 탭·매칭 탭이 그렇게 하므로
     //    여기만 먼저 세면 「지금 열린 공고」 수가 탭마다 갈린다(isHiddenAsClosed 가 붙은 공고문 상태를 본다). 실패해도 약속은 풀린다.
@@ -7960,7 +7990,7 @@ function renderInsight(rows, wrap, statsRows){
   const regionMaxCnt = Math.max(1, wideN, ...regionAll.map(e=>e[1].cnt));
   const regionRowHTML = ([region,v])=>`
           <div>
-            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin-bottom:4px">
+            <div style="display:flex;justify-content:space-between;font-size:calc(12px*var(--fs,1));color:var(--ink-2);margin-bottom:4px">
               <span style="font-weight:600">${region}</span>
               <span style="color:var(--ink-3)">${v.cnt}건</span>
             </div>
@@ -7985,18 +8015,18 @@ function renderInsight(rows, wrap, statsRows){
   const trendMax = Math.max(1,...trendEntries.map(e=>e[1]));
 
   const S = 'background:#fff;border-radius:var(--r-l);padding:20px;margin-bottom:16px;box-shadow:0 1px 6px rgba(0,0,0,0.07)';
-  const T = 'font-size:15px;font-weight:700;margin-bottom:14px;color:#333;margin-top:0';
+  const T = 'font-size:calc(15px*var(--fs,1));font-weight:700;margin-bottom:14px;color:#333;margin-top:0';
 
   const statsHTML = (()=>{
       if(!statsRows){
         return `<div style="background:#f5f5f5;border-radius:var(--r-l);padding:20px;margin-bottom:16px;text-align:center">
-          <p style="font-size:13px;color:var(--ink-3)">재고 데이터를 불러올 수 없습니다</p>
+          <p style="font-size:calc(13px*var(--fs,1));color:var(--ink-3)">재고 데이터를 불러올 수 없습니다</p>
         </div>`;
       }
 
       // 공통
       const SB = 'background:#fff;border-radius:var(--r-l);padding:20px;margin-bottom:16px;box-shadow:0 1px 6px rgba(0,0,0,0.07)';
-      const TB = 'font-size:15px;font-weight:700;margin-bottom:14px;color:#333;margin-top:0';
+      const TB = 'font-size:calc(15px*var(--fs,1));font-weight:700;margin-bottom:14px;color:#333;margin-top:0';
 
       // 임대종류 정의 (RPC 결과 기반 — 집계는 서버에서 완료)
       const TYPES = [
@@ -8030,16 +8060,16 @@ function renderInsight(rows, wrap, statsRows){
           ${gapRows.map(({label, stock, noticeCnt, upcomingCnt})=>`
             <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#f8f9ff;border-radius:var(--r-s)">
               <div>
-                <p style="font-size:13px;font-weight:700;color:#333;margin:0 0 4px">${label}</p>
+                <p style="font-size:calc(13px*var(--fs,1));font-weight:700;color:#333;margin:0 0 4px">${label}</p>
                 <p style="font-size:var(--t-2xl);font-weight:700;color:#5a7af7;margin:0">${(stock/10000).toFixed(1)}<span style="font-size:var(--t-xs);font-weight:400;color:var(--ink-3)">만 세대 보유</span></p>
               </div>
               <div style="text-align:right">
                 ${noticeCnt>0
-                  ? `<p style="font-size:14px;font-weight:700;color:var(--ink);margin:0">${noticeCnt}건</p>
+                  ? `<p style="font-size:calc(14px*var(--fs,1));font-weight:700;color:var(--ink);margin:0">${noticeCnt}건</p>
                      <p style="font-size:var(--t-xs);color:var(--ink-3);margin:2px 0 0">접수중 공고</p>
                      ${upcomingCnt>0?`<p style="font-size:var(--t-xs);color:var(--ink-2);margin:2px 0 0">접수 예정 ${upcomingCnt}건</p>`:''}`
                   : upcomingCnt>0
-                    ? `<p style="font-size:14px;font-weight:700;color:var(--ink);margin:0">${upcomingCnt}건</p>
+                    ? `<p style="font-size:calc(14px*var(--fs,1));font-weight:700;color:var(--ink);margin:0">${upcomingCnt}건</p>
                        <p style="font-size:var(--t-xs);color:var(--ink-3);margin:2px 0 0">접수 예정 (접수 시작 전)</p>`
                     : `<p style="font-size:var(--t-body);color:var(--ink-3);margin:0">접수중·접수예정 모두 없음</p>`}
               </div>
@@ -8061,15 +8091,15 @@ function renderInsight(rows, wrap, statsRows){
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           ${condRows.map(({label, deposit, rent})=>`
             <div style="background:#f8f9ff;border-radius:var(--r-s);padding:12px">
-              <p style="font-size:12px;font-weight:700;color:#333;margin:0 0 8px">${label}</p>
+              <p style="font-size:calc(12px*var(--fs,1));font-weight:700;color:#333;margin:0 0 8px">${label}</p>
               <div style="display:flex;flex-direction:column;gap:5px">
                 <div>
                   <p style="font-size:var(--t-xs);color:#5a7af7;margin:0 0 2px">보증금</p>
-                  <p style="font-size:13px;font-weight:700;color:#333;margin:0">${deposit!=null ? (deposit >= 1e8 ? fmtEok(deposit) : (deposit/10000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'만 원') : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
+                  <p style="font-size:calc(13px*var(--fs,1));font-weight:700;color:#333;margin:0">${deposit!=null ? (deposit >= 1e8 ? fmtEok(deposit) : (deposit/10000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'만 원') : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
                 </div>
                 <div>
                   <p style="font-size:var(--t-xs);color:#EF9F27;margin:0 0 2px">월임대료</p>
-                  <p style="font-size:13px;font-weight:700;color:#333;margin:0">${rent!=null ? '월 '+(rent/10000).toFixed(0)+'만 원' : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
+                  <p style="font-size:calc(13px*var(--fs,1));font-weight:700;color:#333;margin:0">${rent!=null ? '월 '+(rent/10000).toFixed(0)+'만 원' : '<span style="font-size:var(--t-xs);color:#ccc">정보없음</span>'}</p>
                 </div>
               </div>
             </div>`).join('')}
@@ -8078,7 +8108,7 @@ function renderInsight(rows, wrap, statsRows){
       </div>`;
 
       return `<div style="margin:8px 0 4px">
-        <p style="font-size:13px;font-weight:700;color:var(--ink-3);margin:0 0 12px;padding-left:2px">📊 전국 공공임대 재고 현황 (출처: 공공데이터포털)</p>
+        <p style="font-size:calc(13px*var(--fs,1));font-weight:700;color:var(--ink-3);margin:0 0 12px;padding-left:2px">📊 전국 공공임대 재고 현황 (출처: 공공데이터포털)</p>
       </div>${secA}${secB}`;
   })();
   // 🔵 D-3 둘러보기 ③ — d3 는 같은 수로 다른 판(LED 숫자판 · 14일 마감 막대 · 지역 막대 · 30일 추이)을 그리고, 재고 절은 색만 토큰으로(어둡게 모드)
@@ -8089,23 +8119,23 @@ function renderInsight(rows, wrap, statsRows){
   wrap.innerHTML = `
     <div style="${S}">
       <p style="${T}">📊 공고 통계 인사이트</p>
-      <p style="font-size:13px;color:var(--ink-3);margin:0">지금 열린 공고 <strong style="color:#5a7af7">${regionRows.length.toLocaleString()}건</strong> · ${zfCumulativeText(rows)} · 수시로 자동 업데이트</p>
+      <p style="font-size:calc(13px*var(--fs,1));color:var(--ink-3);margin:0">지금 열린 공고 <strong style="color:#5a7af7">${regionRows.length.toLocaleString()}건</strong> · ${zfCumulativeText(rows)} · 수시로 자동 업데이트</p>
     </div>
 
     <div style="${S}">
       <p style="${T}">📌 주요 현황</p>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
         <div style="background:#f0f3ff;border-radius:var(--r-s);padding:16px;text-align:center;box-shadow:0 1px 4px rgba(90,122,247,0.08)">
-          <p style="font-size:28px;font-weight:700;color:#5a7af7;margin:0">${kpiActive.toLocaleString()}</p>
-          <p style="font-size:12px;color:var(--ink-3);margin-top:6px">🟢 접수중</p>
+          <p style="font-size:calc(28px*var(--fs,1));font-weight:700;color:#5a7af7;margin:0">${kpiActive.toLocaleString()}</p>
+          <p style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-top:6px">🟢 접수중</p>
         </div>
         <div style="background:#f0faf5;border-radius:var(--r-s);padding:16px;text-align:center;box-shadow:0 1px 4px rgba(29,158,117,0.08)">
-          <p style="font-size:28px;font-weight:700;color:var(--ink);margin:0">${kpiNew.toLocaleString()}</p>
-          <p style="font-size:12px;color:var(--ink-3);margin-top:6px">🆕 새 공고 · 3일</p>
+          <p style="font-size:calc(28px*var(--fs,1));font-weight:700;color:var(--ink);margin:0">${kpiNew.toLocaleString()}</p>
+          <p style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-top:6px">🆕 새 공고 · 3일</p>
         </div>
         <div style="background:#fff7f0;border-radius:var(--r-s);padding:16px;text-align:center;box-shadow:0 1px 4px rgba(239,159,39,0.08)">
-          <p style="font-size:28px;font-weight:700;color:#EF9F27;margin:0">${kpiClosing.toLocaleString()}</p>
-          <p style="font-size:12px;color:var(--ink-3);margin-top:6px">⏰ 마감임박</p>
+          <p style="font-size:calc(28px*var(--fs,1));font-weight:700;color:#EF9F27;margin:0">${kpiClosing.toLocaleString()}</p>
+          <p style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-top:6px">⏰ 마감임박</p>
         </div>
       </div>
     </div>
@@ -8135,7 +8165,7 @@ function renderInsight(rows, wrap, statsRows){
     <div style="${S}">
       <p style="${T};margin-bottom:4px">📍 지역별 공고 현황 (${regionAll.length}개 지역)</p>
       <p style="font-size:var(--t-body);color:var(--ink-3);margin:0 0 14px;line-height:1.5">신청할 수 없는 공고는 빼고 <strong style="color:#5a7af7">${regionRows.length.toLocaleString()}건</strong>을 세었어요 · 목록에 없는 지역은 지금 신청할 수 있는 공고가 없는 곳이에요</p>
-      ${regionAll.length===0 && !wideN ? '<p style="font-size:13px;color:var(--ink-3);text-align:center;padding:20px 0">지금 신청할 수 있는 공고가 없어요</p>' : `
+      ${regionAll.length===0 && !wideN ? '<p style="font-size:calc(13px*var(--fs,1));color:var(--ink-3);text-align:center;padding:20px 0">지금 신청할 수 있는 공고가 없어요</p>' : `
       <div style="display:flex;flex-direction:column;gap:10px">
         ${wideN ? regionRowHTML(['전국 단위', {cnt: wideN}]) : ''}
         ${regionTop.map(regionRowHTML).join('')}
@@ -8152,9 +8182,9 @@ function renderInsight(rows, wrap, statsRows){
 
     <div style="${S}">
       <p style="${T};margin-bottom:4px">📈 최근 30일 공고 추이</p>
-      <p style="font-size:12px;color:var(--ink-3);margin:0 0 12px">공고일 기준 · 마감 포함</p>
+      <p style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin:0 0 12px">공고일 기준 · 마감 포함</p>
       ${trendEntries.length===0
-        ? '<p style="font-size:13px;color:var(--ink-3);text-align:center;padding:20px 0">최근 30일 데이터가 없어요</p>'
+        ? '<p style="font-size:calc(13px*var(--fs,1));color:var(--ink-3);text-align:center;padding:20px 0">최근 30일 데이터가 없어요</p>'
         : `<div style="display:flex;align-items:flex-end;gap:4px;overflow-x:auto;padding-bottom:4px;min-height:84px">
             ${trendEntries.map(([date,cnt])=>`
               <div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;min-width:24px" title="${date}: ${cnt}건">
@@ -8199,6 +8229,8 @@ function goStep(n){
       const s=document.getElementById('s'+i);
       s.className='step'+(i===n?' active':i<n?' done':'');
     });
+    // 🔵 2026-12-14 — 찾기 단추를 숨겼으므로 결과 없이 매칭 단계로 오면 지금 조건으로 한 번 찾는다
+    if(n===2){ const mr=document.getElementById('match-result'); if(mr && mr.classList.contains('hidden')) zfMatchSoon(); }
     return;
   }
   // 내신청관리 그룹(3,5)
@@ -8390,10 +8422,23 @@ function zfCarNoneSync(){
   v.disabled = on;
   v.placeholder = on ? '차 없음 — 0원으로 판정해요' : '모르면 비워두세요';
 }
+function zfDiagNeed(r, id, msg){
+  r.classList.remove('hidden');
+  r.innerHTML = `<div class="rbox warn" role="alert"><p class="rtitle">⚠ ${escapeHtml(msg)}</p></div>`;
+  const el = document.getElementById(id);
+  const pn = document.getElementById('panel1');
+  if(pn && pn.dataset.zf3 === '1' && typeof zf3RecGo === 'function'){
+    const i = ZF3_REC_ST.findIndex(([, ids]) => ids.includes(id));
+    if(zf3RecMode === 'result') zf3RecSetMode(zf3RecWide() ? 'sheet' : 'step');
+    if(i >= 0 && zf3RecMode === 'step') zf3RecGo(i, false);
+  }
+  if(el){ el.setAttribute('aria-invalid', 'true'); const off = () => { el.removeAttribute('aria-invalid'); el.removeEventListener('change', off); el.removeEventListener('input', off); }; el.addEventListener('change', off); el.addEventListener('input', off); try{ el.focus({ preventScroll: false }); }catch(e){} }
+}
 async function diagnose(){
   const marital=document.getElementById('marital').value;
   const { children, members, dualInput, dualApplied, birthInput, birthTierApplied, income } = zfDiagMoneyInputs();
   const assets=(parseFloat(document.getElementById('assets').value)||0)*10000;
+  const assetsBlank=String(document.getElementById('assets').value||'').trim()==='';
   const owned=document.getElementById('owned').value;
   const hasSavings=document.getElementById('hasSavings')?.value||'unknown';
   const wantsGroundFloor=document.getElementById('wantsGroundFloor')?.value||'no';
@@ -8411,7 +8456,14 @@ async function diagnose(){
   const r=document.getElementById('diag-result');
   r.classList.remove('hidden'); r.innerHTML='<div class="rbox warn"><p class="rtitle">⏳ 자격 기준을 확인하는 중...</p></div>';
 
-  if(!marital){r.innerHTML='<div class="rbox warn"><p class="rtitle">⚠ 혼인 상태를 선택해주세요</p></div>';return;}
+  // 🔵 2026-12-14(실사용 7회차 · 다운님 12-11 11:32) — 필수 셋 = 나이 · 혼인 · 가구원 수. 빠지면 진단하지 않고 그 칸으로 데려간다(zfDiagNeed).
+  if(!birthYear) return zfDiagNeed(r, 'birthYear', birthYearRaw ? '출생연도를 다시 확인해 주세요' : '출생연도를 넣어 주세요');
+  if(!marital) return zfDiagNeed(r, 'marital', '혼인 상태를 선택해 주세요');
+  const membersRaw=parseInt(document.getElementById('members').value)||0;
+  if(!membersRaw) return zfDiagNeed(r, 'members', '가구원 수를 선택해 주세요');
+  // 🔵 2026-12-14(사이트 점검 높음 2) — 가구원 수는 본인과 자녀를 함께 센다. 자녀 수 + 1(본인)보다 적으면 판정이 그 적은 인원 기준이 되므로 멈춘다.
+  //    자녀 「3명 이상」은 3으로 센다 · 배우자는 혼인 상태로 단정하지 않아 더하지 않는다(가장 느슨한 하한만).
+  if(membersRaw < children + 1) return zfDiagNeed(r, 'members', `가구원 수가 자녀 수보다 적어요 — 본인과 자녀 ${children}명을 함께 세면 ${children + 1}인 이상이에요`);
   if(owned==='yes'){r.innerHTML='<div class="rbox err"><p class="rtitle">❌ 신청 불가 — 주택 소유자</p><p class="rdesc">세대구성원 전원이 무주택이어야 신청 가능합니다. 주택 처분 후 무주택 기간을 확인해주세요.</p></div>';return;}
 
   // 🔴 소득 문구는 판정이 끝난 뒤 자산·자동차 문구와 같은 방식으로 만든다(아래 incomeMsg).
@@ -8525,7 +8577,8 @@ async function diagnose(){
     return 'ok';
   }
   // 「미혼」에 이혼·사별이 드는지는 공고가 정의하지 않는다 — 모르는 것을 통과로도 탈락으로도 만들지 않는다.
-  const ZF_MARITAL_CHECK_WHY = { '이혼·사별': '이혼·사별한 경우가 이 요건에 드는지 공고가 따로 정하지 않았어요.' };
+  const ZF_MARITAL_CHECK_WHY = { '이혼·사별': '이혼·사별한 경우가 이 요건에 드는지 공고가 따로 정하지 않았어요.',
+    '한부모가족': '한부모 가족이 이 요건에 드는지 공고가 따로 정하지 않았어요.' };
   function maritalNoteOf(c){
     if(maritalStateOf(c) !== 'check') return null;
     const req = maritalReqOf(c);
@@ -8600,6 +8653,8 @@ async function diagnose(){
   }
 
   let assetMsg='';
+  // 🔵 2026-12-14(실사용 7회차) — 비운 자산은 0원과 같게 판정에서 빠진다 · 그 사실을 결과에 말한다(판정 그대로).
+  if(assetsBlank) assetMsg = '총 자산을 넣지 않아 자산 기준은 판정에서 뺐어요 — 넣으면 자산 기준까지 가려 드려요.';
   if(assets>0){
     const limMax = Math.max(0, ...judgeRows.map(c => limitsFor(c, birthTierApplied, dualApplied).assetLim || 0));
     assetMsg = assetOk1
@@ -8896,9 +8951,29 @@ async function diagnose(){
   }
   // 🔵 2026-12-09(판 C ③ F9 · 덧 4 다운님 판정 09:24) — 비로그인 화면에만 결과 아래 한 줄. 저장되는 칸(user_profiles — 혼인·가구·소득 …)만 말한다
   //    (「2023.3.28 이후 출산」 답은 저장하지 않아 「이 조건」이라 하지 않음 · 처리방침 §3 — 비로그인 저장 0 그대로).
+  // 🔵 2026-12-14(사이트 점검 높음 4) — 한부모 가족이면 「한부모가족」 공급 갈래가 있는 유형을 따로 알린다(재료 = 공고별 자격 행 supply_form 원문 · 아래 zfFillSpTypes).
+  const spOn = marital === 'single_parent' || zfDiagClasses().has('singleparent');
+  if(spOn) html+=`<div id="zfSpTypes" class="rbox ok" style="margin-top:6px" hidden></div>`;
   if(!zfSession) html+=`<p class="zf-diag-login">로그인하면 혼인·가구·소득 조건을 기억해 둘게요</p>`;
   r.innerHTML=html;
   zfFillOpenTypeCounts(r);
+  if(spOn) zfFillSpTypes(r);
+}
+// 한부모 갈래 유형 — 공고 원문을 옮긴 자격 행(eligibility_criteria.supply_form)에 「한부모」가 든 행의 유형을 공고 탭 유형 칩 이름(zfClassifyText)으로 모은다.
+//    「…한부모 제외」 갈래는 뺀다 · 판정이 아니라 안내다(갈래별 요건 — 지원대상 한부모가족 · 자녀 나이 — 은 공고마다 달라 공고문으로 보낸다) · 못 받으면 상자째 숨긴 채.
+let zfSpTypesP = null;
+async function zfFillSpTypes(host){
+  const box = host && host.querySelector('#zfSpTypes'); if(!box) return;
+  if(!zfSpTypesP) zfSpTypesP = fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?supply_form=ilike.*${encodeURIComponent('한부모')}*&select=housing_type,supply_form`,
+      { headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY } }).then(r => r.ok ? r.json() : null).catch(() => null)
+    .then(rows => { if(!Array.isArray(rows)){ zfSpTypesP = null; return null; } return rows; });
+  const rows = await zfSpTypesP;
+  if(!rows || !box.isConnected) return;
+  const types = [...new Set(rows.filter(x => !/한부모[^·/,]*제외/.test(String(x.supply_form || ''))).map(x => zfClassifyText(String(x.housing_type || ''))).filter(t => t && t !== '기타'))];
+  if(!types.length) return;
+  const go = host.querySelector('button[onclick^="goStep(2)"]'); if(go) go.before(box);
+  box.innerHTML = `<p class="rtitle">👪 「한부모가족」 공급 갈래가 있는 유형</p><p class="rdesc">${types.map(t => '· ' + escapeHtml(t)).join(' ')}<br><span style="font-size:var(--t-xs);color:var(--ink-3)">공고문에 한부모가족을 따로 뽑는 갈래(우선공급·1순위 등)가 있었던 유형이에요. 갈래별 요건(지원대상 한부모가족 · 자녀 나이 등)은 공고마다 달라 공고문에서 확인해 주세요.</span></p>`;
+  box.hidden = false;
 }
 // 🔵 2026-12-09(판 C ③ F6) — 진단 결과의 유형 단추에 수를 채운다. 목록 전량(zfNoticeAll · 없으면 함께 쓰는 전량 약속)을 받은 뒤 · 실패하면 단추는 숨은 채.
 async function zfFillOpenTypeCounts(host){
@@ -9516,7 +9591,7 @@ function zfTargetExcludedHtml(list){
     const nm = escapeHtml((x.v.names || []).join('·'));
     const q = (x.v.quotes || [])[0];
     // 🔵 원문은 두 줄로 접는다 — 7건이면 390px에서 상자가 화면 세 장이었다(다운님 승인 때 함께 고칠 것 ②). 「더 보기」로 편다.
-    const qh = q ? `<br><span class="zf-tq" style="color:var(--ink-3);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">원문: ${escapeHtml(q)}</span><button type="button" class="zf-tq-more" style="border:0;background:none;color:var(--ink-2);font-size:12px;padding:2px 0;cursor:pointer" onclick="event.stopPropagation();const p=this.previousElementSibling;p.style.webkitLineClamp='unset';p.style.display='block';this.remove()">더 보기</button>` : '';
+    const qh = q ? `<br><span class="zf-tq" style="color:var(--ink-3);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">원문: ${escapeHtml(q)}</span><button type="button" class="zf-tq-more" style="border:0;background:none;color:var(--ink-2);font-size:calc(12px*var(--fs,1));padding:2px 0;cursor:pointer" onclick="event.stopPropagation();const p=this.previousElementSibling;p.style.webkitLineClamp='unset';p.style.display='block';this.remove()">더 보기</button>` : '';
     return `<li style="margin:0 0 8px"><span style="font-weight:600">${t}</span>${nm ? `<br><span style="color:var(--ink-2)">${nm} 대상 모집</span>` : ''}${qh}</li>`;
   }).join('');
   return `<details class="zf-target-out" style="margin-top:10px;background:#f6f6f2;border-radius:var(--r-s);padding:8px 12px;font-size:var(--t-body)">
@@ -10033,7 +10108,7 @@ function renderSpecialNotes(cardEl, id){
     items.push(`<div class="policy-item"><div class="policy-category">🔓 ${rk.label}</div><div class="policy-content">${rk.text}${relaxationDetail?'<br>'+escapeHtml(relaxationDetail):''}</div></div>`);
   }
   if(contractVerify){
-    items.push(`<div class="zf-warn-box" style="font-size:12px;border-radius:var(--r-2);padding:8px 10px;margin-bottom:8px">⚠️ 이 공고는 자격 검증 전에 먼저 계약을 체결합니다. 계약 후 부적격으로 판명되면 계약이 직권 해제될 수 있으니 신청 전 자격을 반드시 스스로 확인하세요.</div>`);
+    items.push(`<div class="zf-warn-box" style="font-size:calc(12px*var(--fs,1));border-radius:var(--r-2);padding:8px 10px;margin-bottom:8px">⚠️ 이 공고는 자격 검증 전에 먼저 계약을 체결합니다. 계약 후 부적격으로 판명되면 계약이 직권 해제될 수 있으니 신청 전 자격을 반드시 스스로 확인하세요.</div>`);
   }
   if(rentExemptUntil){
     items.push(`<div class="policy-item"><div class="policy-category">🎁 월임대료 한시 면제</div><div class="policy-content">~${escapeHtml(rentExemptUntil)}까지 면제${rentExemptNote?'<br>'+escapeHtml(rentExemptNote):''}</div></div>`);
@@ -14641,7 +14716,7 @@ function renderMatchResults(rows){
     const detailHTML = detailRows.length
       ? `<div id="${cardId}" data-ann-id="${(n.announcement_id||'').toString().replace(/"/g,'&quot;')}" style="display:none;margin:12px -1.25rem -1rem;padding:12px 1.25rem 1rem;background:#f8f8f8;border-top:1px solid #e8e8e0;border-radius:0 0 var(--r-l) var(--r-l)" onclick="event.stopPropagation()">
           <div class="detail-grid">
-            ${detailRows.map(([k,v])=>`<div${ZF_DCELL_DATE.test(k)?` class="zf-dcell-date${k==='접수기간'?' zf-dcell-apply':''}"`:''} style="font-size:12px"><span style="color:var(--ink-3)">${k}</span><br><span style="color:#333;font-weight:500">${v}</span></div>`).join('')}
+            ${detailRows.map(([k,v])=>`<div${ZF_DCELL_DATE.test(k)?` class="zf-dcell-date${k==='접수기간'?' zf-dcell-apply':''}"`:''} style="font-size:calc(12px*var(--fs,1))"><span style="color:var(--ink-3)">${k}</span><br><span style="color:#333;font-weight:500">${v}</span></div>`).join('')}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             ${zfSafeUrl(n.url)?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(n.url)}" target="_blank" onclick="event.stopPropagation()" style="display:inline-block">원문 보기 →</a>`:''}
@@ -14674,7 +14749,7 @@ function renderMatchResults(rows){
       </div>
       ${pairKeyM?`<div class="zf-warn-box" style="font-size:var(--t-xs);border-radius:var(--r-2);padding:5px 10px;margin-bottom:6px">⚠️ 동일 회차 짝공고와 <b>중복 신청 시 자동 탈락</b>될 수 있어요. 공고문을 반드시 확인하세요.</div>`:''}
       <div data-sum-for="${(n.announcement_id||'').toString().replace(/"/g,'&quot;')}" data-sum-url="${(n.url||'').replace(/"/g,'&quot;')}" data-sum-key="${zfAttr(zfDedupKey(n.title))}" data-sum-org="${zfAttr(n.supply_org || n.source || '')}"></div>
-      <p class="zf-dateline" style="font-size:12px;color:var(--ink-3);margin-bottom:8px">${dateLine}</p>
+      <p class="zf-dateline" style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-bottom:8px">${dateLine}</p>
       ${n._zfTarget ? zfTargetNoteHtml(n._zfTarget) + zfCheckNoteHtml([], n._zfTypeCheck) : zfCheckNoteHtml(n._zfSupplyCheck, zfTargetNoneKind(n) === 'merge' ? null : n._zfTypeCheck) + zfTargetNoneHtml(n)}
       ${zfRouteSlotHtml(n, n.title)}
       ${zfNoticesSlotHtml(n)}
@@ -14688,12 +14763,12 @@ function renderMatchResults(rows){
   html += zfTargetExcludedHtml(lastTargetOut);
 
   html += `<div class="alert-signup-box" id="alertSignupBox">
-    <p style="font-size:14px;font-weight:600;color:#111;margin-bottom:6px">💾 이 검색 조건을 저장할까요?</p>
+    <p style="font-size:calc(14px*var(--fs,1));font-weight:600;color:#111;margin-bottom:6px">💾 이 검색 조건을 저장할까요?</p>
     <p style="font-size:var(--t-body);color:var(--ink-3);margin-bottom:12px">저장해두면 다음에 다시 입력하지 않아도 바로 검색할 수 있어요.</p>
     ${currentUser
       ? `<p style="font-size:var(--t-body);color:var(--ink);margin-bottom:10px">✅ ${escapeHtml(currentUser.alert_email||currentUser.email||'로그인한 계정')}으로 저장됩니다</p>`
       : `<p style="font-size:var(--t-body);color:var(--warn);margin-bottom:10px">설정 탭에서 로그인하면 조건을 저장할 수 있어요.</p>`}
-    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#444;margin-bottom:12px;cursor:pointer">
+    <label style="display:flex;align-items:center;gap:8px;font-size:calc(13px*var(--fs,1));color:#444;margin-bottom:12px;cursor:pointer">
       <input type="checkbox" id="newNoticeOptIn" checked style="width:16px;height:16px">
       새 공고 알림 받기 (준비 중)
     </label>
@@ -14830,7 +14905,7 @@ function buildChecklist(){
   if(!saved.length){
     selectorEl.innerHTML = `<div class="rbox" style="text-align:center;padding:1.5rem 1rem;margin-bottom:16px">
       <p style="font-size:1.8rem;margin-bottom:8px">🔖</p>
-      <p style="font-size:13px;color:var(--ink-2);font-weight:600;margin-bottom:4px">저장한 공고가 없습니다</p>
+      <p style="font-size:calc(13px*var(--fs,1));color:var(--ink-2);font-weight:600;margin-bottom:4px">저장한 공고가 없습니다</p>
       <p style="font-size:var(--t-body);color:var(--ink-3);margin-bottom:12px">공고 탭에서 공고를 저장해주세요.</p>
       <button class="btn btn-sec btn-sm" onclick="goMain(2)">공고 탭으로 이동 →</button>
     </div>`;
@@ -14858,8 +14933,8 @@ function buildChecklist(){
   }).join('');
 
   selectorEl.innerHTML = `<div style="margin-bottom:16px">
-    <label style="font-size:12px;color:var(--ink-3);display:block;margin-bottom:6px">공고 선택</label>
-    <select id="noticeSelect" style="width:100%;padding:10px 12px;border:1.5px solid #e0e0d8;border-radius:var(--r-s);font-size:13px;color:#333;background:#fff;cursor:pointer" onchange="buildChecklist()">${options}</select>
+    <label style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);display:block;margin-bottom:6px">공고 선택</label>
+    <select id="noticeSelect" style="width:100%;padding:10px 12px;border:1.5px solid #e0e0d8;border-radius:var(--r-s);font-size:calc(13px*var(--fs,1));color:#333;background:#fff;cursor:pointer" onchange="buildChecklist()">${options}</select>
   </div>`;
 
   const selId = document.getElementById('noticeSelect').value;
@@ -14958,7 +15033,7 @@ function buildChecklist(){
     : apSite ? '신청처는 위 접수 장소예요' : '신청처는 위 신청 방법 줄에 있어요';
   document.getElementById('checklist-apply-btn').innerHTML = `
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:1.25rem">
-      ${showSite ? `<button class="btn btn-sec" onclick="window.open('https://apply.lh.or.kr','_blank')">LH청약플러스 바로가기 →</button>` : `<p class="zf-chk-site" style="font-size:12px;color:var(--ink-2);margin:0;align-self:center">${siteAlt}</p>`}
+      ${showSite ? `<button class="btn btn-sec" onclick="window.open('https://apply.lh.or.kr','_blank')">LH청약플러스 바로가기 →</button>` : `<p class="zf-chk-site" style="font-size:calc(12px*var(--fs,1));color:var(--ink-2);margin:0;align-self:center">${siteAlt}</p>`}
       ${zfSafeUrl(sel.url)?`<span class="zf-ai-lbl zf-ai-tag">AI 정리</span><a class="detail-link" href="${zfSafeHref(sel.url)}" target="_blank" data-ai-for="${zfAttr(sel.id)}" data-ai-key="${zfAttr(zfDedupKey(sel.title||''))}">원문 보기 →</a>`:''}
     </div>`;
   zfAiLabelSync();   // 🔵 2026-10-16 — 분석 없는 공고는 「원문 보기」만
@@ -15006,7 +15081,7 @@ function zfChkDocs(sel){
     if(!rows.length || (cur && cur.value && cur.value !== myId)) return;
     const byCat = [];
     rows.forEach(r => { let g = byCat.find(x => x.c === r.category); if(!g){ g = { c: r.category, t: [] }; byCat.push(g); } g.t.push(String(r.content_raw).trim()); });
-    ul.innerHTML = byCat.map(g => `<li class="zf-doc-orig" style="display:block"><details><summary style="cursor:pointer;font-weight:600">${escapeHtml(g.c)}</summary><div style="white-space:pre-wrap;font-size:12px;line-height:1.6;color:#444;margin-top:6px">${escapeHtml(g.t.join('\n'))}</div></details></li>`).join('');
+    ul.innerHTML = byCat.map(g => `<li class="zf-doc-orig" style="display:block"><details><summary style="cursor:pointer;font-weight:600">${escapeHtml(g.c)}</summary><div style="white-space:pre-wrap;font-size:calc(12px*var(--fs,1));line-height:1.6;color:#444;margin-top:6px">${escapeHtml(g.t.join('\n'))}</div></details></li>`).join('');
     if(head) head.textContent = '📋 이 공고 원문의 제출서류';
     if(note && note.classList.contains('zf-doc-note')) note.textContent = '공고 원문의 제출서류 항목을 그대로 옮겼어요 — 눌러서 펼쳐 보세요 · 최종 확인은 공고 원문에서';
   });
@@ -15573,9 +15648,9 @@ async function zfOpsLoad(){
     let board = null, issues;   // issues: undefined = 받는 중 · null = 못 읽음
     const paint = () => {
       zone.innerHTML = board === null
-        ? `<p class="slabel" style="margin:0 0 0.5rem">🛠 운영</p><p style="font-size:13px;color:var(--ink-3)">상태판을 받는 중…</p>`
+        ? `<p class="slabel" style="margin:0 0 0.5rem">🛠 운영</p><p style="font-size:calc(13px*var(--fs,1));color:var(--ink-3)">상태판을 받는 중…</p>`
         : board.ok && board.data ? zfOpsHtml(board.data, issues)
-        : `<p class="slabel" style="margin:0 0 0.5rem">🛠 운영</p><p style="font-size:13px;color:${ZF_OPS_COLOR.red}">상태판을 읽지 못했어요${board.data && board.data.message ? ' — ' + zfOpsEsc(board.data.message) : ''}</p>`;
+        : `<p class="slabel" style="margin:0 0 0.5rem">🛠 운영</p><p style="font-size:calc(13px*var(--fs,1));color:${ZF_OPS_COLOR.red}">상태판을 읽지 못했어요${board.data && board.data.message ? ' — ' + zfOpsEsc(board.data.message) : ''}</p>`;
     };
     paint();
     const pb = zfOpsRpc('ops_status_board').then(r => { board = r; paint(); });
@@ -15591,9 +15666,9 @@ function zfOpsRatesHtml(rates){
   const r = rates || {}, rt = Array.isArray(r.routine) ? r.routine : [], ob = Array.isArray(r.open_by_source) ? r.open_by_source : [];
   const short = x => Number(x.numerator) < Number(x.denominator);
   const row = (k, x, extra) => `<div style="display:flex;justify-content:space-between;gap:6px"><span>${zfOpsEsc(k)}</span><b style="font-variant-numeric:tabular-nums;color:${short(x) ? ZF_OPS_COLOR.yellow : 'inherit'}">${x.numerator ?? '—'}/${x.denominator ?? '—'}</b></div>${extra || ''}`;
-  const col = (title, rows) => `<div style="flex:1 1 140px;min-width:0;padding:6px 8px;border:1px solid #eee;border-radius:var(--r-2)"><div style="font-size:12px;color:var(--ink-3);margin-bottom:2px">${title}</div>${rows || '<div style="color:var(--ink-3)">—</div>'}</div>`;
-  const left = rt.map(x => row(x.phase, x, x.not_done ? `<div style="font-size:12px;color:${ZF_OPS_COLOR.yellow};word-break:break-all">미완 ${zfOpsEsc(x.not_done)}</div>` : '')).join('');
-  const right = ob.map(x => row(x.source_group, x, Number(x.with_attachments) < Number(x.denominator) ? `<div style="font-size:12px;color:var(--ink-3)">첨부 있음 ${x.with_attachments ?? '—'}</div>` : '')).join('');
+  const col = (title, rows) => `<div style="flex:1 1 140px;min-width:0;padding:6px 8px;border:1px solid #eee;border-radius:var(--r-2)"><div style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin-bottom:2px">${title}</div>${rows || '<div style="color:var(--ink-3)">—</div>'}</div>`;
+  const left = rt.map(x => row(x.phase, x, x.not_done ? `<div style="font-size:calc(12px*var(--fs,1));color:${ZF_OPS_COLOR.yellow};word-break:break-all">미완 ${zfOpsEsc(x.not_done)}</div>` : '')).join('');
+  const right = ob.map(x => row(x.source_group, x, Number(x.with_attachments) < Number(x.denominator) ? `<div style="font-size:calc(12px*var(--fs,1));color:var(--ink-3)">첨부 있음 ${x.with_attachments ?? '—'}</div>` : '')).join('');
   const color = rt.concat(ob).some(short) ? 'yellow' : 'ok';
   return { color, html: `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${col('루틴 분모(정본)', left)}${col('열린 카드 · 출처별', right)}</div>` };
 }
@@ -15602,9 +15677,9 @@ function zfOpsRunsHtml(runs){
   const rs = Array.isArray(runs) ? runs : [];
   if(!rs.length) return '<div style="color:var(--ink-3)">회차 없음</div>';
   return rs.map(x => `<div style="padding:3px 0">run ${zfOpsEsc(x.id)} · ${zfOpsEsc(ZF_OPS_RUN_REASON[x.reason] || x.reason)} · ${zfOpsEsc(ZF_OPS_RUN_STATE[x.state] || x.state)}`
-    + (x.finished_at ? ` ${zfOpsTime(x.finished_at)}${x.minutes != null ? ` · ${x.minutes}분` + (x.minutes_from === 'sent' ? ` <span style="font-size:12px;color:${ZF_OPS_COLOR.yellow};border:1px solid currentColor;border-radius:var(--r-s);padding:0 4px;white-space:nowrap" title="잡은 시각이 없어 발송 시각부터 셌어요 — 대기 시간이 섞였어요">발송부터</span>` : '') : ''}` : ` · ${x.claimed_at ? '시작' : '발송'} ${zfOpsTime(x.claimed_at || x.created_at)}`)
+    + (x.finished_at ? ` ${zfOpsTime(x.finished_at)}${x.minutes != null ? ` · ${x.minutes}분` + (x.minutes_from === 'sent' ? ` <span style="font-size:calc(12px*var(--fs,1));color:${ZF_OPS_COLOR.yellow};border:1px solid currentColor;border-radius:var(--r-s);padding:0 4px;white-space:nowrap" title="잡은 시각이 없어 발송 시각부터 셌어요 — 대기 시간이 섞였어요">발송부터</span>` : '') : ''}` : ` · ${x.claimed_at ? '시작' : '발송'} ${zfOpsTime(x.claimed_at || x.created_at)}`)
     + ` · 끝낸 공고 ${x.done ?? 0}`
-    + (x.note ? `<br><span style="color:var(--ink-3);font-size:12px;word-break:break-all">${zfOpsEsc(x.note)}</span>` : '') + `</div>`).join('');
+    + (x.note ? `<br><span style="color:var(--ink-3);font-size:calc(12px*var(--fs,1));word-break:break-all">${zfOpsEsc(x.note)}</span>` : '') + `</div>`).join('');
 }
 // 인스턴스 메모리(ops_status_board().instance — 2026-10-17 health-ops 기록) · 단위 MiB(대시보드와 같게).
 //    색은 화면에 문턱을 두지 않고 같은 시각 운영 점검의 instance_mem 경고를 따른다(문턱 정본 .github/health/instance.mjs).
@@ -15627,7 +15702,7 @@ function zfOpsSecretsHtml(secrets){
   const dated = rs.filter(r => r.state === 'date').sort((a, c) => Number(a.days_left) - Number(c.days_left));
   const missing = rs.filter(r => r.state === 'missing');
   const cOf = r => r.state === 'missing' ? 'orange' : Number(r.days_left) < 0 ? 'red' : Number(r.days_left) <= ZF_OPS_SECRET_SOON_DAYS ? 'orange' : null;
-  const src = r => `<span style="color:var(--ink-3);font-size:12px">${r.source === 'vault' ? 'Vault' : 'Vault 밖'}</span>`;
+  const src = r => `<span style="color:var(--ink-3);font-size:calc(12px*var(--fs,1))">${r.source === 'vault' ? 'Vault' : 'Vault 밖'}</span>`;
   const row = r => { const c = cOf(r);
     const when = r.state === 'missing' ? '설명칸 expires= 없음' : `${zfOpsEsc(r.expires)} · ${Number(r.days_left) < 0 ? `${-Number(r.days_left)}일 지남` : `D-${Number(r.days_left)}`}`;
     return `<div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0"><span style="min-width:0;word-break:break-all">${zfOpsEsc(r.name)} ${src(r)}</span>`
@@ -15638,11 +15713,11 @@ function zfOpsSecretsHtml(secrets){
   const nNone = rs.filter(r => r.state === 'none').length, nUnknown = rs.filter(r => r.state === 'unknown').length;
   const color = dated.some(r => Number(r.days_left) < 0) ? 'red' : urgent.length ? 'orange' : 'ok';
   return { color, html: `<div style="margin-top:4px">${shown.map(row).join('')}`
-    + (rest.length ? `<details><summary style="cursor:pointer;color:var(--ink-3);font-size:12px">날짜 있는 나머지 ${rest.length}</summary>${rest.map(row).join('')}</details>` : '')
-    + `<div style="color:var(--ink-3);font-size:12px">만료 없음 ${nNone} · 모름 ${nUnknown}</div></div>` };
+    + (rest.length ? `<details><summary style="cursor:pointer;color:var(--ink-3);font-size:calc(12px*var(--fs,1))">날짜 있는 나머지 ${rest.length}</summary>${rest.map(row).join('')}</details>` : '')
+    + `<div style="color:var(--ink-3);font-size:calc(12px*var(--fs,1))">만료 없음 ${nNone} · 모름 ${nUnknown}</div></div>` };
 }
 function zfOpsHtml(b, issues){
-  const line = (color, label, text) => `<div style="padding:6px 0;border-top:1px solid #eee;font-size:13px;line-height:1.55">`
+  const line = (color, label, text) => `<div style="padding:6px 0;border-top:1px solid #eee;font-size:calc(13px*var(--fs,1));line-height:1.55">`
     + `<span style="display:inline-block;width:8px;height:8px;border-radius:var(--r-round);margin-right:6px;background:${ZF_OPS_COLOR[color] || ZF_OPS_COLOR.ok}"></span>`
     + `<strong>${label}</strong> · ${text}</div>`;
   const out = [];
@@ -15699,14 +15774,14 @@ function zfOpsHtml(b, issues){
   //    🔵 2026-11-18(우편함 「표시층 — 매칭 판정 R3」 0장) — 코드·운영 6장이 users.sessions_7d 값을 KST 날짜 어제까지 7일로 바꿨다 → 글자도 「어제까지 7일(KST)」.
   //    두 셈의 창은 이제 같고 셈만 다르다(이용 기록 세션 · 엣지 로그 사람 세션).
   const us7 = (b.users && b.users.sessions_7d != null)
-    ? `<span style="font-size:12px;color:var(--ink-3)">이용 기록 7일 ${Number(b.users.sessions_7d) || 0} <span>(이용 기록만으로 센 세션 · 어제까지 7일(KST) · 운영 표지·운영자 뺌)</span></span>` : '';
+    ? `<span style="font-size:calc(12px*var(--fs,1));color:var(--ink-3)">이용 기록 7일 ${Number(b.users.sessions_7d) || 0} <span>(이용 기록만으로 센 세션 · 어제까지 7일(KST) · 운영 표지·운영자 뺌)</span></span>` : '';
   if(!b.usage_7d && us7) out.push(line('ok', '이용 기록 7일', us7));
   if(b.usage_7d){
     const u = b.usage_7d, days = Number(u.days) || 0, heavy = Number(u.other_heavy) || 0;
     const ux = days
       ? `사람 ${Number(u.other) || 0}(봇 ${Number(u.bot) || 0} · 운영 ${Number(u.ops) || 0} 뺌) · ${days}일 셈${days < 7 ? '(7일 중)' : ''}`
         + ` <span style="color:var(--ink-3)">(${zfOpsEsc(u.from)}~${zfOpsEsc(u.to)} KST · 헤드리스 ${Number(u.headless) || 0} · 스크립트 ${Number(u.script) || 0})</span>`
-        + (heavy > 0 ? `<br><span style="font-size:12px;color:var(--ink-3)">열기 많은 세션 ${heavy}</span>` : '')
+        + (heavy > 0 ? `<br><span style="font-size:calc(12px*var(--fs,1));color:var(--ink-3)">열기 많은 세션 ${heavy}</span>` : '')
       : '기록 없음 <span style="color:var(--ink-3)">(usage_ua_daily 7일 행 0)</span>';
     out.push(line('ok', '이용자 7일(엣지 로그)', ux + (us7 ? '<br>' + us7 : '')));
   }
@@ -15720,17 +15795,17 @@ function zfOpsHtml(b, issues){
     issues === undefined ? '받는 중…' : issues === null ? 'GitHub 를 읽지 못했어요' : (issues.length ? issues.map(i => `<a href="${zfSafeHref(i.url)}" target="_blank" rel="noopener">#${i.n}</a> ${zfOpsEsc(i.t)}(${zfOpsEsc(i.labels.join(', '))})`).join('<br>') : '없음')));
   // 숨긴 묶음(열린 것 · 풀기) + 숨기기 입력
   const hides = b.hides || [];
-  const hideRows = hides.length ? hides.map(x => `<div style="font-size:13px;padding:4px 0">${zfOpsEsc(x.group_key)} <span style="color:var(--ink-3)">— ${zfOpsEsc(x.reason)} · ${zfOpsTime(x.hidden_at)} · ${zfOpsEsc(x.announcement_id || '')}</span>`
-    + ` <button class="btn btn-sec" style="width:auto;padding:2px 8px;font-size:12px" onclick="zfOpsRelease(${Number(x.id)})">풀기</button></div>`).join('') : '<div style="font-size:13px;color:var(--ink-3)">숨긴 묶음 없음</div>';
-  return `<p class="slabel" style="margin:0 0 0.5rem">🛠 운영 <span style="font-size:12px;color:var(--ink-3);font-weight:400">${zfOpsTime(b.now)}</span>`
-    + ` <button class="btn btn-sec" style="width:auto;padding:2px 8px;font-size:12px;margin-left:6px" onclick="zfOpsLoad()">새로 고침</button></p>`
+  const hideRows = hides.length ? hides.map(x => `<div style="font-size:calc(13px*var(--fs,1));padding:4px 0">${zfOpsEsc(x.group_key)} <span style="color:var(--ink-3)">— ${zfOpsEsc(x.reason)} · ${zfOpsTime(x.hidden_at)} · ${zfOpsEsc(x.announcement_id || '')}</span>`
+    + ` <button class="btn btn-sec" style="width:auto;padding:2px 8px;font-size:calc(12px*var(--fs,1))" onclick="zfOpsRelease(${Number(x.id)})">풀기</button></div>`).join('') : '<div style="font-size:calc(13px*var(--fs,1));color:var(--ink-3)">숨긴 묶음 없음</div>';
+  return `<p class="slabel" style="margin:0 0 0.5rem">🛠 운영 <span style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);font-weight:400">${zfOpsTime(b.now)}</span>`
+    + ` <button class="btn btn-sec" style="width:auto;padding:2px 8px;font-size:calc(12px*var(--fs,1));margin-left:6px" onclick="zfOpsLoad()">새로 고침</button></p>`
     + out.join('')
-    + `<div style="border-top:1px solid #eee;padding-top:8px;margin-top:4px"><p style="font-size:13px;font-weight:600;margin:0 0 4px">목록에서 숨긴 묶음</p>${hideRows}`
+    + `<div style="border-top:1px solid #eee;padding-top:8px;margin-top:4px"><p style="font-size:calc(13px*var(--fs,1));font-weight:600;margin:0 0 4px">목록에서 숨긴 묶음</p>${hideRows}`
     + `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">`
     + `<input id="zfOpsHideId" placeholder="공고 ID" style="flex:1 1 140px;min-width:0" aria-label="숨길 공고 ID">`
     + `<input id="zfOpsHideReason" placeholder="숨기는 사유(필수)" style="flex:2 1 200px;min-width:0" aria-label="숨기는 사유">`
     + `<button class="btn btn-sec" onclick="zfOpsHide()">묶음 숨기기</button></div>`
-    + `<p id="zfOpsHideMsg" style="font-size:12px;color:var(--ink-3);margin:6px 0 0">같은 제목 묶음(LH·마이홈 행 · 나중에 들어오는 같은 제목)이 목록·분석 대기열에서 함께 빠져요.</p></div>`;
+    + `<p id="zfOpsHideMsg" style="font-size:calc(12px*var(--fs,1));color:var(--ink-3);margin:6px 0 0">같은 제목 묶음(LH·마이홈 행 · 나중에 들어오는 같은 제목)이 목록·분석 대기열에서 함께 빠져요.</p></div>`;
 }
 async function zfOpsHide(){
   const id = (document.getElementById('zfOpsHideId') || {}).value || '', reason = (document.getElementById('zfOpsHideReason') || {}).value || '';
@@ -15759,9 +15834,9 @@ async function zfOpsDetailHide(cardEl, id, detailEl){
   if(detailEl.querySelector('.zf-ops-hide')) return;
   const box = document.createElement('div');
   box.className = 'zf-ops-hide';
-  box.innerHTML = `<button type="button" class="btn btn-sec" style="width:auto;padding:4px 10px;font-size:12px" data-act="open">🛠 관리자 · 이 묶음 숨기기</button>`
+  box.innerHTML = `<button type="button" class="btn btn-sec" style="width:auto;padding:4px 10px;font-size:calc(12px*var(--fs,1))" data-act="open">🛠 관리자 · 이 묶음 숨기기</button>`
     + `<div data-form hidden><input type="text" placeholder="숨기는 사유(필수)" aria-label="숨기는 사유">`
-    + `<button type="button" class="btn btn-sec" style="width:auto;padding:4px 10px;font-size:12px" data-act="hide">숨기기</button></div>`
+    + `<button type="button" class="btn btn-sec" style="width:auto;padding:4px 10px;font-size:calc(12px*var(--fs,1))" data-act="hide">숨기기</button></div>`
     + `<p class="zf-ops-hide-msg">같은 제목 묶음이 목록·분석 대기열에서 함께 빠져요 · 되돌리기는 설정 탭 「운영」의 「풀기」</p>`;
   box.addEventListener('click', ev => ev.stopPropagation());
   box.querySelector('[data-act="open"]').addEventListener('click', () => { const f = box.querySelector('[data-form]'); f.hidden = false; f.querySelector('input').focus(); });
@@ -17570,6 +17645,15 @@ function zf3RecSetMode(m){
   pn.classList.toggle('zf3-stepping', zf3RecMode === 'step');
   pn.classList.toggle('zf3-resulting', zf3RecMode === 'result');
   const bar = pn.querySelector('.zf3-rsaved'); if(bar) bar.hidden = zf3RecMode !== 'result';
+  zf3RecPlaceGo();
+}
+// 노선 스텝 마지막 역에서만 「자격 진단하기」를 노선 단추 줄(.zf3-snav) 안으로 · 그 밖(한 장 · 결과)에서는 줄 바로 뒤 원래 자리로.
+function zf3RecPlaceGo(){
+  const pn = document.getElementById('panel1'), nav = pn && pn.querySelector('.zf3-snav'), go = pn && pn.querySelector('button[onclick="diagnose()"]');
+  if(!nav || !go) return;
+  const inNav = zf3RecMode === 'step' && zf3RecI === ZF3_REC_ST.length - 1;
+  if(inNav && go.parentElement !== nav) nav.appendChild(go);
+  else if(!inNav && go.parentElement === nav) nav.after(go);
 }
 function zf3RecGo(i, focus){
   const pn = document.getElementById('panel1'); if(!pn) return;
@@ -17584,6 +17668,7 @@ function zf3RecGo(i, focus){
   const q = pn.querySelector('.zf3-sq'); q.textContent = `${zf3RecI + 1}/${n} · ${ZF3_REC_ST[zf3RecI][0]}`;
   const prev = pn.querySelector('.zf3-snav [data-act="prev"]'); if(prev) prev.hidden = zf3RecI === 0;
   const next = pn.querySelector('.zf3-snav [data-act="next"]'); if(next) next.hidden = last;
+  zf3RecPlaceGo();
   if(focus && zf3RecMode === 'step'){ q.focus({ preventScroll: true }); try{ pn.scrollIntoView({ block: 'start', behavior: 'auto' }); }catch(e){} }
 }
 function zf3RecSaved(){
