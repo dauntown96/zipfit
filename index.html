@@ -18534,6 +18534,8 @@ function zf3AreasFor(pcs){
 const zf3AreaStep = n => n >= 10 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : 1;
 // 🧪 2026-12-14(판 D 시안 ①) — 확대 3단계(읍면동)에서 단지 점: 지금 목록 공고의 세대 행 단지(housing_units.complex_id) × 단지 좌표 표(complex_geo · anon 공개 읽기 —
 //    상세 지도와 같은 표 · 좌표 있는 행만). 처음 3단계에 들어갈 때만 묻는다(첫 화면 요청 0) · 받은 것은 메모리에 · 새 id 만 더 묻는다.
+//    🔵 2026-12-15(우편함 「코드·운영 — 판 D 지도 단지 점 자료를 DB 함수로」) — 표 둘(세대 행마다 한 줄 + 좌표)을 따로 받던 것을 DB 함수 get_map_complex_points 한 번으로
+//    (단지 하나 = 한 행 · c · lat · lng · a 넘긴 공고 id 배열 · 좌표 없는 단지는 오지 않는다 — 종전에도 그리지 않던 것). 열린 공고 58건 본문 64.2KB → 29.7KB · 점 집합 같음.
 //    좌표(위경도) → 화면: UTM-K(GRS80 · 횡메르카토르) → scripts/geo-build.py 의 AFF 와 같은 1차 변환.
 const zf3Cx = { asked: new Set(), byAnn: new Map(), xy: new Map(), busy: false };
 function zf3LatLngToVb(lat, lng){
@@ -18550,14 +18552,11 @@ async function zf3CxLoad(){
   if(!ids.length) return;
   zf3Cx.busy = true;
   try{
-    const chunk = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
-    const hu = (await Promise.all(chunk(ids, 120).map(c => zfGetAll(`housing_units?select=a:announcement_id,c:complex_id&${idFilterFor(c)}&complex_id=not.is.null`, { order: 'id' })))).flat();
+    const pts = await zfGetAll('rpc/get_map_complex_points?select=c,lat,lng,a', { order: 'c', body: JSON.stringify({ p_ids: ids }) });
     ids.forEach(id => { zf3Cx.asked.add(id); if(!zf3Cx.byAnn.has(id)) zf3Cx.byAnn.set(id, new Set()); });
-    hu.forEach(u => zf3Cx.byAnn.get(String(u.a)).add(String(u.c)));   // 짧은 이름(a · c)으로 받는다 — 세대 행마다 한 줄이라 응답이 크다
-    const need = [...new Set(hu.map(u => String(u.c)))].filter(c => !zf3Cx.xy.has(c));
-    const geo = (await Promise.all(chunk(need, 150).map(c => zfGetAll(`complex_geo?select=complex_id,lat,lng&complex_id=in.(${c.map(encodeURIComponent).join(',')})&lat=not.is.null&lng=not.is.null`, { order: 'id' })))).flat();
-    need.forEach(c => zf3Cx.xy.set(c, null));
-    geo.forEach(g => { if(zf3Cx.xy.get(String(g.complex_id))) return; const lat = +g.lat, lng = +g.lng; if(isFinite(lat) && isFinite(lng)) zf3Cx.xy.set(String(g.complex_id), zf3LatLngToVb(lat, lng)); });
+    pts.forEach(p => { const c = String(p.c);
+      (p.a || []).forEach(a => { const s = zf3Cx.byAnn.get(String(a)); if(s) s.add(c); });
+      if(zf3Cx.xy.get(c)) return; const lat = +p.lat, lng = +p.lng; zf3Cx.xy.set(c, isFinite(lat) && isFinite(lng) ? zf3LatLngToVb(lat, lng) : null); });
   }catch(e){ console.warn('지도 단지 점 실패', e); }
   finally{ zf3Cx.busy = false; zf3MapPaint(); }
 }
