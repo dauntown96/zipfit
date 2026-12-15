@@ -1713,6 +1713,7 @@ try {
 
 // (55) LH 단지 코드 잇기 남은 수(2026-12-15 · 우편함 「코드·운영 — 안 C′ 구현 …」 5) — ℹ️ 셈만(판정 0 · HARD 밖).
 //    ⓐ 코드 단지 있는데 안 이은 LH 공고 쌍 = 공고 코드(단지 그림 ∪ 커트라인 pan_id ∪ 공고 페이지 탭)가 lh_code 별칭인 단지와 announcement_complexes 0인 (공고, 단지) 쌍
+//    (비주택 공고 — housing_type_std.is_housing = false — 는 잇지 않으므로 ⓐ에서 뺀다 · 2026-12-15)
 //    ⓑ 탭 빈 complex_id 행 = complex_lh_coords.complex_id null. 둘 다 매시 complex_link_pending(잇기 ⓪ · 탭 다시 짝짓기)이 줄인다 — 첫 값 117 · 7 → 적용 뒤 0 · 1(…21058 어린이집 운영자 모집).
 try {
   const [x] = await sqlRead(`with codes as (
@@ -1722,7 +1723,9 @@ try {
     select (select count(distinct (c.aid, ca.complex_id)) from codes c
               join public.complex_aliases ca on ca.alias_type = 'lh_code' and ca.alias_value = c.code
               join public.complexes cx on cx.id = ca.complex_id and cx.kind = 'build'
-             where exists (select 1 from public.announcements a where a.announcement_id = c.aid)
+             where exists (select 1 from public.announcements a where a.announcement_id = c.aid
+                             and not exists (select 1 from public.housing_type_map m join public.housing_type_std s on s.name = m.std_type
+                                              where m.source_table = 'announcements' and m.source = a.source and m.housing_type = a.housing_type and not s.is_housing))
                and not exists (select 1 from public.announcement_complexes ac where ac.announcement_id = c.aid and ac.complex_id = ca.complex_id))::int pairs,
            (select count(*) from public.complex_lh_coords where complex_id is null)::int tabs`)
   add('lh_code_unlinked', 'LH 단지 코드 잇기 남은 수(정보)', 'info',
