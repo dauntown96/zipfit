@@ -9225,14 +9225,17 @@ function zfTargetClassHit(b, f){
 //    🔵 2026-11-18(R3 안 (가)) — 계층 칸은 건드렸으면(f.classesKnown) 고르지 않은 계층 = 「없음」 → 계층_중_하나는 비움·안 맞음 → no ·
 //    안 건드렸으면 종전대로 「모름」 → check. 조건 없는 「계층」 대상(확인필요만)은 이 판정을 타지 않는다(바꾸지 않음 — R2 데이터 몫).
 const ZF_TARGET_NEW_KEYS = ['혼인', '계층_중_하나', '가구원수_최대'];
-const ZF_TARGET_MARRIED_ANY = ['married_7', 'newborn', 'pre', 'married_child6', 'married'];
+// 🔵 2026-12-15(우편함 「코드·운영 — F4 안 ④ 신생아 가구 조건 축 = 확인필요 한 줄 고침」) — newborn(신생아 가구)을 뺐다: 신생아 가구는 혼인 여부를 말하지 않는다
+//    (열린 신혼·신생아 공고 원문 「혼인여부와 관계없이 신생아 가구 자격으로 청약 신청 가능」 · 혼인요건 축 ZF_MARITAL_GROUPS 도 newborn 을 「혼인 중」에 넣지 않는다).
+//    그래서 조건 「혼인」(미혼 · 혼인 중 아님 · 혼인 중)은 newborn 이면 셋 다 check(모름) — 아래 zfTargetCondState 첫 줄. 대상 축(ZF_TARGET_MARRIED)은 그대로.
+const ZF_TARGET_MARRIED_ANY = ['married_7', 'pre', 'married_child6', 'married'];
 // 계층_중_하나 값 → 진단 특수 계층 칸 값. 「수급자」는 생계·의료·주거 셋 중 아무것.
 const ZF_TARGET_CLASS_OF = { '생계급여수급자': ['livelihood'], '의료급여수급자': ['medical'], '주거급여수급자': ['housing'],
   '수급자': ['livelihood', 'medical', 'housing'], '차상위': ['nearpoor'], '장애인': ['disabled'], '국가유공자': ['veteran'], '한부모': ['singleparent'] };
 function zfTargetCondState(k, v, f){
   if(k === '혼인'){
     const m = f.marital || '';
-    if(!m || m === 'single_parent') return 'check';
+    if(!m || m === 'single_parent' || m === 'newborn') return 'check';   // newborn — 2026-12-15 F4 안 ④(위 ZF_TARGET_MARRIED_ANY 주석)
     // 🔴 2026-10-15(우편함 「코드 — 혼인 중 × 예비신혼 확인 …」 1단계 1 · 「코드 — 공급대상 안내 이름 빈칸 · … · 미혼 × 예비신혼 = check」 3) —
     //    예비신혼(`pre`)은 공고일 현재 아직 혼인 중이 아니다. 「혼인 중」에도 「미혼」·「혼인 중 아님」에도 드는지는 그 공고 원문이 밝혀야 하므로
     //    세 값 모두 check(모르는 것은 check) — ok로 넣지도 no로 빼지도 않는다.
