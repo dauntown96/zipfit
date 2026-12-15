@@ -2929,8 +2929,26 @@ function zfRouteCommonWin(row, W){
 }
 function zfRouteSchedHit(row){ const d = zfRouteDefaultSched(row); return !!(d && (d.win || d.cs || d.ce)); }
 // 🔵 S1 PR-2 조건 스위치(설계서 2026-10-19 ① · 💡 다운님 설계 「단추 = 접수 창 · 기본 = 오늘 날짜의 창」) — 카드마다 고른 창(공고 id → 창 번호).
-//    이 탭 안에서만 기억한다(저장 0 · 새로고침이면 기본 창). 목록 상태·알약·숨기기·회색(isHiddenAsClosed · zf3Pill)은 고른 창과 관계없이 종전 그대로다.
+//    이 탭 안에서만 기억한다. 목록 상태·알약·숨기기·회색(isHiddenAsClosed · zf3Pill)은 고른 창과 관계없이 종전 그대로다.
 const zfWinPick = new Map();
+// 🔵 2026-12-15(우편함 「표시층 — 고른 순위 기억」 · 다운님 12-14 17:26 안 A · 처리방침 3 「선택한 공급 순위」) — 마지막으로 고른 순위 단추 글자를
+//    localStorage 키 하나(zf_rank)에 둔다(서버로 보내지 않음). 그 카드에서 고른 창(zfWinPick)이 없으면 ① 글자가 같은 단추 ② 앞말 없는 순위 꼴끼리
+//    숫자 묶음이 같은 단추(「2,3순위」 = 「2, 3순위」 = 「2순위·3순위」) 하나를 고른 상태로 연다 · 없으면 기본 창(종전). 앞말 붙은 꼴(「1순위(우선)」 · 소득 구간)은 ①만.
+//    지우는 곳 = 로그아웃 · 탈퇴(zfForgetRank) — zfClearUserLocalData 에 넣지 않는다(찜 이전 zfMigrateLocalSaved 가 로그인마다 부른다).
+const ZF_RANK_KEY = 'zf_rank';
+const zfRankNums = l => { const s = String(l || '').replace(/\s+/g, ''); return /^(?:\d+(?:순위)?[,.·]?)+$/.test(s) && /순위$/.test(s) ? [...new Set(s.match(/\d+/g).map(Number))].sort((a, b) => a - b).join(',') : ''; };
+function zfRankPrefIdx(labels){
+  let v = '';
+  try{ v = localStorage.getItem(ZF_RANK_KEY) || ''; }catch(e){}
+  if(!v) return -1;
+  const j = labels.indexOf(v);
+  if(j >= 0) return j;
+  const k = zfRankNums(v);
+  const hits = k ? labels.map((l, i) => zfRankNums(l) === k ? i : -1).filter(i => i >= 0) : [];
+  return hits.length === 1 ? hits[0] : -1;
+}
+function zfRankSave(label){ if(/순위/.test(label || '')) try{ localStorage.setItem(ZF_RANK_KEY, label); }catch(e){} }   // 순위 아닌 단추(「첫날 / 2일차 ~ 마감일」 등)는 담지 않는다
+function zfForgetRank(){ try{ localStorage.removeItem(ZF_RANK_KEY); }catch(e){} }
 // 단추를 다는 카드 — 창 둘 이상(zfRouteDefaultWin)이고 창마다 대상 글자(phase_text)가 있고 서로 다를 때만.
 //    매달 창(…19241 — 글자 없음)·글자가 같은 창은 단추 없이 종전 그대로다. 고른 창이 없거나 범위 밖이면 기본 창.
 function zfWinSwitch(row){
@@ -2939,8 +2957,8 @@ function zfWinSwitch(row){
   const labels = D.W.merged.map(m => [...new Set(m.ph.map(zfPhaseShort).filter(Boolean))].join('·'));
   if(labels.some(l => !l) || new Set(labels).size !== labels.length) return null;
   const p = zfWinPick.get(String(row['announcement_id'] || ''));
-  const i = Number.isInteger(p) && p >= 0 && p < D.W.merged.length ? p : D.i;
-  return { W: D.W, i, def: D.i, labels };
+  const q = Number.isInteger(p) && p >= 0 && p < D.W.merged.length ? p : zfRankPrefIdx(labels);   // 이 카드에서 고른 창 → 없으면 기억한 순위(zf_rank)
+  return { W: D.W, i: q >= 0 ? q : D.i, def: D.i, labels, picked: q >= 0 };
 }
 function zfRouteDefaultSched(row){
   const D = zfRouteDefaultWin(row);
@@ -16134,6 +16152,7 @@ if(zfAuthAvailable()){
       zfApplyLast = { key: null, busy: false, at: 0, p: null };
       currentUser=null; zfProfileLoaded=false; zfRecChipsRestored=false; zfSettingsFormApplied=false;
       zfForgetLocalUser();
+      zfForgetRank();   // 🔵 2026-12-15 — 로그아웃하면 기억한 순위도 지운다(처리방침 3)
     }
   });
 }
@@ -16667,6 +16686,7 @@ async function logoutUser(){
   }
   zfSession=null;
   zfForgetLocalUser();
+  zfForgetRank();   // 🔵 2026-12-15 — 로그아웃하면 기억한 순위도 지운다(처리방침 3)
   document.getElementById('settingsBody').classList.add('hidden');
   const _alertGate=document.getElementById('zfAlertEmailGate');
   if(_alertGate) _alertGate.classList.add('hidden');
@@ -17485,6 +17505,7 @@ function zf3WinMount(card, n){
     const b = ev.target.closest('button[data-wi]');
     if(!b) return;
     zfWinPick.set(String(n['announcement_id'] || ''), Number(b.dataset.wi));
+    zfRankSave(S.labels[Number(b.dataset.wi)]);   // 🔵 2026-12-15 고른 순위 기억
     zf3WinPaint(card, n);
   });
   zf3WinPaint(card, n);
@@ -17885,10 +17906,11 @@ function zf3TickHour(pill){
     if(pill.hasAttribute('aria-label')) pill.removeAttribute('aria-label');
     // 기본 창이 다음 창으로 넘어갔으면 노선·접수기간 상자·단추를 그 자리에서 다시 그린다(사용자가 고른 창이 있으면 그대로)
     const card = pill.closest('.hcard'), id = card && card.dataset.announcementId;
-    if(card && pill.dataset.zf3WinRe !== '1' && card.querySelector('.zf3-wsw') && id && !zfWinPick.has(String(id))){
+    if(card && pill.dataset.zf3WinRe !== '1' && card.querySelector('.zf3-wsw') && id){
       pill.dataset.zf3WinRe = '1';   // 한 번만(1분마다 다시 그리지 않는다)
       const row = (noticeData || []).find(r => String(r['announcement_id'] || '') === String(id));
-      if(row) zf3WinPaint(card, row);
+      const S0 = row ? zfWinSwitch(row) : null;   // 🔵 2026-12-15 — 기억한 순위(zf_rank)로 연 카드도 「고른 창」이다
+      if(row && !(S0 && S0.picked)) zf3WinPaint(card, row);
     }
   }
 }
@@ -19198,7 +19220,7 @@ function zf12WhenHTML(n){
   const bands = [];
   if(W) W.merged.forEach(m => bands.push([m.d, m.de]));
   (zfPostNoticeList(n) || []).filter(x => x.state !== 'closed' && x.start && x.end).forEach(x => bands.push([String(x.start).slice(0, 10), String(x.end).slice(0, 10)]));
-  const picked = zfWinSwitch(n) && zfWinPick.has(String(n['announcement_id'] || ''));
+  const picked = !!(zfWinSwitch(n) || {}).picked;   // 🔵 2026-12-15 — 이 카드에서 고른 창 또는 기억한 순위(zf_rank)
   let inBand = false;
   // 알약과 같은 판정 — 날짜로는 창 안이어도 끝 시각·조기 마감으로 「다음 접수」인 카드(…21022 · …20997 11-24)는 벌 사이로 본다.
   const pl = typeof zf3Pill === 'function' ? zf3Pill(n) : null, plOpen = !!pl && /^open/.test(pl.cls || '');
