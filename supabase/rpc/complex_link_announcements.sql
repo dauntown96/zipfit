@@ -22,11 +22,19 @@ AS $function$
 -- 🔵 2026-11-17(우편함 「코드·운영 — 4장 …」 본 2 · 3장 ② 승인) — 단지를 새로 만들 때 complexes.sido_nm = 주소 첫 토큰이 시도 이름이면 그 토큰(원문 그대로)
 --    → 아니면 세대 sido_nm → 아니면 공고 sido_nm(① precise_address 는 그 주소 첫 토큰 → 공고 sido_nm). 경산 셋이 LH 공고 행 시도(지역본부 「대구광역시」)로 든 꼴(3장).
 --    「광주시」는 경기 광주시와 겹쳐 시도로 읽지 않는다(complex_road_key 와 같다). 기존 단지는 건드리지 않는다.
--- 동시 호출은 권고 잠금으로 한 줄로 세운다. 반환: {ids, link, new_complex, code, hold, name, code_pick, unit, unit_geo, geo_cid}
+-- 🔵 2026-12-15(우편함 「코드·운영 — 안 C′ 구현 …」 1·3 · 안 C 0장 채택) — LH 단지 코드(원문 값 · 공고의 코드 = 단지 그림 ∪ 커트라인 pan_id ∪ 공고 페이지 탭)를 쓰는 셋:
+-- ⓪ 공고 코드가 이미 lh_code 별칭이면 코드 수·도로명과 무관하게 그 단지(build)에 announcement_complexes(source lh_code)로 잇는다(맨 끝 · 별칭을 새로 만들지 않음).
+-- ⑥ 코드로 단지 세우기: 건설형 공고의 코드가 정확히 하나 ∧ 공고 도로명 키 없음 ∧ 세대 행 어느 것도 도로명 키 없음 ∧ complex_id 빈 세대 행 있음일 때만 —
+--    그 코드의 lh_code 단지가 있으면 그 단지에, 없으면(그 코드가 어느 단지 칸에도 없을 때) road_key 비운 단지 + lh_code 별칭 + lh_sbd_lgo_no 로 세워(9324~9326 꼴)
+--    빈 세대 행을 잇는다. 세대 행이 없는 공고(탭만 — 어린이집 운영자 모집 …21058 꼴)는 세우지 않는다.
+-- ⑦ 병합: ①⑤가 도로명 키 K 의 단지를 새로 만들려 할 때, 그 공고 코드가 하나이고 그 코드의 단지가 road_key 빈 같은 kind 단지이며 K 가 어느 단지에도 없으면
+--    새 단지 대신 그 단지에 road 별칭 K 와 road_key 를 채운다(빈칸일 때만 · 덮어쓰기 0).
+-- 동시 호출은 권고 잠금으로 한 줄로 세운다. 반환: {ids, link, new_complex, code, hold, name, code_pick, unit, unit_geo, geo_cid, code_link, code_new, code_unit, merge}
 declare
   r record; v_kind text; v_rk text; v_cid bigint; v_ckind text; v_codes text[]; v_keys text[];
   n_link int := 0; n_new int := 0; n_code int := 0; n_hold int := 0; n int;
   n_name int := 0; n_pick int := 0; n_unit int := 0; cr record; u record; n_ugeo int := 0; n_gcid int := 0;
+  v_acodes text[]; v_ccid bigint; n_c0 int := 0; n_cnew int := 0; n_cunit int := 0; n_merge int := 0;
 begin
   if p_ids is null or cardinality(p_ids) = 0 then return jsonb_build_object('ids', 0); end if;
   if cardinality(p_ids) > 2000 then p_ids := p_ids[1:2000]; end if;
@@ -39,12 +47,28 @@ begin
                    else 'build' end;
     continue when v_kind is null;
     v_rk := public.complex_road_key(r.precise_address, r.sido_nm);
+    v_acodes := array(select distinct x.code from (
+        select i.sbd_lgo_no as code from public.announcement_complex_images i where i.announcement_id = r.announcement_id
+        union select s.sbd_lgo_no from public.lh_cutoff_scores s where s.pan_id = r.announcement_id
+        union select t.sbd_lgo_no from public.complex_lh_coords t where t.announcement_id = r.announcement_id) x
+       where x.code ~ '^[CD][0-9]{5}$');
+    v_ccid := null;  -- ⑦ 병합 후보: 공고 코드 하나의 road_key 빈 같은 kind 단지
+    if cardinality(v_acodes) = 1 then
+      select c.id into v_ccid from public.complex_aliases ca join public.complexes c on c.id = ca.complex_id
+       where ca.alias_type = 'lh_code' and ca.alias_value = v_acodes[1] and c.road_key is null and c.kind = v_kind;
+    end if;
     if v_rk is not null then
       v_cid := null;
       select c.id, c.kind into v_cid, v_ckind from public.complex_aliases ca join public.complexes c on c.id = ca.complex_id
        where ca.alias_type = 'road' and ca.alias_value = v_rk;
       if v_cid is not null and v_ckind <> v_kind then
         n_hold := n_hold + 1; v_cid := null;
+      elsif v_cid is null and v_ccid is not null and not exists (select 1 from public.complexes c where c.road_key = v_rk) then
+        -- ⑦ 병합(공고 도로명 키)
+        update public.complexes set road_key = v_rk where id = v_ccid and road_key is null;
+        insert into public.complex_aliases (complex_id, alias_type, alias_value, source, evidence, added_by, confirmed)
+        values (v_ccid, 'road', v_rk, 'announcements.precise_address', 'complex_road_key(precise_address, sido_nm) · 코드 단지 병합(lh_code ' || v_acodes[1] || ' · road_key 빈칸) · 공고 ' || r.announcement_id, 'collect', 'auto');
+        v_cid := v_ccid; v_ccid := null; n_merge := n_merge + 1;
       elsif v_cid is null then
         insert into public.complexes (kind, supplier, sido_nm, sigungu_nm, road_key, display_name)
         values (v_kind, r.supply_org,
@@ -128,6 +152,13 @@ begin
        where ca.alias_type = 'road' and ca.alias_value = u.k;
       if v_cid is not null and v_ckind <> v_kind then
         n_hold := n_hold + 1; continue;
+      elsif v_cid is null and v_ccid is not null and not exists (select 1 from public.complexes cc where cc.road_key = u.k) then
+        -- ⑦ 병합(세대 행 도로명 키)
+        update public.complexes set road_key = u.k where id = v_ccid and road_key is null;
+        insert into public.complex_aliases (complex_id, alias_type, alias_value, source, evidence, added_by, confirmed)
+        values (v_ccid, 'road', u.k, case when u.by_geo then 'complex_geo.road_address' else 'housing_units.address' end,
+                '세대 행 도로명 키 · 코드 단지 병합(lh_code ' || v_acodes[1] || ' · road_key 빈칸) · 공고 ' || r.announcement_id, 'collect', 'auto');
+        v_cid := v_ccid; v_ccid := null; n_merge := n_merge + 1;
       elsif v_cid is null then
         insert into public.complexes (kind, supplier, sido_nm, sigungu_nm, road_key, display_name) values (v_kind, r.supply_org, u.csd, u.sg, u.k, u.bn) returning id into v_cid;
         insert into public.complex_aliases (complex_id, alias_type, alias_value, source, evidence, added_by, confirmed)
@@ -147,8 +178,48 @@ begin
       insert into public.announcement_complexes (announcement_id, complex_id, source) values (r.announcement_id, v_cid, 'housing_units') on conflict do nothing;
       if u.bn is not null then update public.complexes set display_name = u.bn where id = v_cid and display_name is null; end if;
     end loop;
+    -- ⑥ 코드로 단지 세우기(도로명 키 없는 건설형 공고 · 코드 하나 · 빈 세대 행)
+    if v_kind = 'build' and v_rk is null and cardinality(v_acodes) = 1
+       and exists (select 1 from public.housing_units h where h.announcement_id = r.announcement_id and h.complex_id is null)
+       and not exists (select 1 from public.housing_units h where h.announcement_id = r.announcement_id
+                         and public.complex_road_key(h.address, coalesce(h.sido_nm, r.sido_nm)) is not null) then
+      v_cid := null; v_ckind := null;
+      select c.id, c.kind into v_cid, v_ckind from public.complex_aliases ca join public.complexes c on c.id = ca.complex_id
+       where ca.alias_type = 'lh_code' and ca.alias_value = v_acodes[1];
+      if v_cid is null and not exists (select 1 from public.complexes c where c.lh_sbd_lgo_no = v_acodes[1])
+         and not exists (select 1 from public.housing_units h where h.announcement_id = r.announcement_id and h.complex_id is not null) then
+        insert into public.complexes (kind, supplier, sido_nm, sigungu_nm, road_key, display_name, lh_sbd_lgo_no)
+        select 'build', r.supply_org, coalesce(h.sido_nm, r.sido_nm), coalesce(h.sigungu_nm, r.sigungu_nm), null, nullif(btrim(h.building_name), ''), v_acodes[1]
+          from public.housing_units h where h.announcement_id = r.announcement_id and h.complex_id is null order by h.id limit 1
+        returning id into v_cid;
+        insert into public.complex_aliases (complex_id, alias_type, alias_value, source, evidence, added_by, confirmed)
+        values (v_cid, 'lh_code', v_acodes[1], 'announcement_complex_images · lh_cutoff_scores · complex_lh_coords',
+                '공고 코드 하나 ∧ 공고·세대 도로명 키 없음 → 코드로 단지 세움(road_key 빈칸) · 공고 ' || r.announcement_id, 'collect', 'auto');
+        v_ckind := 'build'; n_cnew := n_cnew + 1;
+      end if;
+      if v_cid is not null and v_ckind = 'build'
+         and not exists (select 1 from public.housing_units h where h.announcement_id = r.announcement_id and h.complex_id is not null and h.complex_id <> v_cid) then
+        update public.housing_units set complex_id = v_cid where announcement_id = r.announcement_id and complex_id is null;
+        get diagnostics n = row_count; n_cunit := n_cunit + n;
+        if n > 0 then
+          insert into public.announcement_complexes (announcement_id, complex_id, source) values (r.announcement_id, v_cid, 'lh_code') on conflict do nothing;
+          update public.complexes set display_name = (select nullif(btrim(h.building_name), '') from public.housing_units h
+                                                       where h.announcement_id = r.announcement_id and h.complex_id = v_cid order by h.id limit 1)
+           where id = v_cid and display_name is null;
+        end if;
+      end if;
+    end if;
+    -- ⓪ 공고 코드가 이미 lh_code 별칭인 단지에 잇기(코드 수·도로명 무관 · 새 별칭 0)
+    if v_kind = 'build' and cardinality(v_acodes) > 0 then
+      insert into public.announcement_complexes (announcement_id, complex_id, source)
+      select distinct r.announcement_id, ca.complex_id, 'lh_code' from public.complex_aliases ca join public.complexes c on c.id = ca.complex_id and c.kind = 'build'
+       where ca.alias_type = 'lh_code' and ca.alias_value = any(v_acodes)
+      on conflict do nothing;
+      get diagnostics n = row_count; n_c0 := n_c0 + n;
+    end if;
   end loop;
   return jsonb_build_object('ids', cardinality(p_ids), 'link', n_link, 'new_complex', n_new, 'code', n_code, 'hold', n_hold,
-                            'name', n_name, 'code_pick', n_pick, 'unit', n_unit, 'unit_geo', n_ugeo, 'geo_cid', n_gcid);
+                            'name', n_name, 'code_pick', n_pick, 'unit', n_unit, 'unit_geo', n_ugeo, 'geo_cid', n_gcid,
+                            'code_link', n_c0, 'code_new', n_cnew, 'code_unit', n_cunit, 'merge', n_merge);
 end
 $function$
