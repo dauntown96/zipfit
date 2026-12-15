@@ -1222,6 +1222,16 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
 .zf3-radar .bd{fill:none;stroke:var(--map-line);stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
 .zf3-radar .bd.sgg{stroke-width:1}
 .zf3-radar .bd.emd{stroke-width:.6;opacity:.6}
+/* 🧪 2026-12-14(판 D 시안 ①②④) — 시·군·구 면 구분도(진하기 4단계 · 없는 곳 흐리게) · 단지 점 · 목록 보기 단추 */
+.zf3-radar .sga{stroke:none}
+.zf3-radar .sga.off{fill:var(--map-sea);opacity:.55;pointer-events:none}
+.zf3-radar .sga.on{fill:var(--map-dot);cursor:pointer}
+.zf3-radar .sga.s1{fill-opacity:.10}.zf3-radar .sga.s2{fill-opacity:.18}.zf3-radar .sga.s3{fill-opacity:.28}.zf3-radar .sga.s4{fill-opacity:.40}
+.zf3-radar .sga.sel{fill-opacity:.5;stroke:var(--ink);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.zf3-radar .cx{fill:var(--ink-2);fill-opacity:.75;stroke:var(--map-land);stroke-width:1;vector-effect:non-scaling-stroke}
+.zf3-tolist{margin:8px 0 0}
+.zf3-tolist button{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--hit);border-radius:var(--r-pill);background:var(--ink);color:var(--paper);font:600 var(--t-s)/1.2 var(--f-ui);cursor:pointer}
+.zf3-tolist button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .zf3-radar:is([data-level="sgg"],[data-level="emd"]) .land{stroke:var(--ink-3);stroke-width:1.4}   /* 시·도 경계는 시·군·구 선보다 진하게 */
 .zf3-radar .cap .src{display:block;color:var(--ink-3)}
 .zf3-radar svg{touch-action:pan-y}
@@ -17652,7 +17662,7 @@ function zf3CondChips(){
   if(q) out.push(['q', `검색 「${q}」`]);
   const chk = document.getElementById('hideClosedChk');
   if(chk && !chk.checked && !activeNoticeStatus) out.push(['closed', '신청할 수 없는 공고 포함']);
-  if(zf3PlaceSel && zf3PlaceName) out.push(['place', `📍 ${zf3PlaceName}`]);
+  if(zf3PlaceSel.size) out.push(['place', `📍 ${zf3PickName()}`]);
   if(zf3MineOn && zf3Prefs()) out.push(['mine', '★ 희망 조건']);
   return out;
 }
@@ -17780,10 +17790,10 @@ function zf3RenderSheetPlaces(){
   const pcs = pc ? [pc] : null;
   const gs = zf3MapGroups().filter(g => !pcs || pcs.includes(g.pc));
   if(!gs.length){ msg('이 시·도에는 시·군·구로 나눌 공고가 없어요'); return; }
-  const inHere = zf3PlaceSel && gs.some(g => g.key === zf3PlaceSel);
+  const inHere = gs.some(g => zf3Picked(g.key));
   box.innerHTML = `<p class="zf3-sgg-h" id="noticeSggH">${escapeHtml(zf3ShortSido(activeNoticeRegion))} 시·군·구</p>`
     + `<div class="zf3-sgg-l" role="group" aria-labelledby="noticeSggH"><button type="button" class="chip${inHere ? '' : ' sel'}" data-place="" aria-pressed="${!inHere}">전체</button>`
-    + gs.map(g => `<button type="button" class="chip${zf3PlaceSel === g.key ? ' sel' : ''}" data-place="${zfAttr(g.key)}" data-name="${zfAttr(g.name)}" aria-pressed="${zf3PlaceSel === g.key}">${escapeHtml(zf3PlaceShort(g))} <b>${g.n}</b></button>`).join('')
+    + gs.map(g => `<button type="button" class="chip${zf3Picked(g.key) ? ' sel' : ''}" data-place="${zfAttr(g.key)}" data-name="${zfAttr(g.name)}" aria-pressed="${zf3Picked(g.key)}">${escapeHtml(zf3PlaceShort(g))} <b>${g.n}</b></button>`).join('')
     + `</div>`;
   if(!box.dataset.wired){
     box.dataset.wired = '1';
@@ -17791,11 +17801,12 @@ function zf3RenderSheetPlaces(){
       const b = e.target.closest('[data-place]'); if(!b) return;
       e.stopPropagation();
       const k = b.dataset.place;
-      if(!k || zf3PlaceSel === k){ zf3PlaceSel = null; zf3PlaceName = ''; }
-      else { zf3PlaceSel = k; zf3PlaceName = b.dataset.name || ''; zf3PlaceSido = k.split('|')[0]; }   // 지도 단추 층도 같은 시·도를 연다
+      if(!k) gs.forEach(g => zf3PlaceSel.delete(g.key));   // 「전체」 = 이 시·도에서 고른 곳을 푼다
+      else if(zf3Picked(k)) zf3PlaceSel.delete(k);
+      else { zf3PlaceSel.set(k, b.dataset.name || ''); zf3PlaceSido = k.split('|')[0]; }   // 지도 단추 층도 같은 시·도를 연다
       updateFilterToggleBtn();
       applyNoticeFiltersAndRender();
-      const f = box.querySelector(`[data-place="${CSS.escape(zf3PlaceSel || '')}"]`); if(f) f.focus();
+      const f = box.querySelector(`[data-place="${CSS.escape(k)}"]`); if(f) f.focus();
     });
   }
 }
@@ -17808,7 +17819,7 @@ function zf3ClearCond(k){
   if(k === 'org'){ activeNoticeOrg = null; refreshChipSel('noticeOrgChips', null); }   // 🧪 재편 시안 1
   if(k === 'q'){ const q = document.getElementById('noticeSearchInput'); if(q) q.value = ''; }
   if(k === 'closed'){ const c = document.getElementById('hideClosedChk'); if(c) c.checked = true; }
-  if(k === 'place'){ zf3PlaceSel = null; zf3PlaceName = ''; }
+  if(k === 'place') zf3PlaceSel.clear();
   if(k === 'mine') zf3MineOn = false;
   updateFilterToggleBtn();
   applyNoticeFiltersAndRender();
@@ -18247,7 +18258,10 @@ function zf3RecSaved(){
 //    만드는 법 scripts/geo-build.py). 전남광주통합특별시가 한 장 · 인천 제물포·영종·서해·검단구 · 화성 만세·효행·병점·동탄구가 제 점이다(종전 2025년 2분기 판은 광주·전남 두 장 · 부모 시·고리로 대신).
 //    거기 없는 이름(옛 이름 · 다음 개편)은 ① 부모 시 ② 같은 이름이 전국에 하나뿐이면 그 점 ③ 그래도 없으면 시도 가운데 점선 고리(「인천 중구」 · 「서울(시군구 미상)」).
 //    점·지역 단추를 누르면 목록이 그 시군구 공고로 좁혀진다(📍 칩 · ✕로 뺀다 · 메모리만 — 새 저장 0). 지도 자료는 같은 출처 파일을 처음 열 때만 받는다(외부 요청 0).
-let zf3Geo = null, zf3GeoP = null, zf3View = 'list', zf3PlaceSel = null, zf3PlaceName = '', zf3PrePlace = [];
+// 🧪 2026-12-14(판 D 시안 ④) — 고른 곳은 여럿(공고 탭 지도 · 필터 시트 시·군·구 칩 · 📍 칩이 한 벌) — 열쇠 → 이름 · 메모리만(새 저장 0).
+let zf3Geo = null, zf3GeoP = null, zf3View = 'list', zf3PlaceSel = new Map(), zf3PrePlace = [];
+const zf3Picked = k => zf3PlaceSel.has(k);
+const zf3PickName = () => [...zf3PlaceSel.values()].join(' · ');
 const ZF3_GEO = './geo/kr-2026-07';   // 판 갈이 때 여기 · 캡션(ZF3_GEO_SRC) · sw.js 를 함께 바꾼다
 const ZF3_GEO_SRC = '경계 2026-07-01 · 국가데이터처 SGIS(공공누리 1유형) · 가공 vuski/admdongkor(CC BY 4.0)';
 // 🔵 시·도 이름 → 경계 코드는 표를 따로 두지 않는다 — 경계 파일의 시·도 이름(paths[].name)이 정본이고, 옛 이름(광주광역시·전라남도 · 강원도 · 전라북도)은
@@ -18329,10 +18343,12 @@ function zf3MineFilter(rows){
 }
 function zf3PlaceFilter(rows){
   zf3PrePlace = rows || [];
-  if(!zf3On() || !zf3PlaceSel || !zf3Geo) return rows;
-  const hit = zf3PrePlace.filter(n => zf3PlacesOfRow(n).some(p => p.key === zf3PlaceSel));
-  if(!hit.length){ zf3PlaceSel = null; zf3PlaceName = ''; return rows; }   // 조건이 바뀌어 그 곳에 공고가 없으면 고른 곳을 푼다(0건 화면을 만들지 않는다)
-  return hit;
+  if(!zf3On() || !zf3PlaceSel.size || !zf3Geo) return rows;
+  // 조건이 바뀌어 공고가 없어진 곳은 고른 곳에서 뺀다 — 다 빠지면 푼다(0건 화면을 만들지 않는다)
+  const live = new Set(zf3PrePlace.flatMap(n => zf3PlacesOfRow(n).map(p => p.key)));
+  [...zf3PlaceSel.keys()].forEach(k => { if(!live.has(k)) zf3PlaceSel.delete(k); });
+  if(!zf3PlaceSel.size) return rows;
+  return zf3PrePlace.filter(n => zf3PlacesOfRow(n).some(p => zf3Picked(p.key)));
 }
 const zf3Wide = () => { try{ return matchMedia('(min-width:1200px)').matches; }catch(e){ return false; } };
 // 🔴 2026-11-23(우편함 「표시층 — 실사용 판 A」 1 · 백로그 「넓은 화면 지도 단이 비고」) — 좁은 창(1200 밑)에서 목록 보기로 열면 zf3RenderMap 이 지도를 hidden 으로 두고,
@@ -18342,21 +18358,17 @@ try{ matchMedia('(min-width:1200px)').addEventListener('change', () => zf3Render
 function zf3SetView(v){
   // 🔵 S1 PR-1 ③ — 좁은 화면에서 목록 → 지도로 돌아오면 고른 곳(📍)을 푼다: 지도는 다시 고르는 자리라 한 곳만 남은 목록을 들고 오지 않는다.
   //    넓은 화면(1200px~)은 지도·목록이 같이 보여 그대로 · 목록의 시·군·구 칩으로 고른 것도 지도로 갈 때만 풀린다.
-  if(v === 'map' && zf3View !== 'map' && !zf3Wide() && zf3PlaceSel){ zf3PlaceSel = null; zf3PlaceName = ''; zf3View = 'map'; applyNoticeFiltersAndRender(); }
+  //    🧪 판 D 시안 ④ — 여럿 고르기라 지도로 돌아와도 고른 곳을 그대로 둔다(더 고르거나 뺄 수 있게).
   zf3View = v === 'map' ? 'map' : 'list';
   document.documentElement.classList.toggle('zf3-mapview', zf3View === 'map');
   document.querySelectorAll('#zf3NoticeHead [data-act="view"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === zf3View)));
   zf3RenderMap();
 }
+// 🧪 판 D 시안 ④ — 누르면 더하고 다시 누르면 뺀다. 좁은 화면도 지도에 머문다(곧바로 목록으로 넘기면 둘째 곳을 고를 수 없다) — 지도 아래 「목록 보기」로 넘어간다.
 function zf3SetPlace(key, name){
-  zf3PlaceSel = zf3PlaceSel === key ? null : key;
-  if(zf3PlaceSel) zf3PlaceSido = zf3PlaceSel.split('|')[0];   // 지도 점으로 고른 곳도 그 시·도 단추 층을 연다
-  zf3PlaceName = zf3PlaceSel ? name : '';
+  if(zf3Picked(key)) zf3PlaceSel.delete(key);
+  else { zf3PlaceSel.set(key, name); zf3PlaceSido = key.split('|')[0]; }   // 지도 점으로 고른 곳도 그 시·도 단추 층을 연다
   applyNoticeFiltersAndRender();
-  if(zf3PlaceSel && !zf3Wide()){
-    zf3SetView('list');
-    try{ document.getElementById('zf3NoticeHead').scrollIntoView({ block: 'start' }); }catch(e){}
-  }
 }
 function zf3MapGroups(){
   const G = new Map(), today = zf3Today();
@@ -18390,7 +18402,7 @@ function zf3PlacesHTML(gs, mine){
   const pcs = [...new Set(gs.map(g => g.pc))];
   if(zf3PlaceSido && !pcs.includes(zf3PlaceSido)) zf3PlaceSido = null;   // 조건이 바뀌어 그 시·도에 공고가 없으면 시·도 목록으로
   const sidoName = pc => zf3ShortSido(zf3ProvName(pc));
-  const btn = g => `<button type="button" data-place="${zfAttr(g.key)}" data-name="${zfAttr(g.name)}" aria-pressed="${zf3PlaceSel === g.key}"><i class="${g.exact ? g.cls : 'ring'}" aria-hidden="true"></i>${mine.has(g.pc) ? '<span class="zf3-pmine" aria-label="내 희망 지역">★</span>' : ''}${escapeHtml(zf3PlaceShort(g))} <b>${g.n}</b></button>`;
+  const btn = g => `<button type="button" data-place="${zfAttr(g.key)}" data-name="${zfAttr(g.name)}" aria-pressed="${zf3Picked(g.key)}"><i class="${g.exact ? g.cls : 'ring'}" aria-hidden="true"></i>${mine.has(g.pc) ? '<span class="zf3-pmine" aria-label="내 희망 지역">★</span>' : ''}${escapeHtml(zf3PlaceShort(g))} <b>${g.n}</b></button>`;
   if(zf3PlaceSido){
     const kids = gs.filter(g => g.pc === zf3PlaceSido);
     const n = (zf3PrePlace || []).filter(r => zf3PlacesOfRow(r).some(p => p.pc === zf3PlaceSido)).length;
@@ -18477,6 +18489,65 @@ function zf3LinesFor(lay, pcs){
     return '';
   }).join('');
 }
+// 🧪 2026-12-14(판 D 시안 ②) — 시·군·구 면(sga-<시도>.json · scripts/geo-build.py · 같은 출처 · 확대 2단계에서 보이는 시·도만) — 공고 있는 곳을 칠하는 구분도.
+//    진하기 4단계(그곳 공고 1 · 3 · 6 · 10건~) · 공고 없는 시·군·구는 흐리게 · 칠한 면을 누르면 점과 같이 그곳을 고른다(여럿).
+const zf3Areas = {};
+function zf3AreasFor(pcs){
+  const out = {};
+  pcs.forEach(pc => {
+    const v = zf3Areas[pc];
+    if(v && typeof v === 'object'){ Object.assign(out, v); return; }
+    if(v === undefined){
+      zf3Areas[pc] = null;
+      fetch(`${ZF3_GEO}/sga-${pc}.json`, { cache: 'force-cache' }).then(r => r.ok ? r.json() : null)
+        .then(j => { zf3Areas[pc] = j && j.a ? j.a : {}; zf3MapPaint(); }).catch(() => { delete zf3Areas[pc]; });
+    }
+  });
+  return out;
+}
+const zf3AreaStep = n => n >= 10 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : 1;
+// 🧪 2026-12-14(판 D 시안 ①) — 확대 3단계(읍면동)에서 단지 점: 지금 목록 공고의 세대 행 단지(housing_units.complex_id) × 단지 좌표 표(complex_geo · anon 공개 읽기 —
+//    상세 지도와 같은 표 · 좌표 있는 행만). 처음 3단계에 들어갈 때만 묻는다(첫 화면 요청 0) · 받은 것은 메모리에 · 새 id 만 더 묻는다.
+//    좌표(위경도) → 화면: UTM-K(GRS80 · 횡메르카토르) → scripts/geo-build.py 의 AFF 와 같은 1차 변환.
+const zf3Cx = { asked: new Set(), byAnn: new Map(), xy: new Map(), busy: false };
+function zf3LatLngToVb(lat, lng){
+  const a = 6378137, f = 1 / 298.257222101, e2 = f * (2 - f), ep2 = e2 / (1 - e2), k0 = 0.9996, rad = Math.PI / 180;
+  const M = p => a * ((1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256) * p - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * p) + (15 * e2 * e2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * p) - (35 * e2 ** 3 / 3072) * Math.sin(6 * p));
+  const ph = lat * rad, N = a / Math.sqrt(1 - e2 * Math.sin(ph) ** 2), T = Math.tan(ph) ** 2, C = ep2 * Math.cos(ph) ** 2, A = (lng - 127.5) * rad * Math.cos(ph);
+  const E = 1e6 + k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120);
+  const Nn = 2e6 + k0 * (M(ph) - M(38 * rad) + N * Math.tan(ph) * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720));
+  return [0.000903006 * E - 660.6237, -0.000903006 * Nn + 1870.9749];
+}
+async function zf3CxLoad(){
+  if(zf3Cx.busy) return;
+  const ids = [...new Set((zf3PrePlace || []).map(n => String(n['announcement_id'] || '')).filter(Boolean))].filter(id => !zf3Cx.asked.has(id));
+  if(!ids.length) return;
+  zf3Cx.busy = true;
+  try{
+    const chunk = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+    const hu = (await Promise.all(chunk(ids, 120).map(c => zfGetAll(`housing_units?select=a:announcement_id,c:complex_id&${idFilterFor(c)}&complex_id=not.is.null`, { order: 'id' })))).flat();
+    ids.forEach(id => { zf3Cx.asked.add(id); if(!zf3Cx.byAnn.has(id)) zf3Cx.byAnn.set(id, new Set()); });
+    hu.forEach(u => zf3Cx.byAnn.get(String(u.a)).add(String(u.c)));   // 짧은 이름(a · c)으로 받는다 — 세대 행마다 한 줄이라 응답이 크다
+    const need = [...new Set(hu.map(u => String(u.c)))].filter(c => !zf3Cx.xy.has(c));
+    const geo = (await Promise.all(chunk(need, 150).map(c => zfGetAll(`complex_geo?select=complex_id,lat,lng&complex_id=in.(${c.map(encodeURIComponent).join(',')})&lat=not.is.null&lng=not.is.null`, { order: 'id' })))).flat();
+    need.forEach(c => zf3Cx.xy.set(c, null));
+    geo.forEach(g => { if(zf3Cx.xy.get(String(g.complex_id))) return; const lat = +g.lat, lng = +g.lng; if(isFinite(lat) && isFinite(lng)) zf3Cx.xy.set(String(g.complex_id), zf3LatLngToVb(lat, lng)); });
+  }catch(e){ console.warn('지도 단지 점 실패', e); }
+  finally{ zf3Cx.busy = false; zf3MapPaint(); }
+}
+// 🧪 2026-12-14(판 D 시안 ③) — 매끄러운 확대: 확대 단추 · 시·도 누름 · 「전국」이 viewBox 를 한 번에 바꾸지 않고 짧게(260ms) 옮긴다 · 움직임 줄이기면 종전대로 한 번에.
+let zf3AnimT = 0;
+function zf3Glide(from){
+  const svg = document.querySelector('#zf3Map .zf3-radar svg');
+  let reduce = false; try{ reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  if(!svg || !from || reduce) return;
+  const to = zf3CurVb(), t0 = performance.now(), D = 260;
+  cancelAnimationFrame(zf3AnimT);
+  const step = t => { const u = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - u, 3);
+    svg.setAttribute('viewBox', to.map((x, i) => +(from[i] + (x - from[i]) * e).toFixed(2)).join(' '));
+    if(u < 1) zf3AnimT = requestAnimationFrame(step); };
+  zf3AnimT = requestAnimationFrame(step);
+}
 function zf3MapPaint(){
   const box = document.getElementById('zf3Map'), svg = box && box.querySelector('.zf3-radar svg');
   if(!svg || !zf3MapLast || !zf3Geo) return;
@@ -18490,6 +18561,24 @@ function zf3MapPaint(){
   const vis = lv2 ? G.paths.map(p => p.code).filter(pc => { const b = zf3ProvBox(pc); return b && !(b[2] < v[0] || b[0] > v[0] + v[2] || b[3] < v[1] || b[1] > v[1] + v[3]); }) : [];
   const bd = (lv3 ? `<path class="bd emd" d="${zf3LinesFor('emd', vis)}"/>` : '') + (lv2 ? `<path class="bd sgg" d="${zf3LinesFor('sgg', vis)}"/>` : '');
   const on = new Set(gs.map(g => g.pc));
+  // 🧪 판 D 시안 ② — 시·군·구 면(공고 있는 곳 진하기 4단계 · 없는 곳 흐리게). 「수원시(구 미상)」처럼 시 단위로 선 곳은 그 시의 구를 모두 칠한다.
+  let areaHtml = '';
+  if(lv2){
+    const A = zf3AreasFor(vis), cnt = new Map();
+    gs.forEach(g => { if(!g.exact) return; Object.keys(A).forEach(k => { if(k === g.key || (k.startsWith(g.key) && !G.cent[g.key])) cnt.set(k, Math.max(cnt.get(k) || 0, g.n)); }); });
+    const grpOf = k => gs.find(g => g.exact && (g.key === k || (k.startsWith(g.key) && !G.cent[g.key])));
+    areaHtml = Object.entries(A).map(([k, d]) => { const n = cnt.get(k) || 0, g = n ? grpOf(k) : null;
+      return n ? `<path class="sga on s${zf3AreaStep(n)}${zf3Picked(g.key) ? ' sel' : ''}" d="${d}" data-place="${zfAttr(g.key)}" data-name="${zfAttr(g.name)}"><title>${escapeHtml(g.name)} 공고 ${n}건</title></path>` : `<path class="sga off" d="${d}"/>`; }).join('');
+  }
+  // 🧪 판 D 시안 ① — 단지 점(3단계에서만 · 보이는 칸 안만)
+  let cxHtml = '';
+  if(lv3){
+    zf3CxLoad();
+    const per = new Map();
+    (zf3PrePlace || []).forEach(n => (zf3Cx.byAnn.get(String(n['announcement_id'] || '')) || []).forEach(c => per.set(c, (per.get(c) || 0) + 1)));
+    cxHtml = [...per.entries()].map(([c, n]) => { const xy = zf3Cx.xy.get(c); if(!xy || xy[0] < v[0] || xy[0] > v[0] + v[2] || xy[1] < v[1] || xy[1] > v[1] + v[3]) return '';
+      return `<circle class="cx" cx="${xy[0].toFixed(2)}" cy="${xy[1].toFixed(2)}" r="${(3.2 * s).toFixed(3)}"><title>단지 · 공고 ${n}건</title></circle>`; }).join('');
+  }
   // 그릴 점 — 전국 보기는 시·도 묶음, 확대는 시·군·구(+ 시군구 미상 고리)
   let items;
   if(!lv2){
@@ -18536,17 +18625,17 @@ function zf3MapPaint(){
     unnamed++;
     return '';
   };
-  const selOf = g => g.sido ? zf3PlaceSido === g.pc : zf3PlaceSel === g.key;
+  const selOf = g => g.sido ? zf3PlaceSido === g.pc : zf3Picked(g.key);
   let unnamed = 0;
   // 고른 점을 먼저 — 그 이름표가 자리를 먼저 잡는다.
   const labels = [...items.filter(selOf), ...items.filter(g => !selOf(g) && !g.exact), ...items.filter(g => !selOf(g) && g.exact)].map(lbl).join('');
   // 이름표를 못 단 점의 수를 설명 줄에 — 점이 무엇인지 모른 채 남지 않게(이름은 아래 지역 단추에 모두 있다).
-  if(cap) cap.innerHTML = `<span>${lv3 ? '점 = 시군구 가운데(단지 위치 아님) · 가는 선 = 읍면동' : lv2 ? '점 = 시군구 가운데(단지 위치 아님) · 더 확대하면 읍면동 경계' : '시·도별 공고 수 · 누르거나 확대하면 시·군·구'}${unnamed ? ` · 이름 못 단 점 ${unnamed}곳 — 이름은 아래 지역 단추에 모두 있어요` : ''}</span><span class="src">${escapeHtml(ZF3_GEO_SRC)}</span>`;
+  if(cap) cap.innerHTML = `<span>${lv3 ? '칠한 곳 = 공고 있는 시·군·구 · 작은 점 = 단지 · 큰 점 = 시군구 가운데' : lv2 ? '칠한 곳 = 공고 있는 시·군·구(진할수록 많음) · 더 확대하면 단지 점' : '시·도별 공고 수 · 누르거나 확대하면 시·군·구'}${unnamed ? ` · 이름 못 단 점 ${unnamed}곳 — 이름은 아래 지역 단추에 모두 있어요` : ''}</span><span class="src">${escapeHtml(ZF3_GEO_SRC)}</span>`;
   // 🔵 2026-12-02(다음 판 3 ② · 백로그 42a8aaa7e155810498dd) — 누름 자리(hit) 반지름 = min(22, 가장 가까운 다른 점까지 거리/2) — 고정 22면
   //    가까운 두 점(전남광주 남구 ↔ 서구)의 누름 자리가 겹쳐 뒤에 그린 점만 눌렸다. 보이는 점(dot·ring)보다 작아지지는 않는다.
   const hitOf = g => { const p = pos.get(g.key); let d = Infinity; items.forEach(o => { if(o === g) return; const q = pos.get(o.key); d = Math.min(d, Math.hypot(p.x - q.x, p.y - q.y)); }); return Math.max(rOf(g) * s, Math.min(22 * s, d / 2)); };
   const pts = items.map((g, i) => {
-    const p = pos.get(g.key), r = rOf(g) * s, x = p.x.toFixed(2), y = p.y.toFixed(2), sel = (g.sido ? zf3PlaceSido === g.pc : zf3PlaceSel === g.key) ? ' sel' : '';
+    const p = pos.get(g.key), r = rOf(g) * s, x = p.x.toFixed(2), y = p.y.toFixed(2), sel = (g.sido ? zf3PlaceSido === g.pc : zf3Picked(g.key)) ? ' sel' : '';
     const act = g.sido ? `data-act="sido" data-pc="${zfAttr(g.pc)}"` : `data-place="${zfAttr(g.key)}" data-name="${zfAttr(g.name)}"`;
     const inset = p.moved ? `<rect class="inset" x="${(p.x - r - 4 * s).toFixed(2)}" y="${(p.y - r - 4 * s).toFixed(2)}" width="${(2 * r + 8 * s).toFixed(2)}" height="${(2 * r + 8 * s).toFixed(2)}" rx="${(3 * s).toFixed(2)}"/>` : '';
     return `<g class="pt${sel}" style="--i:${Math.min(i, 30)}" ${act}><title>${escapeHtml(g.text)}</title>${inset}${g.exact ? `${g.hot || g.cls === 'hot' ? `<circle class="pulse" cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>` : ''}<circle class="dot ${g.cls}" cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>` : `<circle class="ring${sel}" cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>`}<circle class="hit" cx="${x}" cy="${y}" r="${hitOf(g).toFixed(2)}"/></g>`;
@@ -18560,7 +18649,7 @@ function zf3MapPaint(){
   };
   // 🔵 2026-10-29(같은 백로그 ②-ⓐ) — 전국 단계는 시·도를 칠하지 않고 점만 — 시·도 전체를 칠하면 공고가 있는 시·군·구보다 넓게 읽혔다(공고 있는 시군구 36%).
   layer('ly-land', G.paths.map(p => `<path class="land${lv2 && on.has(p.code) ? ' on' : ''}${mine.has(p.code) ? ' mine' : ''}" d="${p.d}"/>`).join(''));
-  layer('ly-bd', bd); layer('ly-pts', pts); layer('ly-lbl', labels);
+  layer('ly-area', areaHtml); layer('ly-bd', bd); layer('ly-cx', cxHtml); layer('ly-pts', pts); layer('ly-lbl', labels);
   const zb = radar.querySelector('.zf3-zoom');
   if(zb){ zb.querySelector('[data-zoom="in"]').disabled = k >= ZF3_ZOOM_MAX * 0.99; zb.querySelector('[data-zoom="out"]').disabled = !zf3Zoom; zb.querySelector('[data-zoom="all"]').disabled = !zf3Zoom; }
 }
@@ -18631,13 +18720,15 @@ function zf3RenderMap(){
     box = document.createElement('section'); box.id = 'zf3Map'; box.className = 'zf3-map'; box.setAttribute('aria-label', '지도로 보기'); head.after(box);
     box.addEventListener('click', ev => {
       const z = ev.target.closest('[data-zoom]');
-      if(z){ if(z.dataset.zoom === 'all'){ zf3Zoom = null; zf3PlaceSido = null; zf3RenderMap(); } else { zf3ZoomBy(z.dataset.zoom === 'in' ? 1.6 : 1 / 1.6); zf3MapPaint(); } return; }
+      const from0 = zf3CurVb().slice();   // 🧪 판 D 시안 ③ — 옮기기 전 칸(zf3Glide)
+      if(z){ if(z.dataset.zoom === 'all'){ zf3Zoom = null; zf3PlaceSido = null; zf3RenderMap(); } else { zf3ZoomBy(z.dataset.zoom === 'in' ? 1.6 : 1 / 1.6); zf3MapPaint(); } zf3Glide(from0); return; }
+      if(ev.target.closest('[data-act="tolist"]')){ zf3SetView('list'); try{ document.getElementById('zf3NoticeHead').scrollIntoView({ block: 'start' }); }catch(e){} return; }
       const a = ev.target.closest('[data-act="sido"],[data-act="sidos"]');
       if(a){
         const back = a.dataset.act === 'sidos', pc = a.dataset.pc, fromMap = !!a.closest('svg');
         zf3PlaceSido = back ? null : pc;
         if(back) zf3Zoom = null; else zf3ZoomTo(zf3ProvBox(pc));
-        zf3RenderMap();
+        zf3RenderMap(); zf3Glide(from0);
         if(!fromMap){ const f = document.querySelector(back ? `#zf3Map [data-act="sido"][data-pc="${pc}"]:not(g)` : '#zf3Map [data-act="sidos"]') || document.querySelector('#zf3Map .zf3-places button'); if(f) f.focus(); }
         return;
       }
@@ -18663,7 +18754,9 @@ function zf3RenderMap(){
     + `<div class="zf3-legend"><span><i></i>접수 중</span><span><i class="hot"></i>오늘·내일 마감</span><span><i class="soon"></i>접수 예정</span><span><i class="ring"></i>시군구 미상</span>${mine.size ? '<span><i class="mine"></i>내 희망 지역</span>' : ''}</div>`
     + `<p class="zf3-map-n">${gs.length ? `공고 ${nOpen.toLocaleString()}건이 걸친 ${gs.length}곳 · 시·도 → 시·군·구를 누르면 그곳 공고만` : (nWide ? '지도에 세울 공고가 없어요' : '지금 조건에 맞는 공고가 없어요')}</p>`
     + (nWide ? `<p class="zf3-map-n">전국 단위 공고 ${nWide.toLocaleString()}건은 지도에 표시하지 않아요</p>` : '')
-    + zf3PlacesHTML(gs, mine);
+    + zf3PlacesHTML(gs, mine)
+    // 🧪 판 D 시안 ④ — 좁은 화면은 골라도 지도에 머문다 · 고른 곳이 있으면 목록으로 가는 단추 하나
+    + (!zf3Wide() && zf3PlaceSel.size ? (m => `<p class="zf3-tolist"><button type="button" data-act="tolist">고른 ${zf3PlaceSel.size}곳 공고 ${m.toLocaleString()}건 목록 보기 →</button></p>`)((zf3PrePlace || []).filter(n => zf3PlacesOfRow(n).some(p => zf3Picked(p.key))).length) : '');
   zf3MapPaint();
   try{ if(!matchMedia('(prefers-reduced-motion: reduce)').matches) box.querySelector('.zf3-radar').classList.add('live'); }catch(e){}
 }

@@ -9,6 +9,8 @@
 #   → geo/kr-<판>.json            첫 화면(시·도 윤곽 · 시·도 가운데 · 시·군·구 가운데) — 화면이 처음 지도를 열 때 받는다
 #     geo/kr-<판>/sgg-<시도>.json  그 시·도의 시·군·구 사이 경계선(확대 2단계에서만 받는다)
 #     geo/kr-<판>/emd-<시도>.json  그 시·도의 읍면동 사이 경계선(확대 3단계에서만 받는다)
+#     geo/kr-<판>/sga-<시도>.json  그 시·도의 시·군·구 면(공고 있는 곳을 칠하는 구분도 · 확대 2단계에서만 받는다 — 2026-12-14 판 D 시안)
+#   다섯째 인자 sga 를 주면 sga- 파일만 만든다(다른 파일은 건드리지 않는다):  … <판 날짜> sga
 # 판을 바꾸면 index.html 의 ZF3_GEO(파일 이름) · 캡션 줄 · sw.js CACHE_NAME 을 함께 고친다.
 #
 # 🔴 화면 좌표는 아래 AFF(UTM-K 미터 → viewBox 0 0 461 565) 하나로 정한다 — 판이 바뀌어도 같은 값을 쓴다(확대 배율·당긴 점 자리가 그대로).
@@ -172,6 +174,30 @@ def lines_d(gc):
     return ''.join(d_rel(p) for p in chain(ls))
 
 
+def area_d(g):
+    # 시·군·구 면 — 고리마다 상대 좌표(l) 닫힘(z) · 작은 고리(점 둘 이하)는 뺀다
+    out = []
+    for r in rings(g):
+        if len(pts_of(r)) < 4:
+            continue
+        out.append(d_rel(r) + 'z')
+    return ''.join(out)
+
+
+def build_sga(bin_, P, out_dir):
+    os.makedirs(P('sga'))
+    ms(bin_, '-i', P('emd.json'), '-simplify', LINE_PCT, 'keep-shapes', '-dissolve', 'sgg', 'copy-fields=sido,sggnm', '-split', 'sido',
+       '-o', 'format=geojson', 'precision=1', P('sga') + '/')
+    for fn in sorted(os.listdir(P('sga'))):
+        code = fn.split('.')[0]
+        fs = json.load(open(os.path.join(P('sga'), fn), encoding='utf-8'))['features']
+        areas = {f"{f['properties']['sido']}|{f['properties']['sggnm'].replace(' ', '')}": area_d(f['geometry']) for f in sorted(fs, key=lambda f: f['properties']['sggnm'])}
+        body = json.dumps({'code': code, 'a': areas}, ensure_ascii=False, separators=(',', ':'))
+        with open(os.path.join(out_dir, f'sga-{code}.json'), 'w', encoding='utf-8') as fp:
+            fp.write(body)
+        print('sga', code, len(body.encode()), 'B · gzip', len(gzip.compress(body.encode(), 9)), 'B')
+
+
 def ms(bin_, *args):
     subprocess.run([bin_, *args, '-quiet'], check=True)
 
@@ -184,6 +210,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         P = lambda n: os.path.join(tmp, n)
         ms(bin_, '-i', src, '-proj', PROJ, '-o', 'format=geojson', 'precision=1', P('emd.json'))
+        if len(sys.argv) > 5 and sys.argv[5] == 'sga':
+            build_sga(bin_, P, out_dir)
+            return
         ms(bin_, '-i', P('emd.json'), '-dissolve', 'sgg', 'copy-fields=sido,sidonm,sggnm', '-o', 'format=geojson', 'precision=1', P('sgg.json'))
         ms(bin_, '-i', P('emd.json'), '-dissolve', 'sido', 'copy-fields=sidonm', '-o', 'format=geojson', 'precision=1', P('sido_full.json'))
         ms(bin_, '-i', P('emd.json'), '-simplify', SIDO_PCT, 'keep-shapes', '-dissolve', 'sido', 'copy-fields=sidonm',
@@ -211,6 +240,7 @@ def main():
         }
         with open(os.path.join(root, f'kr-{ed}.json'), 'w', encoding='utf-8') as fp:
             json.dump(base, fp, ensure_ascii=False, separators=(',', ':'))
+        build_sga(bin_, P, out_dir)
         for lay in ('sgg', 'emd'):
             for fn in sorted(os.listdir(P('il_' + lay))):
                 code = fn.split('.')[0]
