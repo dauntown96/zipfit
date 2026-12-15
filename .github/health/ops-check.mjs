@@ -38,6 +38,7 @@ import { createHash } from 'node:crypto'
 import { ROBOTS_CLOSED_HOSTS } from './robots-closed.mjs'
 import { TRIGGER_COPY_SQL, parseTriggerCopy, judgeTriggerCopy } from './trigger-copy.mjs'
 import { BACKLOG_DB, MAILBOX_DB, DOC_PAGES, KIND_NAME, notionClient, judgeStale, staleValue, mergedSet, prsIn, docFindings } from './notion-stale.mjs'
+import { BASE_DATE_SQL, judgeBaseDate } from './base-criteria-date.mjs'
 
 const now = new Date()
 const hourUtc = now.getUTCHours()
@@ -2808,6 +2809,15 @@ if (process.env.SIMULATE === 'fail') add('simulate', '실패 흉내(수동 입�
       add('notion_doc_dates', '현행 문서 날짜 절(L0·L1·매뉴얼 ②~⑦⑨⑩⑪ — 「YYYY-MM-DD」 제목 · 개정 이력 · 글자 수 급증)', 'info', `못 셈(${String(e).slice(0, 160)})`, 'ℹ️ 셈만 — 못 세도 판정 0')
     }
   }
+}
+
+// (기본기준 적용일) 기본기준 행 effective_date ↔ 유형 다수값이 바뀐 첫 공고일(2026-12-15 · 우편함 「코드·운영 — 기본기준 11행 적용일·근거 고시 칸(백로그 3f98)」 3 · ⚠️ 안 멈춤 · HARD 밖) — base-criteria-date.mjs.
+try {
+  const [x] = await sqlRead(BASE_DATE_SQL)
+  const j = judgeBaseDate(x.j)
+  add('base_criteria_date', '기본기준 행 적용일보다 뒤에 유형 다수값이 바뀜(자산 한도 낡음 의심)', j.status, j.value, j.rule)
+} catch (e) {
+  add('base_criteria_date', '기본기준 행 적용일보다 뒤에 유형 다수값이 바뀜(자산 한도 낡음 의심)', 'warn', String(e).slice(0, 200), '자격 기준 · 공고 표를 읽는다(못 읽으면 ⚠️)')
 }
 
 if (process.env.SIMULATE === 'fail_hard') add('simulate_hard', '실패 흉내(수동 입력 simulate=fail_hard) — 멈추는 실패', 'fail', '시험', '관문 시험용 — 평소에는 없다 · 라벨 health-ops')
