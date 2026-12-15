@@ -1641,6 +1641,7 @@ html.zf12 .zf12-card .detail-grid .zf-dcell-apply:not(:has(.zf-win-other)){displ
 /* 세대 — 1200 이상: 계층 줄을 표처럼(계층 · 보증금·월 · ㎡당 열 맞춤) */
 @media (min-width:1200px){
   html.zf12 .zf12-hut .hu-ug-line{display:grid;grid-template-columns:minmax(7em,1fr) 2fr auto;gap:10px;align-items:baseline}
+  html.zf12 .zf12-hut .hu-ug-line > .hu-wait-badge{grid-column:1 / -1;justify-self:start;white-space:nowrap;margin-left:0}   /* 「지금 기다리는 예비자 N명」 알약이 좁은 첫 칸에서 세 줄로 접히지 않게 줄 전체 폭으로(2026-12-15 우편 「작은 고침 판 뒤」 안 B · 문구 그대로) */
   html.zf12 .zf12-hut > .hu-ug-row{border-bottom:1px solid var(--line-2);padding:6px 0}
   html.zf12 .zf12-hut > .hu-ug-row:last-child{border-bottom:0}
 }
