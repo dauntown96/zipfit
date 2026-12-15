@@ -581,6 +581,28 @@ body.theme-dark .hu-ug-name,body.theme-dark .hu-ug-target,body.theme-dark .hu-ug
 .map-closed{display:flex;flex-direction:column;justify-content:center;height:100%;margin:0;padding:0 18px;text-align:center;font-size:calc(13px*var(--fs,1));line-height:1.6;color:#666}
 .map-closed strong{display:block;margin-bottom:6px;font-size:calc(13px*var(--fs,1));color:#444}
 .map-closed .sub,body.theme-dark .map-closed .sub{font-size:calc(12px*var(--fs,1));color:#5f5f57}   /* 🔵 2026-11-26(판 L 4) — 지도 자리 바탕은 두 모드 모두 밝은 #f0f0e8 — #888 3.09:1 · 어둡게 #9aa0aa 2.3:1 → #5f5f57(AA 4.5:1 넘음) */
+/* 🔵 2026-12-15(우편함 「지도 칸 「참고 목록」 + 문구 A」) — 표가 든 지도 칸은 높이를 내용에 맞춘다(지도 자리 220 고정 → 자람) · 바탕은 두 모드 모두 밝은 #f0f0e8 이라 글자 색도 밝은 바탕 기준 */
+.map-box:has(> .zf-hold){height:auto}
+.map-box:has(> .zf-nl-a){height:auto;min-height:220px}
+.zf-nl-a .map-closed{height:auto;padding:22px 18px 10px}
+.zf-hold{padding:12px 14px;font-size:calc(13px*var(--fs,1));color:#444;line-height:1.55}
+.zf-hold-hd{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.zf-hold-tag{display:inline-flex;align-items:center;font-size:var(--t-xs,12px);font-weight:700;color:#3d3d36;background:#e2e2d6;border-radius:var(--r-pill,999px);padding:2px 9px}
+.zf-hold .zf-ai-tag{color:#5f5f57;border-color:#c9c9bd}
+.zf-hold-d > summary{cursor:pointer;font-weight:700;color:#2f2f29;min-height:44px;display:flex;align-items:center}
+.zf-hold-d > summary::-webkit-details-marker{display:none}
+.zf-hold-d > summary::after{content:'▾';margin-left:auto;padding-left:8px;color:#5f5f57;transition:transform .15s}
+.zf-hold-d[open] > summary::after{transform:rotate(180deg)}
+.zf-hold-basis{margin:4px 0 8px;white-space:pre-line;font-size:calc(12px*var(--fs,1));color:#5f5f57}
+.zf-nl-tbl{padding:0 14px 12px;overflow-x:auto}
+.zf-hold .zf-nl-tbl{padding:0}
+.zf-nl-tbl table{width:100%;border-collapse:collapse;font-size:calc(12px*var(--fs,1));color:#3d3d36;background:#fafaf5}
+.zf-nl-tbl caption{text-align:left;font-weight:700;color:#3d3d36;padding:0 0 6px}
+.zf-nl-tbl th,.zf-nl-tbl td{border:1px solid #d9d9cc;padding:5px 6px;text-align:center;word-break:keep-all}
+.zf-nl-tbl thead th{background:#e9e9de;font-weight:700}
+.zf-nl-tbl tbody th{font-weight:600;text-align:left}
+.zf-nl-tbl .zf-nl-grp th{background:#efefe5;text-align:left}
+.zf-nl-src{margin:6px 0 0;font-size:calc(11px*var(--fs,1));color:#5f5f57;text-align:left}
 .zf-footer{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #e8e8e0;text-align:center}
 /* 🔵 2026-10-07(Z-2 ③ 1 · AI기본법 투명성 고지 · 다운님 승인 4) — 첫 화면(히어로 배지 자리 — 정적 글자는 「경기북부 2차 공고 6.30~7.2」였고 updateBannerFromDB 가 공고 하나로 덮어썼다. 배지를 걷어 그 함수는 할 일이 없다)과 푸터에 같은 문장. 줄바꿈 허용(배지는 한 줄 말줄임이라 문장이 잘렸다). */
 .zf-ai-note{margin:0.75rem 0 0;font-size:calc(12px*var(--fs,1));line-height:1.6;color:#5F5F57;word-break:keep-all}
@@ -13784,7 +13806,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
       //    전세임대는 initMapForHouse 가 따로 닫으니 묻지 않는다(요청 0).
       (isJeonseLeaseCard(mid) ? Promise.resolve(null) : zfNoListKind(annId)).then(k => {
         if(!zfStillOurs(id, ownerAnn)) return;
-        if(k && !zfMapDrawnHere(mid) && closeMapAsNoList(mid, k, multi)) return;
+        if(k && !zfMapDrawnHere(mid) && closeMapAsNoList(mid, k, multi, annId)) return;
         if(multi.length >= 2) closeMapAsMultiRegion(mid, multi);
         else if(fb && zfBlkMapOk(id)) initMapForHouse(fb, mid);
         else mapFail(mid, '위치 정보가 없어요', '세대정보도 폴백 주소도 없다(정밀주소·시군구 모두 비어 있음)');
@@ -14858,19 +14880,101 @@ function zfNoListKindByPolicy(k){
       return null;
     });
 }
+// 🔵 2026-12-15(우편함 「표시층 — 지도 칸 「참고 목록」 + 목록 없는 공고 문구 A」) — 두 갈래를 더한다(새 저장 0 · 상세를 열 때만 묻는다):
+//    'dayA' = at_contract ∧ 그 공고의 동호지정 정책 행(unit_fixed_policy_id) 원문에 「주택은 계약체결 당일 정해」 — 문구 A 「주택은 계약 체결 당일 정해져요」 + 원문 「모집지역 및 모집세대수」 표.
+//             같은 at_contract 라도 그 줄이 없는 공고(GH 매입 예비 「순번에 따라 희망하는 주택을 지정」)는 종전 'seq' 그대로(다른 공고에 문구 A 가 나오지 않게).
+//    'hold' = reference ∧ 보유 주택 목록 표(announcement_holdings)에 행이 있다 — 「참고 목록」 칸(zfHoldingsHtml). 행이 0이면 종전 길(여러 지역 문구 등).
+const zfNoListExtra = new Map();   // 공고 → { pol: 모집지역 정책 행 원문 } | { rows, basis }
+const ZF_HOLD_SEL = 'sido_nm,sigungu_nm,units_held,deposit_min,deposit_max,rent_min,rent_max';
+function zfNoListKindByState(k, r){
+  const st = r ? r.unit_list_state : null;
+  if(st === 'at_contract' && r.unit_fixed_policy_id){
+    const pid = encodeURIComponent(r.unit_fixed_policy_id), aid = encodeURIComponent(k);
+    return Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=content_raw&id=eq.${pid}`, { headers: zfAnonHeaders() }).then(x => x.ok ? x.json() : []).catch(() => []),
+      fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=content_raw&announcement_id=eq.${aid}&category=eq.${encodeURIComponent('모집지역 및 모집세대수')}&order=seq&limit=1`, { headers: zfAnonHeaders() }).then(x => x.ok ? x.json() : []).catch(() => [])
+    ]).then(([fx, pol]) => {
+      const t = String(((fx || [])[0] || {}).content_raw || '');
+      if(!/주택은\s*계약\s*체결\s*당일\s*정해/.test(t)) return 'seq';
+      zfNoListExtra.set(k, { pol: String(((pol || [])[0] || {}).content_raw || '') });
+      return 'dayA';
+    });
+  }
+  if(st === 'reference'){
+    const aid = encodeURIComponent(k);
+    return Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/announcement_holdings?select=${ZF_HOLD_SEL}&announcement_id=eq.${aid}&order=row_no`, { headers: zfAnonHeaders() }).then(x => x.ok ? x.json() : null).catch(() => null),
+      // basis_text 는 행마다 같은 원문이라(공고 하나 = 한 꼴) 한 행만 받는다 — 802행에 되풀이해 싣지 않는다.
+      fetch(`${SUPABASE_URL}/rest/v1/announcement_holdings?select=basis_text&announcement_id=eq.${aid}&basis_text=not.is.null&order=row_no&limit=1`, { headers: zfAnonHeaders() }).then(x => x.ok ? x.json() : []).catch(() => [])
+    ]).then(([rows, b]) => {
+      if(!Array.isArray(rows) || !rows.length) return null;
+      zfNoListExtra.set(k, { rows, basis: String(((b || [])[0] || {}).basis_text || '') });
+      return 'hold';
+    });
+  }
+  return ZF_LIST_STATE_KIND[st] || null;
+}
 function zfNoListKind(annId){
   const k = String(annId || '');
   if(!k) return Promise.resolve(null);
-  if(!zfNoListMemo.has(k)) zfNoListMemo.set(k, fetch(`${SUPABASE_URL}/rest/v1/announcements?select=unit_list_state&announcement_id=eq.${encodeURIComponent(k)}`, { headers: zfAnonHeaders() })
+  if(!zfNoListMemo.has(k)) zfNoListMemo.set(k, fetch(`${SUPABASE_URL}/rest/v1/announcements?select=unit_list_state,unit_fixed_policy_id&announcement_id=eq.${encodeURIComponent(k)}`, { headers: zfAnonHeaders() })
     .then(r => r.ok ? r.json() : null).catch(() => null).then(rows => {
-      const st = Array.isArray(rows) && rows[0] ? rows[0].unit_list_state : null;
-      if(st == null) return zfNoListKindByPolicy(k);
-      return ZF_LIST_STATE_KIND[st] || null;
+      const r = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if(!r || r.unit_list_state == null) return zfNoListKindByPolicy(k);
+      return zfNoListKindByState(k, r);
     }));
   return zfNoListMemo.get(k);
 }
-function closeMapAsNoList(id, kind, names){
+// 원문 「모집지역 및 모집세대수」 정책 행의 표 — 「 / 」로 나뉜 줄이 이어지는 동안만 칸으로 옮긴다(글자는 원문 그대로 · 더하거나 고치지 않음).
+//    머리 줄보다 칸이 하나 많은 줄은 원문에서 합쳐진 첫 칸(인천 · 경기 같은 시도 묶음)이라 그 칸을 위에 한 줄로 따로 세운다.
+function zfPolTableHtml(raw){
+  const lines = String(raw || '').split('\n');
+  const cap = (lines[0] || '').trim();
+  const at = lines.findIndex(l => l.includes(' / '));
+  if(at < 0) return '';
+  const rows = [];
+  for(let i = at; i < lines.length && lines[i].includes(' / '); i++) rows.push(lines[i].split(' / ').map(c => c.trim()));
+  if(rows.length < 2) return '';
+  const w = rows[0].length;
+  const head = '<tr>' + rows[0].map(c => `<th scope="col">${escapeHtml(c)}</th>`).join('') + '</tr>';
+  const body = rows.slice(1).map(r => {
+    if(r.length === w + 1) return `<tr class="zf-nl-grp"><th scope="rowgroup" colspan="${w}">${escapeHtml(r[0])}</th></tr><tr>${r.slice(1).map(c => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`;
+    return '<tr>' + r.map(c => `<td>${escapeHtml(c)}</td>`).join('') + '</tr>';
+  }).join('');
+  const capHtml = (at > 0 && cap && !cap.includes(' / ')) ? `<caption>${escapeHtml(cap)}</caption>` : '';
+  return `<div class="zf-nl-tbl"><table>${capHtml}<thead>${head}</thead><tbody>${body}</tbody></table><p class="zf-nl-src">공고 원문 표 그대로</p></div>`;
+}
+// 보유 주택 목록(참고) — 시군구별 행 합(units_held 합 · 보증금·월세는 행의 최소~최대) · 원문 총계 칸은 쓰지 않는다(북구 원문 1,400 ≠ 행 합).
+//    주소 행(최대 766)은 그리지 않는다 — 시군구 묶음만. 묶음·합은 꼭집 계산이라 「AI 정리」 표지.
+function zfHoldingsHtml(rows, basis){
+  const g = new Map();
+  rows.forEach(r => {
+    const key = (r.sido_nm || '') + '\u0000' + (r.sigungu_nm || '');
+    if(!g.has(key)) g.set(key, { sd: r.sido_nm || '', sg: r.sigungu_nm || '', u: 0, d: [], m: [] });
+    const o = g.get(key);
+    o.u += Number(r.units_held) || 0;
+    [r.deposit_min, r.deposit_max].forEach(v => { if(v != null) o.d.push(Number(v)); });
+    [r.rent_min, r.rent_max].forEach(v => { if(v != null) o.m.push(Number(v)); });
+  });
+  const list = [...g.values()].sort((a, b) => (a.sd + a.sg).localeCompare(b.sd + b.sg, 'ko'));
+  const total = list.reduce((s, o) => s + o.u, 0);
+  const multiSd = new Set(list.map(o => o.sd)).size > 1;
+  const rng = a => a.length ? zfWonWrap(escapeHtml(zfWonRange(Math.min(...a), Math.max(...a)))) : '—';
+  const trs = list.map(o => `<tr><th scope="row">${escapeHtml((multiSd && o.sd ? o.sd + ' ' : '') + o.sg)}</th><td>${o.u.toLocaleString()}호</td><td>${rng(o.d)}</td><td>${rng(o.m)}</td></tr>`).join('');
+  const basisHtml = basis ? `<p class="zf-hold-basis">${escapeHtml(basis)}</p>` : '';
+  return `<div class="zf-hold"><p class="zf-hold-hd"><span class="zf-hold-tag">참고 목록</span><span class="zf-ai-tag">AI 정리</span></p>`
+    + `<details class="zf-hold-d"><summary>보유 ${total.toLocaleString()}호 · ${list.length}개 시군구(참고)</summary>`
+    + basisHtml
+    + `<div class="zf-nl-tbl"><table><thead><tr><th scope="col">시군구</th><th scope="col">호수</th><th scope="col">보증금</th><th scope="col">월세</th></tr></thead><tbody>${trs}</tbody></table>`
+    + `<p class="zf-nl-src">보유 주택 목록 ${rows.length.toLocaleString()}행을 시군구별로 더한 값 · 주소는 원문 목록에서 확인하세요</p></div></details></div>`;
+}
+function closeMapAsNoList(id, kind, names, annId){
   const where = (names && names.length >= 2) ? '모집 지역: ' + names.map(escapeHtml).join(' · ') + '. ' : '';
+  const ex = zfNoListExtra.get(String(annId || '')) || {};
+  if(kind === 'hold' && Array.isArray(ex.rows)) return closeMapBox(id, zfHoldingsHtml(ex.rows, ex.basis));
+  if(kind === 'dayA') return closeMapBox(id, '<div class="zf-nl-a"><p class="map-closed"><strong>📍 주택은 계약 체결 당일 정해져요</strong>'
+        + '<span class="sub">지금 공개된 주소 목록은 없어요.' + (ex.pol ? ' 공고 원문의 모집지역·모집세대수는 아래와 같아요.' : '') + '</span></p>'
+        + (ex.pol ? zfPolTableHtml(ex.pol) : '') + '</div>');
   return kind === 'deposit'
     ? closeMapBox(id, '<p class="map-closed"><strong>📍 보증금 지원형이라 정해진 집이 없어요</strong>'
         + '<span class="sub">당첨된 뒤 직접 구한 집에 보증금 일부를 지원받는 유형이라, 공고 단계에서는 위치가 정해지지 않습니다.</span></p>')
