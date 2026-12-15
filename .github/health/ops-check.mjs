@@ -1698,15 +1698,38 @@ try {
   const [x] = await sqlRead(`select coalesce(json_agg(t order by t.d desc), '[]'::json) j from (
       select (at at time zone 'Asia/Seoul')::date d, count(*) runs,
         sum(coalesce((result->>'link')::int, 0) + coalesce((result->>'new_complex')::int, 0) + coalesce((result->>'code')::int, 0)
-          + coalesce((result->>'name')::int, 0) + coalesce((result->>'code_pick')::int, 0) + coalesce((result->>'unit')::int, 0)) chg,
+          + coalesce((result->>'name')::int, 0) + coalesce((result->>'code_pick')::int, 0) + coalesce((result->>'unit')::int, 0)
+          + coalesce((result->>'code_link')::int, 0) + coalesce((result->>'code_new')::int, 0) + coalesce((result->>'code_unit')::int, 0)
+          + coalesce((result->>'merge')::int, 0)) chg,
         sum(coalesce((result->>'unit')::int, 0)) unit
       from zipfit_ops.complex_link_runs where at >= now() - interval '3 days' group by 1) t`)
   const d = x.j
   add('complex_link_daily', '단지 잇기 안전망 하루 변경 수(정보)', 'info',
     d.length ? d.map(r => `${String(r.d).slice(5)} 실행 ${r.runs} · 변경 ${r.chg}(세대 ${r.unit})`).join(' / ') : '기록 없음(표가 비었다)',
-    '정보 — 판정하지 않는다 · zipfit_ops.complex_link_runs KST 날짜별 최근 3일 · 변경 = link + new_complex + code + name + code_pick + unit')
+    '정보 — 판정하지 않는다 · zipfit_ops.complex_link_runs KST 날짜별 최근 3일 · 변경 = link + new_complex + code + name + code_pick + unit + code_link + code_new + code_unit + merge')
 } catch (e) {
   add('complex_link_daily', '단지 잇기 안전망 하루 변경 수(정보)', 'info', String(e).slice(0, 200), 'zipfit_ops.complex_link_runs 를 읽는다(실패면 ℹ️ · 적용 전이면 표 없음)')
+}
+
+// (55) LH 단지 코드 잇기 남은 수(2026-12-15 · 우편함 「코드·운영 — 안 C′ 구현 …」 5) — ℹ️ 셈만(판정 0 · HARD 밖).
+//    ⓐ 코드 단지 있는데 안 이은 LH 공고 쌍 = 공고 코드(단지 그림 ∪ 커트라인 pan_id ∪ 공고 페이지 탭)가 lh_code 별칭인 단지와 announcement_complexes 0인 (공고, 단지) 쌍
+//    ⓑ 탭 빈 complex_id 행 = complex_lh_coords.complex_id null. 둘 다 매시 complex_link_pending(잇기 ⓪ · 탭 다시 짝짓기)이 줄인다 — 첫 값 117 · 7 → 적용 뒤 0 · 1(…21058 어린이집 운영자 모집).
+try {
+  const [x] = await sqlRead(`with codes as (
+      select i.announcement_id aid, i.sbd_lgo_no code from public.announcement_complex_images i
+      union select s.pan_id, s.sbd_lgo_no from public.lh_cutoff_scores s
+      union select t.announcement_id, t.sbd_lgo_no from public.complex_lh_coords t)
+    select (select count(distinct (c.aid, ca.complex_id)) from codes c
+              join public.complex_aliases ca on ca.alias_type = 'lh_code' and ca.alias_value = c.code
+              join public.complexes cx on cx.id = ca.complex_id and cx.kind = 'build'
+             where exists (select 1 from public.announcements a where a.announcement_id = c.aid)
+               and not exists (select 1 from public.announcement_complexes ac where ac.announcement_id = c.aid and ac.complex_id = ca.complex_id))::int pairs,
+           (select count(*) from public.complex_lh_coords where complex_id is null)::int tabs`)
+  add('lh_code_unlinked', 'LH 단지 코드 잇기 남은 수(정보)', 'info',
+    `코드 단지 있는데 안 이은 LH 공고 쌍 ${x.pairs} · 탭 빈 complex_id 행 ${x.tabs}`,
+    'ℹ️ 셈만(판정 0 · 안 멈춤) — 매시 complex_link_pending 이 잇기 ⓪ · 탭 다시 짝짓기로 줄인다 · 적용 뒤 기대 0 · 1(…21058 주택 아님 · 짝 없음)')
+} catch (e) {
+  add('lh_code_unlinked', 'LH 단지 코드 잇기 남은 수(정보)', 'info', String(e).slice(0, 200), '공고 코드 · 단지 별칭 · 탭 표를 읽는다(실패면 ℹ️)')
 }
 
 // ㊷ 단지 좌표 사람 판정 대기(2026-11-17 · 우편함 「코드·운영 — 3장 …」 0장 3 · 2장 ⑦ 2) — ℹ️ 셈만(판정하지 않는다 · HARD 밖).
