@@ -982,6 +982,10 @@ html[data-ui="d3"] .zf-ana-box .zf-ana-warn a.chip{color:#fff!important}   /* �
    카드 그림과 요약 도착 순서에 기대지 않게 CSS 로 단다(머리 줄은 flex — 표지 order 1 · 알약 order 2). 날짜·상태는 수집값 그대로 둔다. */
 .hcard:is(.zf-lo,.zf-lite) .zf3-ctop::after{content:'꼭집 미분석';order:1;font-size:var(--t-xs);font-weight:700;border-radius:var(--r-pill);padding:1px 8px;color:#fff;background:#6B6B63}
 .hcard.zf-lo .zf3-ctop .zf3-dpill{order:2}
+/* 🔵 2026-12-15(우편함 「표시층 — 미분석 공고 첫 페이지 + 알약 늘어남」 ②) — 두 칸 머리 줄(#1147 grid: 왼쪽 유형·곳 · 오른쪽 알약)에서는 위 order 가 표지를 오른쪽 칸에,
+   알약을 둘째 줄 왼쪽 칸(칸 폭만큼 늘어남)에 앉혔다. 알약 = 오른쪽 위(분석된 카드와 같은 자리·폭) · 표지 = 왼쪽 칸 둘째 줄(글자만큼). 알약이 접힌 카드(zf-lo-hide)는 종전 그대로. */
+.hcard.zf-lo .zf3-ctop:has(> .zf13-cl) > .zf3-dpill:not(.zf-lo-hide){grid-column:2;grid-row:1}
+.hcard.zf-lo .zf3-ctop:has(> .zf13-cl):has(> .zf3-dpill:not(.zf-lo-hide))::after{grid-column:1;justify-self:start}
 /* 🔵 2026-12-01(우편함 「표시층 — 판 V」 1 · 판 U ⑦ 1) — 미분석 카드의 「모름」 알약(「확인 필요」·「접수기간 미상」 — 날짜 조각 없는 것)은 접는다 · 머리 표지 「꼭집 미분석」 하나.
    알약 title 이던 긴 말은 본문 상자 바로 아래 한 줄(.zf-lo-unk · 글자 그대로) · 아는 상태(접수 중·예정·마감 · 「시작일 미상 · 마감 D-n」)는 그대로. */
 .hcard.zf-lo .zf3-ctop .zf3-dpill.zf-lo-hide{display:none!important}
