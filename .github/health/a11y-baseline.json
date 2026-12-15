@@ -427,6 +427,20 @@
      "ratio": null,
      "bg": null,
      "why": null
+    },
+    "span.zf12-kp-k|#15171b": {
+     "nodes": 19,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-15 손 측정 17.94(글자 --ink #15171b · 바탕 카드 #ffffff) ≥ 4.5 · 13px 보통·굵게 — 「꼭 볼 것」 줄(.zf12-kp · index.html 1549행 color:var(--ink)) · 미완 까닭 = 조상 .hcard.zf3-card::before 유형 띠(6px · 글자 왼쪽에서 13px 떨어짐 — 글자 밑에 깔리지 않음)가 글자 칸 넓이 25%를 넘어 axe 가 배경을 못 정함 · 색 고침 0"
+    },
+    "span.zf12-kp-t|#15171b": {
+     "nodes": 2,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-15 손 측정 17.94(글자 --ink #15171b · 바탕 카드 #ffffff) ≥ 4.5 · 13px 보통·굵게 — 「꼭 볼 것」 줄(.zf12-kp · index.html 1549행 color:var(--ink)) · 미완 까닭 = 조상 .hcard.zf3-card::before 유형 띠(6px · 글자 왼쪽에서 13px 떨어짐 — 글자 밑에 깔리지 않음)가 글자 칸 넓이 25%를 넘어 axe 가 배경을 못 정함 · 색 고침 0"
     }
    }
   },
@@ -1162,6 +1176,20 @@
      "ratio": null,
      "bg": null,
      "why": null
+    },
+    "span.zf12-kp-k|#15171b": {
+     "nodes": 20,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-15 손 측정 17.94(글자 --ink #15171b · 바탕 카드 #ffffff) ≥ 4.5 · 13px 보통·굵게 — 「꼭 볼 것」 줄(.zf12-kp · index.html 1549행 color:var(--ink)) · 미완 까닭 = 조상 .hcard.zf3-card::before 유형 띠(6px · 글자 왼쪽에서 13px 떨어짐 — 글자 밑에 깔리지 않음)가 글자 칸 넓이 25%를 넘어 axe 가 배경을 못 정함 · 색 고침 0"
+    },
+    "span.zf12-kp-t|#15171b": {
+     "nodes": 3,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-15 손 측정 17.94(글자 --ink #15171b · 바탕 카드 #ffffff) ≥ 4.5 · 13px 보통·굵게 — 「꼭 볼 것」 줄(.zf12-kp · index.html 1549행 color:var(--ink)) · 미완 까닭 = 조상 .hcard.zf3-card::before 유형 띠(6px · 글자 왼쪽에서 13px 떨어짐 — 글자 밑에 깔리지 않음)가 글자 칸 넓이 25%를 넘어 axe 가 배경을 못 정함 · 색 고침 0"
     }
    }
   },
@@ -1501,6 +1529,13 @@
      "bg": null,
      "why": "pseudoContent",
      "measured": "2026-12-14 손 측정 8.56(글자 --ink-2 #3d424a · 바탕 --surface-2 #eeece6) ≥ 4.5 — 「🔁 정정된 내용을 반영하는 중이에요」 칩(.zf-recheck) · 조상 ::after 누름 칸 때문에 axe 미완"
+    },
+    "span.zf12-kp-k|#15171b": {
+     "nodes": 19,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-15 손 측정 17.94(글자 --ink #15171b · 바탕 카드 #ffffff) ≥ 4.5 · 13px 보통·굵게 — 「꼭 볼 것」 줄(.zf12-kp · index.html 1549행 color:var(--ink)) · 미완 까닭 = 조상 .hcard.zf3-card::before 유형 띠(6px · 글자 왼쪽에서 13px 떨어짐 — 글자 밑에 깔리지 않음)가 글자 칸 넓이 25%를 넘어 axe 가 배경을 못 정함 · 색 고침 0"
     }
    }
   },
@@ -1900,6 +1935,20 @@
      "ratio": null,
      "bg": null,
      "why": null
+    },
+    "span.zf12-kp-k|#ecedef": {
+     "nodes": 19,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-15 손 측정 15.29(글자 --ink 어둡게 #ecedef · 바탕 카드 #16171b) ≥ 4.5 · 13px 보통·굵게 — 「꼭 볼 것」 줄(.zf12-kp) · 미완 까닭 = 조상 .hcard.zf3-card::before 유형 띠(6px · 글자에서 13px 떨어짐)라 axe 가 배경을 못 정함 · 색 고침 0"
+    },
+    "span.zf12-kp-t|#ecedef": {
+     "nodes": 2,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-15 손 측정 15.29(글자 --ink 어둡게 #ecedef · 바탕 카드 #16171b) ≥ 4.5 · 13px 보통·굵게 — 「꼭 볼 것」 줄(.zf12-kp) · 미완 까닭 = 조상 .hcard.zf3-card::before 유형 띠(6px · 글자에서 13px 떨어짐)라 axe 가 배경을 못 정함 · 색 고침 0"
     }
    }
   },
@@ -2250,6 +2299,13 @@
      "bg": null,
      "why": "pseudoContent",
      "measured": "2026-12-07 손 측정 최소 16.59(바탕 #f7f6f2) ≥ 4.5 — #1459 배지 접기·「누가」 줄(조상 ::after 누름 칸 때문에 axe 미완)"
+    },
+    "span.zf12-kp-k|#15171b": {
+     "nodes": 5,
+     "ratio": null,
+     "bg": null,
+     "why": "pseudoContent",
+     "measured": "2026-12-15 손 측정 17.94(글자 --ink #15171b · 바탕 카드 #ffffff) ≥ 4.5 · 13px 보통·굵게 — 「꼭 볼 것」 줄(.zf12-kp · index.html 1549행 color:var(--ink)) · 미완 까닭 = 조상 .hcard.zf3-card::before 유형 띠(6px · 글자 왼쪽에서 13px 떨어짐 — 글자 밑에 깔리지 않음)가 글자 칸 넓이 25%를 넘어 axe 가 배경을 못 정함 · 색 고침 0"
     }
    }
   }
@@ -2271,5 +2327,6 @@
  "_note_2026_12_01c": "판 W 3(우편함 「표시층 — 판 W」) — detail-390 p.map-src #5a616b(지도 출처 줄 · 이미 변수 --ink-3 · 바탕 #f7f6f2 5.78 · axe pseudoContent) — 서른여덟째 고정 표본 …21159 가 주소정보 좌표 핀이라 그 줄이 늘 선다(판 V 빈 자리표와 무관) · 색 고침 0",
  "_note_2026_12_09": "우편함 「표시층 — 작은 고침 셋째 판」 claude.ai 덧(a11y) — notices-390-dark span.zf3-always|#c5c9d0 더함: 코드 변화 0(87d1b02 앞 판과 main 둘 다 같은 색 · 어두운 --ink-2 #C5C9D0 = 밝은 #3d424a 의 어두운 짝) · 오늘 13:40 KST 수집된 상시모집 공고(21653_1 군산)가 어두운 목록 앞 카드에 들어와 처음 잡힘 · 손 대비 #c5c9d0 ↔ 배경 #16171b 10.78(미달 0)",
  "_note_2026_12_10": "우편함 「코드·운영 — 12-10 여덟째 묶음」 3 — 「📢 공고」 줄(#1491 · p.zf-post · --ink-3) 처음 보는 꼴 셋 더함(색 고침 0 · 노드 수 = 12-10 08:54 KST health-screen 실행 값): notices-390 · detail-390 p.zf-post|#5a616b · notices-390-dark p.zf-post|#9ea4ad — 배포본에서 글자색 ↔ 실제 배경으로 잰 손 대비 #5a616b ↔ #ffffff 6.26(목록 20 · 펼친 카드 1) · #9ea4ad ↔ #16171b 7.14(어둡게 20) · 미달 0",
- "_note_2026_12_14": "우편함 「표시층 — 실사용 7회차 묶음 …(12-14)」 · PR #1557 screen(run 49191082363) — notices-1280 span.zfb-t|#3d424a 더함(색 고침 0): 「🔁 정정된 내용을 반영하는 중이에요」 칩(.zf-recheck) 규칙 index.html 1414행 = main 1401행 글자 그대로(color:var(--ink-2) · background:var(--surface-2)) · 토큰 값 main 641·640행 = 가지 646·645행(#3D424A · #EEECE6) · 손 대비 8.56 · 어둡게 #C5C9D0/#23262C 9.13 — 카드 겉 「꼭 볼 것」 줄로 카드 높이가 바뀌어 그 카드가 1280 첫 화면에 새로 들어와 처음 잡힘 · 다운님 판정 12-14 10:25 조건부 허락(꼭집 채널)"
+ "_note_2026_12_14": "우편함 「표시층 — 실사용 7회차 묶음 …(12-14)」 · PR #1557 screen(run 49191082363) — notices-1280 span.zfb-t|#3d424a 더함(색 고침 0): 「🔁 정정된 내용을 반영하는 중이에요」 칩(.zf-recheck) 규칙 index.html 1414행 = main 1401행 글자 그대로(color:var(--ink-2) · background:var(--surface-2)) · 토큰 값 main 641·640행 = 가지 646·645행(#3D424A · #EEECE6) · 손 대비 8.56 · 어둡게 #C5C9D0/#23262C 9.13 — 카드 겉 「꼭 볼 것」 줄로 카드 높이가 바뀌어 그 카드가 1280 첫 화면에 새로 들어와 처음 잡힘 · 다운님 판정 12-14 10:25 조건부 허락(꼭집 채널)",
+ "_note_2026_12_15": "우편함 「표시층 — 작은 고침 판 뒤 … 카카오맵 대비 ⚠️ 안 A(점검 기준선)」 · 다운님 판정 12-15 13:27 「둘 다 권장대로 진행하자」 — PR #1620 screen(run 49449676591) 「처음 보는 요소 꼴 8」 span.zf12-kp-k·span.zf12-kp-t 여덟 갈래(다섯 상태) 더함(색 고침 0): 손 측정 밝게 17.94 · 어둡게 15.29(전 노드 · 2026-12-15 로컬 렌더 390·1280·펼침·매칭) · 원인 = 카드 유형 띠 ::before 라 색으로는 못 없앰(우편 4378…1a71 회신 할 일 1)"
 }
