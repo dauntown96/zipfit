@@ -29,6 +29,9 @@ AS $function$
 --    빈 세대 행을 잇는다. 세대 행이 없는 공고(탭만 — 어린이집 운영자 모집 …21058 꼴)는 세우지 않는다.
 -- ⑦ 병합: ①⑤가 도로명 키 K 의 단지를 새로 만들려 할 때, 그 공고 코드가 하나이고 그 코드의 단지가 road_key 빈 같은 kind 단지이며 K 가 어느 단지에도 없으면
 --    새 단지 대신 그 단지에 road 별칭 K 와 road_key 를 채운다(빈칸일 때만 · 덮어쓰기 0).
+-- 🔵 2026-12-15(우편함 「코드·운영 — 단지 잇기에서 비주택(가정어린이집) 공고 빼기 …」 · 다운님 10:34) — 비주택 공고는 건너뛴다(전세임대와 같은 자리):
+--    그 공고 행(source 순 첫 행)의 (source, housing_type)이 housing_type_map → housing_type_std.is_housing = false 이면 단지를 만들지도 잇지도 않는다
+--    (get_announcements_deduped 목록 제외와 같은 조건 · 매핑이 없는 유형은 주택으로 본다 — 모르는 것을 빼지 않는다).
 -- 동시 호출은 권고 잠금으로 한 줄로 세운다. 반환: {ids, link, new_complex, code, hold, name, code_pick, unit, unit_geo, geo_cid, code_link, code_new, code_unit, merge}
 declare
   r record; v_kind text; v_rk text; v_cid bigint; v_ckind text; v_codes text[]; v_keys text[];
@@ -39,13 +42,15 @@ begin
   if p_ids is null or cardinality(p_ids) = 0 then return jsonb_build_object('ids', 0); end if;
   if cardinality(p_ids) > 2000 then p_ids := p_ids[1:2000]; end if;
   perform pg_advisory_xact_lock(hashtext('zipfit.complex_link'));
-  for r in select distinct on (a.announcement_id) a.announcement_id, a.precise_address, a.sido_nm, a.sigungu_nm, a.supply_org, a.housing_type, a.housing_type_family,
+  for r in select distinct on (a.announcement_id) a.announcement_id, a.source, a.precise_address, a.sido_nm, a.sigungu_nm, a.supply_org, a.housing_type, a.housing_type_family,
                   nullif(btrim(a.building_name), '') as building_name
              from public.announcements a where a.announcement_id = any(p_ids) order by a.announcement_id, a.source loop
     v_kind := case when coalesce(r.housing_type, '') ~ '전세임대' then null
                    when coalesce(r.housing_type_family, '') = '매입임대' or coalesce(r.housing_type, '') ~ '매입|집주인' then 'buy'
                    else 'build' end;
     continue when v_kind is null;
+    continue when exists (select 1 from public.housing_type_map m join public.housing_type_std s on s.name = m.std_type
+                           where m.source_table = 'announcements' and m.source = r.source and m.housing_type = r.housing_type and not s.is_housing);
     v_rk := public.complex_road_key(r.precise_address, r.sido_nm);
     v_acodes := array(select distinct x.code from (
         select i.sbd_lgo_no as code from public.announcement_complex_images i where i.announcement_id = r.announcement_id

@@ -19,6 +19,7 @@ AS $function$
 --   부르고 결과를 sgg_fill 칸에 남긴다(새 단지가 세대·공고 시군구 빈칸으로 생겨도 같은 규칙으로 채워진다 · 그 뒤 단지 번호 채움이 그 단지도 본다).
 -- 🔵 2026-12-15(우편함 「코드·운영 — 안 C′ 구현 …」 1·2) — 맨 앞에 public.complex_lh_coords_rematch()(빈 complex_id 탭 다시 짝짓기 · 결과 tab_relink)를 부르고,
 --   대상 ③을 더한다: 공고 코드(단지 그림 ∪ 커트라인 pan_id ∪ 공고 페이지 탭)가 lh_code 별칭인 단지와 announcement_complexes 가 없는 공고(잇기 함수 ⓪이 잇는다).
+-- 🔵 2026-12-15(우편함 「… 비주택(가정어린이집) 공고 빼기 …」) — 대상 ③에서 비주택 공고(housing_type_std.is_housing = false)를 뺀다(잇기 함수가 건너뛰므로 매시 헛대상이 되지 않게).
 declare ids text[]; r jsonb; rt jsonb;
 begin
   rt := public.complex_lh_coords_rematch();
@@ -36,7 +37,9 @@ begin
                          union select t.announcement_id, t.sbd_lgo_no from public.complex_lh_coords t) y
         join public.complex_aliases ca on ca.alias_type = 'lh_code' and ca.alias_value = y.code
         join public.complexes c on c.id = ca.complex_id and c.kind = 'build'
-       where exists (select 1 from public.announcements a where a.announcement_id = y.aid)
+       where exists (select 1 from public.announcements a where a.announcement_id = y.aid
+                       and not exists (select 1 from public.housing_type_map m join public.housing_type_std s on s.name = m.std_type
+                                        where m.source_table = 'announcements' and m.source = a.source and m.housing_type = a.housing_type and not s.is_housing))
          and not exists (select 1 from public.announcement_complexes ac where ac.announcement_id = y.aid and ac.complex_id = ca.complex_id)) z
     where x is not null order by 1 limit 2000);
   if cardinality(ids) = 0 then r := jsonb_build_object('ids', 0);
