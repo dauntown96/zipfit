@@ -152,6 +152,12 @@ const STALE_DATE_FN = () => {
 }
 
 const consoleErrors = []
+// 🔵 2026-12-16(우편함 「1216 코드·운영 — 건강 화면 점검: 카카오맵 SDK 요청 응답을 결과 파일에 한 줄 …(Ⓑ)」 · 이슈 #1637 · #1646) — 화면의
+//    「카카오맵 SDK 로드 실패 (10초 초과)」는 느림(200ms×50 기다림)에도 요청 실패(onerror)에도 같은 글자라 결과 파일로 가를 수 없었다.
+//    dapi.kakao.com sdk.js 요청마다 응답(상태 코드) 또는 실패 사유와 걸린 시간을 extra.kakao_sdk 에 남긴다(주소는 경로까지 — 쿼리 뺌 · 처음 10건).
+const kakaoSdk = []
+const KAKAO_SDK_RE = /^https?:\/\/dapi\.kakao\.com\/v2\/maps\/sdk\.js/
+const KAKAO_SDK_FAIL_RE = /카카오맵 SDK 로드 실패/
 const browser = await chromium.launch()
 // 🔵 2026-11-22(우편함 「표시층 — 화면 점검 가볍게」 1 · 백로그 「화면 점검 회차마다 DB 가용 메모리가 500~900MB 떨어진다」) —
 //    목록 RPC(get_announcements_deduped)는 한 실행에 운영에서 한 번(인자·쪽마다)만 받는다. 측정용 첫 열기(아래 page)는 종전 그대로 운영을 부르고,
@@ -229,6 +235,9 @@ try {
     p.on('request', r => { inflight.set(r, { t: Date.now(), u: r.url().replace(/\?.*$/, '').slice(0, 120) }) })
     p.on('requestfinished', r => { inflight.delete(r) })
     p.on('requestfailed', r => { inflight.delete(r) })
+    p.on('request', r => { if (KAKAO_SDK_RE.test(r.url()) && kakaoSdk.length < 10) { r._zfK = { url: r.url().replace(/\?.*$/, ''), page: p.url().replace(/\?.*$/, '').slice(0, 80), t0: Date.now(), status: null, failure: null, ms: null }; kakaoSdk.push(r._zfK) } })
+    p.on('requestfinished', async r => { const k = r._zfK; if (!k) return; k.ms = Date.now() - k.t0; try { const res = await r.response(); k.status = res ? res.status() : null } catch (_) {} })
+    p.on('requestfailed', r => { const k = r._zfK; if (!k) return; k.ms = Date.now() - k.t0; k.failure = (r.failure() && r.failure().errorText) || 'failed' })
     p.on('response', r => { try { if (r.request().isNavigationRequest() && r.frame() === p.mainFrame()) docSeen = { status: r.status(), ctype: r.headers()['content-type'] || null } } catch (_) {} })
     p.on('request', r => { if (/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) listReq.sent++ })
     p.on('requestfailed', r => { if (/\/rest\/v1\/rpc\/get_announcements_deduped/.test(r.url())) listReq.failed.push(String((r.failure() || {}).errorText || '?').slice(0, 60)) })
@@ -2056,7 +2065,21 @@ console.log('목록 RPC 셈', JSON.stringify(extra.list_rpc))
 extra.console_errors = consoleErrors
 // 🔵 2026-12-01(서른일곱째 4) — 「경로 느림」(runner ⚠️)으로 가른 실행은 목록을 못 받은 화면이라 콘솔 오류도 그 증상이다(목록 요청 실패 · 「필터 초기화 실패」) — ⏭ 재지 못함.
 if (extra.blind_reason === 'path_slow') add('console', '콘솔 오류(카카오맵 제외)', 'skip', `경로 느림 실행 — 재지 못함(오류 ${consoleErrors.length}줄은 결과 파일 console_errors)`, '0')
-else add('console', '콘솔 오류(카카오맵 제외)', consoleErrors.length === 0 ? 'pass' : 'fail', consoleErrors.length ? `${consoleErrors.length}: ${consoleErrors.slice(0, 2).join(' / ')}` : 0, '0')
+// 🔵 2026-12-16(Ⓑ) — 콘솔 오류가 화면의 「카카오맵 SDK 로드 실패」 줄뿐이면 ⚠️ 경고(지도만 빠진다 · 바깥 SDK 축) — 다른 줄이 하나라도 끼면 종전대로 ❌.
+//    줄을 아예 빼지 않는다(진짜 지도 고장을 놓친다) · SDK 요청 응답·실패는 아래 kakao_sdk 한 줄과 결과 파일 extra.kakao_sdk 로 본다.
+const sdkOnly = consoleErrors.length > 0 && consoleErrors.every(x => KAKAO_SDK_FAIL_RE.test(x))
+extra.kakao_sdk = kakaoSdk.map(k => ({ url: k.url, page: k.page, status: k.status, failure: k.failure, ms: k.ms == null ? null : k.ms, pending: k.ms == null }))
+extra.console_sdk_only = sdkOnly
+if (extra.blind_reason === 'path_slow') add('console', '콘솔 오류(카카오맵 제외)', 'skip', `경로 느림 실행 — 재지 못함(오류 ${consoleErrors.length}줄은 결과 파일 console_errors)`, '0')
+else add('console', '콘솔 오류(카카오맵 제외)', consoleErrors.length === 0 ? 'pass' : sdkOnly ? 'warn' : 'fail',
+  consoleErrors.length ? `${consoleErrors.length}${sdkOnly ? '(카카오맵 SDK 로드 실패 줄뿐 — 지도 축)' : ''}: ${consoleErrors.slice(0, 2).join(' / ')}` : 0,
+  '0 — 「카카오맵 SDK 로드 실패」 줄뿐이면 ⚠️ 경고(아래 SDK 요청 줄) · 다른 줄이 끼면 ❌')
+{
+  const fmt = k => `${k.status != null ? k.status : (k.failure || (k.ms == null ? '응답 없음(점검 끝까지)' : '?'))} · ${k.ms == null ? '-' : k.ms + 'ms'}`
+  add('kakao_sdk', '카카오맵 SDK 요청(dapi.kakao.com sdk.js) — 상태 코드 또는 실패 사유 · 걸린 시간(기록)', 'info',
+    kakaoSdk.length ? `${kakaoSdk.length}건: ${kakaoSdk.slice(0, 4).map(fmt).join(' / ')}` : '요청 0건',
+    '기록만 — 콘솔 「SDK 로드 실패」가 느림인지 요청 실패인지 가르는 근거(extra.kakao_sdk)')
+}
 
 // ⑫ 실행 요약 DB 한 줄(2026-10-18 · 우편함 「코드·운영 — 게이트 재는 장치」 ① · 런칭 게이트 G1 화면) — 운영 점검과 같은 길
 //    public.ops_health_record(jsonb)에 kind='screen' 으로 넘긴다: 실행 요약 1행은 ops_health_runs, 경고·실패 항목은 ops_health_findings(30일).
