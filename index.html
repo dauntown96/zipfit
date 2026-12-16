@@ -171,6 +171,10 @@ html[data-ui="d3"] body.theme-dark .chip-group > .chip:not(.sel){background:var(
 .chip-row{display:flex;flex-wrap:wrap;align-items:center}
 .chip-row>*{white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
 .chip-row>:empty{display:none}
+/* 🔵 2026-12-16 작은 판 3건 ① — 「외 N개 단지」 칩을 눌러 펼친 단지 이름(칩 줄 아래 한 줄 · 토큰만) */
+.chip-row>.zf-cx-names{flex-basis:100%;white-space:normal;overflow:visible;display:flex;flex-wrap:wrap;gap:4px 6px;font-size:var(--t-xs);color:var(--ink-2,#555);margin-top:2px}
+.chip-row>.zf-cx-names[hidden]{display:none}
+.zf-cx-n{padding:2px 8px;border-radius:var(--r-pill);background:var(--surface-2,#f1f1ec);color:var(--ink,#222)}
 /* 범위 입력 */
 .range-row{display:flex;align-items:center;gap:8px}
 .range-row input{flex:1}
@@ -452,6 +456,7 @@ body.theme-dark .extras-missing-note{color:#d8c48a;background:#2a2721;border-col
 .zf-rdiff .zf-rd-note,.zf-rdiff .zf-rd-legend,.zf-rdiff .zf-rd-side{margin:0;font-size:calc(12px*var(--fs,1));line-height:1.6;color:var(--ink-3,#5a616b)}
 .zf-rdiff .zf-rd-sec{margin:6px 0 0;font-size:calc(13px*var(--fs,1));font-weight:700;color:var(--ink,#15171b)}
 .zf-rdiff .zf-rd-item{border-top:1px solid var(--line,#e2e3e6);padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.zf-rdiff .zf-rd-dep{margin:0;font-size:calc(13px*var(--fs,1));line-height:1.75;overflow-wrap:anywhere;color:var(--ink,#15171b)}   /* 작은 판 3건 ② 계약금 줄 */
 .zf-rdiff .zf-rd-inl{margin:0;font-size:calc(13px*var(--fs,1));line-height:1.75;overflow-wrap:anywhere;color:var(--ink,#15171b)}
 .zf-rdiff del{text-decoration:line-through;color:var(--ink-3,#5a616b);background:var(--surface-2,#eeece6)}
 .zf-rdiff ins{text-decoration:none;font-weight:700;color:var(--ink,#15171b);background:#fff1b8;box-shadow:inset 0 -2px 0 #c99a00}
@@ -5011,6 +5016,45 @@ function zfBuildingLabel(buildingName, blockCount){
   const blocks = Number(blockCount) || 1;
   return escapeHtml(name) + (blocks >= 2 ? ` 외 ${blocks - 1}개 단지` : '');
 }
+// 🔵 2026-12-16(우편함 「표시층 — 작은 판 3건」 ① · 다운님 승인 12-15 14:57 · 💡 3ea8…dec5c) — 「🏢 ○○ 외 N개 단지」 칩을 누르면 단지 이름을 칩 줄 아래에 펼친다.
+//    재료 = 상세가 이미 받는 get_announcement_sites — 단지 모양이면 site_label · 블록 모양이면 블록 id 세대 행 building_name 이 하나일 때 그 이름(zfBlockSiteNames) ·
+//    이름이 없는 블록은 원문 주소(precise_address) 그대로. 새 RPC·새 칸 0 · 요청은 누를 때만(공고마다 한 번 · 실패는 담지 않음). 단지가 하나인 카드는 종전 칩 그대로.
+function zfBuildingChipHtml(buildingName, count, aid){
+  const label = zfBuildingLabel(buildingName, count);
+  if(!(Number(count) >= 2) || !aid) return `<span class="chip" style="cursor:default;padding:4px 10px;font-size:var(--t-xs)">🏢 ${label}</span>`;
+  return `<span class="chip zf-cx-chip" role="button" tabindex="0" aria-expanded="false" data-cx-for="${zfAttr(aid)}" onclick="zfCxToggle(this,event)" onkeydown="if(event.key==='Enter'||event.key===' '){zfCxToggle(this,event)}" style="cursor:pointer;padding:4px 10px;font-size:var(--t-xs)">🏢 ${label} <span aria-hidden="true">▾</span></span>`;
+}
+const zfCxCache = new Map();
+function zfComplexNames(aid){
+  if(zfCxCache.has(aid)) return zfCxCache.get(aid);
+  const p = fetch(`${SUPABASE_URL}/rest/v1/rpc/get_announcement_sites`, {
+    method: 'POST', headers: { ...zfAnonHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_announcement_id: aid })
+  }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(rows => {
+    if(!Array.isArray(rows)) return Promise.reject('형식');
+    const uniq = a => [...new Set(a.map(x => String(x || '').trim()).filter(Boolean))];
+    if(rows.some(b => b && b.site_label)) return uniq(rows.map(b => b && b.site_label));
+    const ids = [...new Set(rows.map(b => b && b.announcement_id).filter(Boolean))];
+    return (ids.length ? zfBlockSiteNames(ids) : Promise.resolve(null)).then(m => uniq(rows.map(b => (m && m.get(b.announcement_id)) || (b && b.precise_address))));
+  });
+  zfCxCache.set(aid, p);
+  p.catch(() => zfCxCache.delete(aid));
+  return p;
+}
+function zfCxToggle(el, ev){
+  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+  const row = el.closest('.chip-row'); if(!row) return;
+  const aid = el.getAttribute('data-cx-for') || '';
+  let box = row.querySelector(':scope > .zf-cx-names');
+  if(box){ const open = box.hidden; box.hidden = !open; el.setAttribute('aria-expanded', String(open)); return; }
+  box = document.createElement('div');
+  box.className = 'zf-cx-names';
+  box.textContent = '단지 이름을 불러오는 중…';
+  row.appendChild(box);
+  el.setAttribute('aria-expanded', 'true');
+  zfComplexNames(aid).then(names => {
+    box.innerHTML = names.length ? names.map(x => `<span class="zf-cx-n">${escapeHtml(x)}</span>`).join('') : '단지 이름이 원문에 없어요';
+  }).catch(() => { box.remove(); el.setAttribute('aria-expanded', 'false'); const t = document.createElement('div'); t.className = 'zf-cx-names'; t.textContent = '단지 이름을 불러오지 못했어요. 다시 눌러 주세요.'; row.appendChild(t); setTimeout(() => t.remove(), 4000); });
+}
 
 function zfRouteSearchText(n){
   if(!zfSide.routesReady) return [];
@@ -7359,7 +7403,7 @@ function zfNoticeCardHtml(n, idx){
       <p class="haddr">${zfCoverPlace(n['region_names'], zfComplexCount(n), n['sido_nm'], n['sigungu_nm'], n['지역'], n['announcement_id'])} · ${zfTypeHtml(n['source'], n['공급유형'], n['공고명']||n['name'])}</p>${zfOrgSupplyHtml(n['공고명']||n['name'])}${isCancelRow ? '' : zfWaveSlotHtml(n['announcement_id'])}
       <div class="chip-row" style="margin:8px 0;gap:5px">${isCancelRow ? cancelRowChip() : `
         ${hasCancel?cancelNoticeBadge(n['공고명']||'', n['apply_end']):''}
-        ${n['building_name']?`<span class="chip" style="cursor:default;padding:4px 10px;font-size:var(--t-xs)">🏢 ${zfBuildingLabel(n['building_name'], zfComplexCount(n))}</span>`:''}
+        ${n['building_name']?zfBuildingChipHtml(n['building_name'], zfComplexCount(n), n['announcement_id']):''}
         ${isAmended?'<span class="chip sel zf-chip-warn" style="cursor:default;padding:4px 10px;font-size:var(--t-xs);background:#7B5EA7;border-color:#7B5EA7">🔄 정정</span>':''}
         ${zfRecheckChip(n['recheck_pending'])}
         ${isNew?'<span class="chip sel zf-chip-new" style="cursor:default;padding:4px 10px;font-size:var(--t-xs);background:#D85A30;border-color:#D85A30">🆕 NEW</span>':''}
@@ -8009,6 +8053,10 @@ updateSaveBadge();
 
 // ===== 인사이트 탭 =====
 let insightLoaded = false;
+// 🔵 2026-12-16(우편함 「표시층 — 작은 판 3건」 ③ · 💡 4088…2439) — 재고 절 「출처 … 기준」의 달을 손으로 적지 않고 rental_housing_stats.source_updated_at(가장 늦은 날)에서 읽는다.
+//    못 읽으면 달 없이 「출처: 공공데이터포털」만(옛 상수로 되돌아가지 않는다).
+let zfStatsBasis = '';
+function zfStatsSrcLine(){ return '출처: 공공데이터포털' + (/^\d{4}-\d{2}/.test(zfStatsBasis) ? ` (${zfStatsBasis.slice(0, 4)}.${zfStatsBasis.slice(5, 7)} 기준)` : ''); }
 
 async function loadInsightData(){
   const wrap = document.getElementById('insightContent');
@@ -8018,12 +8066,15 @@ async function loadInsightData(){
   try{
     // 🔵 2026-10-08(숫자가 말하는 「지금」) — 같은 게시물 공고문(zfLoadPostNotices)이 온 뒤에 센다. 공고 탭·매칭 탭이 그렇게 하므로
     //    여기만 먼저 세면 「지금 열린 공고」 수가 탭마다 갈린다(isHiddenAsClosed 가 붙은 공고문 상태를 본다). 실패해도 약속은 풀린다.
-    const [rows, , statsRes] = await Promise.all([
+    const [rows, , statsRes, basisRows] = await Promise.all([
       zfFetchAllNoticeRows(),
       Promise.all([zfLoadPostNotices(), zfLoadRoutes()]),   // 🔴 2026-10-15 — 창 사이 카드 상태(zfRouteGap)도 같은 정의로 센다
       fetch(`${SUPABASE_URL}/rest/v1/rpc/get_rental_stats_summary`,
-        {method:'POST', headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'}, body:'{}'}).catch(()=>null)
+        {method:'POST', headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'}, body:'{}'}).catch(()=>null),
+      fetch(`${SUPABASE_URL}/rest/v1/rental_housing_stats?select=source_updated_at&source_updated_at=not.is.null&order=source_updated_at.desc&limit=1`, { headers: zfAnonHeaders() })
+        .then(r => r.ok ? r.json() : null).catch(() => null)
     ]);
+    zfStatsBasis = Array.isArray(basisRows) && basisRows[0] ? String(basisRows[0].source_updated_at || '') : '';
     if(!Array.isArray(rows)) throw new Error('응답 형식 오류');
     let statsRows = null;
     try{
@@ -8216,7 +8267,7 @@ function renderInsight(rows, wrap, statsRows){
               </div>
             </div>`).join('')}
         </div>
-        <p style="font-size:var(--t-xs);color:var(--ink-3);margin:10px 0 0;text-align:right">출처: 공공데이터포털 (2026.05 기준)</p>
+        <p style="font-size:var(--t-xs);color:var(--ink-3);margin:10px 0 0;text-align:right">${zfStatsSrcLine()}</p>
       </div>`;
 
       // === 섹션 B: 유형별 실거주 임대 조건 (RPC 집계값 직접 사용) ===
@@ -8245,7 +8296,7 @@ function renderInsight(rows, wrap, statsRows){
               </div>
             </div>`).join('')}
         </div>
-        <p style="font-size:var(--t-xs);color:var(--ink-3);margin:10px 0 0;text-align:right">출처: 공공데이터포털 (2026.05 기준)</p>
+        <p style="font-size:var(--t-xs);color:var(--ink-3);margin:10px 0 0;text-align:right">${zfStatsSrcLine()}</p>
       </div>`;
 
       return `<div style="margin:8px 0 4px">
@@ -13159,21 +13210,29 @@ async function zfRoundDiffLoad(wrap, annId, earlier){
   const body = wrap.querySelector('.zf-rd-body');
   const fail = () => { body.innerHTML = '<p class="zf-rd-note">지난 회차와 견주지 못했어요. 잠시 뒤 다시 펼쳐 주세요.</p>'; delete wrap.dataset.loaded; };
   const ids = [annId, ...earlier];
-  let rows, anns;
+  let rows, anns, depRows = null;
   try{
     const inl = ids.map(x => `"${x.replace(/"/g, '')}"`).join(',');
-    const [r1, r2] = await Promise.all([
+    const [r1, r2, r3] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=announcement_id,category,seq,source_file,source_page,content_raw&announcement_id=in.(${encodeURIComponent(inl)})&order=id`, { headers: zfAnonHeaders() }),
-      fetch(`${SUPABASE_URL}/rest/v1/announcements?select=announcement_id,announcement_date,first_announcement_date,is_revised&announcement_id=in.(${encodeURIComponent(inl)})`, { headers: zfAnonHeaders() })
+      fetch(`${SUPABASE_URL}/rest/v1/announcements?select=announcement_id,announcement_date,first_announcement_date,is_revised&announcement_id=in.(${encodeURIComponent(inl)})`, { headers: zfAnonHeaders() }),
+      // 🔵 2026-12-16(작은 판 3건 ② · 💡 40c8…b9c3) — 두 회차 세대 행의 원문 계약금(extracted_facts.계약금)도 함께 받는다(펼칠 때 1 · 실패하면 줄 없이)
+      zfGetAll(`housing_units?select=announcement_id,dep:extracted_facts->${encodeURIComponent('계약금')}&announcement_id=in.(${encodeURIComponent(inl)})`, { order: 'id', headers: zfAnonHeaders() }).catch(() => null)
     ]);
     if(!r1.ok) return fail();
-    rows = await r1.json(); anns = r2.ok ? await r2.json() : [];
+    rows = await r1.json(); anns = r2.ok ? await r2.json() : []; depRows = Array.isArray(r3) ? r3 : null;
   }catch(e){ return fail(); }
   const dateOf = x => { const a = (anns || []).find(y => y && y.announcement_id === x); return a ? zfNoticeDate(a) : ''; };   // 회차 날짜 규칙 그대로(정정이면 최초 공고일)
   const e = earlier.slice().sort((x, y) => String(dateOf(y)).localeCompare(String(dateOf(x))) || y.localeCompare(x))[0];   // 앞 회차가 둘이면 가장 가까운 회차
   const pick = aid => { const m = {}; (rows || []).forEach(p => { if(!p || p.announcement_id !== aid) return; const c = String(p.category || ''); if(!c || c.startsWith('⚠️')) return; (m[c] = m[c] || []).push(p); }); return m; };
   const E = pick(e), L = pick(annId);
-  if(!Object.keys(E).length || !Object.keys(L).length){ body.innerHTML = '<p class="zf-rd-note">두 회차 중 한쪽의 정책 안내가 아직 정리되지 않아 견줄 수 없어요.</p>'; return; }
+  // 🔵 2026-12-16(작은 판 3건 ② · 다운님 승인 12-15 14:57) — 계약금 줄: 두 회차 모두 원문 계약금 값이 있고 보이는 값(하나면 그 값 · 여럿이면 가장 작은~가장 큰)이 다를 때만.
+  //    값은 원문 그대로(원 단위 · 반올림 0) · 같거나 한쪽이 비면 줄 없음.
+  const depVals = aid => { const v = new Set(); (depRows || []).forEach(u => { if(u && u.announcement_id === aid && Array.isArray(u.dep)) u.dep.forEach(x => { const n = Number(x && x.value); if(Number.isFinite(n) && n > 0) v.add(n); }); }); return [...v].sort((a, b) => a - b); };
+  const depTxt = a => (a.length === 1 ? a[0].toLocaleString('ko-KR') : `${a[0].toLocaleString('ko-KR')}~${a[a.length - 1].toLocaleString('ko-KR')}`) + '원';
+  const dE = depVals(e), dL = depVals(annId);
+  const depHtml = dE.length && dL.length && depTxt(dE) !== depTxt(dL) ? `<p class="zf-rd-dep"><b>계약금</b> <del>${depTxt(dE)}</del> → <ins>${depTxt(dL)}</ins></p>` : '';
+  if(!Object.keys(E).length || !Object.keys(L).length){ body.innerHTML = depHtml + '<p class="zf-rd-note">두 회차 중 한쪽의 정책 안내가 아직 정리되지 않아 견줄 수 없어요.</p>'; return; }
   await new Promise(r => setTimeout(r, 0));   // 펼침 그림이 먼저 보이게
   let res;
   try{ res = zfRdClassify(E, L); }catch(err){ console.error('ZipFit 회차 비교 실패:', err); return fail(); }
@@ -13181,7 +13240,7 @@ async function zfRoundDiffLoad(wrap, annId, earlier){
   const small = by('small'), big = by('big'), chk = by('check'), num = by('num'), total = small.length + big.length + chk.length + num.length;
   const d = dateOf(e), dTxt = /^\d{4}-\d{2}-\d{2}/.test(d) ? `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일 공고` : '지난 회차 공고';
   const sumEl = wrap.querySelector('summary'); if(sumEl) sumEl.textContent = `🕘 지난 회차와 달라진 곳 · ${dTxt}와 비교 (${total})`;
-  if(!total){ body.innerHTML = `<p class="zf-rd-note">${escapeHtml(dTxt)}와 견줘 글이 달라진 칸이 없어요(띄어쓰기·기호만 다르거나 한쪽 글이 다른 쪽에 통째로 들어 있는 칸은 세지 않아요). <span class="zf-ai-tag">AI 정리</span></p>`; return; }
+  if(!total){ body.innerHTML = depHtml + `<p class="zf-rd-note">${escapeHtml(dTxt)}와 견줘 글이 달라진 칸이 없어요(띄어쓰기·기호만 다르거나 한쪽 글이 다른 쪽에 통째로 들어 있는 칸은 세지 않아요). <span class="zf-ai-tag">AI 정리</span></p>`; return; }
   const legend = '<p class="zf-rd-legend"><del>지난 회차</del> → <ins>이번 공고</ins></p>';
   const sideBySide = (c) => `<div class="zf-rd-pair"><div><p class="zf-rd-side">지난 회차</p><div class="zf-rd-raw">${escapeHtml(zfRdRowsText(E[c]))}</div></div><div><p class="zf-rd-side">이번 공고</p><div class="zf-rd-raw">${escapeHtml(zfRdRowsText(L[c]))}</div></div></div>`;
   const tblHtml = x => {
@@ -13194,7 +13253,7 @@ async function zfRoundDiffLoad(wrap, annId, earlier){
   };
   const names = arr => arr.map(x => `<span class="zf-rd-chip">${escapeHtml(x.c)}</span>`).join('');
   body.innerHTML =
-    `<div class="zf-rd-head"><p class="zf-rd-ttl">지난 회차와 글이 달라진 칸 ${total}</p><span class="zf-ai-tag">AI 정리</span></div>` +
+    `<div class="zf-rd-head"><p class="zf-rd-ttl">지난 회차와 글이 달라진 칸 ${total}</p><span class="zf-ai-tag">AI 정리</span></div>` + depHtml +
     `<p class="zf-rd-sum">조금 바뀜 ${small.length} · 많이 바뀜 ${big.length} · 원문 확인 필요 ${chk.length} · 날짜·숫자만 ${num.length}</p>` +
     `<p class="zf-rd-note">${escapeHtml(dTxt)}와 칸(정책 안내 제목)끼리 견줬어요. 띄어쓰기·글머리 기호만 다르거나 한쪽 글이 다른 쪽에 통째로 들어 있는 칸, 다른 칸으로 옮겨 간 글은 세지 않아요. 글은 공고문 그대로예요.</p>` +
     (small.length ? `<p class="zf-rd-sec">조금 바뀐 칸 — 바뀐 글자만</p>${legend}` + small.map(x => `<div class="zf-rd-item"><p class="zf-rd-cat">${escapeHtml(x.c)}</p><p class="zf-rd-inl">${zfRdInlineHtml(x.c, zfRdRowsText(zfRdCatRows(x.c, E[x.c])), zfRdRowsText(zfRdCatRows(x.c, L[x.c])))}</p></div>`).join('') : '') +
@@ -15430,7 +15489,7 @@ function renderMatchResults(rows){
       <p class="haddr">${zfCoverPlace(n.region_names, zfComplexCount(n), n.sido_nm, n.sigungu_nm, n.region, n.announcement_id)} · ${zfTypeHtml(n.source, n.housing_type, n.title)}</p>${zfOrgSupplyHtml(n.title)}
       <div class="chip-row" style="margin:8px 0;gap:5px">
         ${hasCancel?cancelNoticeBadge(n.title||'', n.apply_end):''}
-        ${n.building_name?`<span class="chip" style="cursor:default;padding:4px 10px;font-size:var(--t-xs)">🏢 ${zfBuildingLabel(n.building_name, zfComplexCount(n))}</span>`:''}
+        ${n.building_name?zfBuildingChipHtml(n.building_name, zfComplexCount(n), n.announcement_id):''}
         ${isAmended?'<span class="chip sel zf-chip-warn" style="cursor:default;padding:4px 10px;font-size:var(--t-xs);background:#7B5EA7;border-color:#7B5EA7">🔄 정정</span>':''}
         ${zfRecheckChip(n.recheck_pending)}
         ${isNew?'<span class="chip sel zf-chip-new" style="cursor:default;padding:4px 10px;font-size:var(--t-xs);background:#D85A30;border-color:#D85A30">🆕 NEW</span>':''}
