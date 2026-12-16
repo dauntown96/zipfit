@@ -304,7 +304,7 @@ details.pol-item>.policy-content{padding:0 12px 10px}
 body.theme-dark .pol-xref{color:#9aa0aa}
 body.theme-dark .pol-xref-btn{background:#1f2229;border-color:#3a3e48;color:var(--ink-2)}
 .pol-site.pol-common{background:#F1F1EC;color:#5F5F57}
-.zf-site-pick{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;align-items:center;margin:2px 0 8px;padding-bottom:2px}
+.zf-site-pick{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;-webkit-overflow-scrolling:touch;align-items:center;margin:2px 0 8px;padding-bottom:2px}
 .zf-site-pick-label{flex:0 0 auto;font-size:var(--t-xs);font-weight:600;color:#666}
 .zf-site-chip{flex:0 0 auto;border:1px solid #D6DEEF;background:#EEF2FA;color:#3D5A99;border-radius:var(--r-s);padding:3px 10px;font-size:var(--t-xs);font-weight:600;cursor:pointer;font-family:inherit}
 .zf-site-chip.on{background:#3D5A99;color:#fff;border-color:#3D5A99}
@@ -12776,8 +12776,12 @@ function zfCv2Plan(u, info){
   const dl = !inc && !dec ? zfCv2Dirless(n) : [];
   const fromF = o => o && o['보증금'] != null ? { L: null, B: Number(o['보증금']), R: o['월임대료'] != null ? Number(o['월임대료']) : null } : null;
   const f = u.f || {};
-  const srcOf = { up: fromF(f['증액']) || (inc && (inc.L != null || inc.B != null) ? inc : null) || (dl[0] && dl[0].B >= u.d ? dl[0] : null),
-                  down: fromF(f['감액']) || (dec && (dec.L != null || dec.B != null) ? dec : null) || (dl[0] && dl[0].B < u.d ? dl[0] : null) };
+  // 🔵 2026-12-16(우편함 「1216 표시층 — 원문 서로 다른 값 표식 착수」 덧붙임 ① · 백로그 4388…3a72) — 방향 없는 짝은 첫 짝만 보지 않고 방향마다 맞는 첫 짝을 고른다.
+  //    「한도액 (+)L / (-)L; 최대전환 시 (+) 보증금 B·월 R / (-) 보증금 B·월 R」(양산 21678·21679)은 (+)·(-) 구간이 금액 하나라 비고, 짝 둘 중 첫 짝(올림)만 보아 내림이 빠졌다.
+  //    짝이 하나인 꼴은 종전과 같다(첫 짝 = 맞는 첫 짝). 점검 사본 rent-arith.mjs monthCheck 는 짝마다 방향을 따로 정해 이미 같은 규칙이다.
+  const dlUp = dl.find(x => x.B >= u.d), dlDown = dl.find(x => x.B < u.d);
+  const srcOf = { up: fromF(f['증액']) || (inc && (inc.L != null || inc.B != null) ? inc : null) || dlUp || null,
+                  down: fromF(f['감액']) || (dec && (dec.L != null || dec.B != null) ? dec : null) || dlDown || null };
   return ['up', 'down'].map(dir => {
     const s = srcOf[dir]; if(!s) return null;
     const rate = info[dir];
