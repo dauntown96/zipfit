@@ -8627,6 +8627,28 @@ function zfDiagNeed(r, id, msg){
   }
   if(el){ el.setAttribute('aria-invalid', 'true'); const off = () => { el.removeAttribute('aria-invalid'); el.removeEventListener('change', off); el.removeEventListener('input', off); }; el.addEventListener('change', off); el.addEventListener('input', off); try{ el.focus({ preventScroll: false }); }catch(e){} }
 }
+// 🔵 2026-12-16(우편함 「1216 표시층 — 자격진단 「다음 질문」 필수칸 확인」 · 백로그 4388…819a) — 필수칸 규칙을 질문별로 한 곳에 둔다.
+//    diagnose()(끝에서 한꺼번에)와 노선 「다음 질문」(그 질문에서 바로)이 같은 함수를 부른다 — 규칙 중복 0.
+//    질문 순서 = ZF3_REC_ST(0 나이 · 1 혼인 · 2 자녀·가구). 3~5(소득 · 자산·차 · 집·통장)는 「모름」으로 넘어간다(막지 않는다).
+//    돌려주는 값: null = 통과 · [칸 id, 문구] = 그 칸이 빠졌거나 어긋남.
+const ZF_DIAG_NEED_STEPS = 3;
+function zfDiagStepNeed(step){
+  if(step === 0){
+    const raw = parseInt(document.getElementById('birthYear')?.value) || 0, nowYear = new Date().getFullYear();
+    // 사람이 살아 있을 수 있는 범위 밖이면 미입력으로 본다(오타를 판정 근거로 쓰지 않는다).
+    if(!(raw >= nowYear - 120 && raw <= nowYear)) return ['birthYear', raw ? '출생연도를 다시 확인해 주세요' : '출생연도를 넣어 주세요'];
+  }
+  if(step === 1 && !document.getElementById('marital').value) return ['marital', '혼인 상태를 선택해 주세요'];
+  if(step === 2){
+    const membersRaw = parseInt(document.getElementById('members').value) || 0;
+    if(!membersRaw) return ['members', '가구원 수를 선택해 주세요'];
+    // 🔵 2026-12-14(사이트 점검 높음 2) — 가구원 수는 본인과 자녀를 함께 센다. 자녀 수 + 1(본인)보다 적으면 판정이 그 적은 인원 기준이 되므로 멈춘다.
+    //    자녀 「3명 이상」은 3으로 센다 · 배우자는 혼인 상태로 단정하지 않아 더하지 않는다(가장 느슨한 하한만).
+    const { children } = zfDiagMoneyInputs();
+    if(membersRaw < children + 1) return ['members', `가구원 수가 자녀 수보다 적어요 — 본인과 자녀 ${children}명을 함께 세면 ${children + 1}인 이상이에요`];
+  }
+  return null;
+}
 async function diagnose(){
   const marital=document.getElementById('marital').value;
   const { children, members, dualInput, dualApplied, birthInput, birthTierApplied, income } = zfDiagMoneyInputs();
@@ -8647,16 +8669,12 @@ async function diagnose(){
   // 사람이 살아 있을 수 있는 범위 밖이면 미입력으로 본다(오타를 판정 근거로 쓰지 않는다).
   const birthYear=(birthYearRaw>=nowYear-120 && birthYearRaw<=nowYear) ? birthYearRaw : 0;
   const r=document.getElementById('diag-result');
+  delete r.dataset.zfStepNeed;   // 🔵 2026-12-16 — 이제부터 이 칸은 진단 결과다(「다음 질문」이 걷지 않게)
   r.classList.remove('hidden'); r.innerHTML='<div class="rbox warn"><p class="rtitle">⏳ 자격 기준을 확인하는 중...</p></div>';
 
   // 🔵 2026-12-14(실사용 7회차 · 다운님 12-11 11:32) — 필수 셋 = 나이 · 혼인 · 가구원 수. 빠지면 진단하지 않고 그 칸으로 데려간다(zfDiagNeed).
-  if(!birthYear) return zfDiagNeed(r, 'birthYear', birthYearRaw ? '출생연도를 다시 확인해 주세요' : '출생연도를 넣어 주세요');
-  if(!marital) return zfDiagNeed(r, 'marital', '혼인 상태를 선택해 주세요');
-  const membersRaw=parseInt(document.getElementById('members').value)||0;
-  if(!membersRaw) return zfDiagNeed(r, 'members', '가구원 수를 선택해 주세요');
-  // 🔵 2026-12-14(사이트 점검 높음 2) — 가구원 수는 본인과 자녀를 함께 센다. 자녀 수 + 1(본인)보다 적으면 판정이 그 적은 인원 기준이 되므로 멈춘다.
-  //    자녀 「3명 이상」은 3으로 센다 · 배우자는 혼인 상태로 단정하지 않아 더하지 않는다(가장 느슨한 하한만).
-  if(membersRaw < children + 1) return zfDiagNeed(r, 'members', `가구원 수가 자녀 수보다 적어요 — 본인과 자녀 ${children}명을 함께 세면 ${children + 1}인 이상이에요`);
+  //    규칙은 질문별 확인 함수 zfDiagStepNeed 한 곳 — 노선 「다음 질문」도 같은 함수를 부른다(2026-12-16).
+  for(let st = 0; st < ZF_DIAG_NEED_STEPS; st++){ const nd = zfDiagStepNeed(st); if(nd) return zfDiagNeed(r, nd[0], nd[1]); }
   if(owned==='yes'){r.innerHTML='<div class="rbox err"><p class="rtitle">❌ 신청 불가 — 주택 소유자</p><p class="rdesc">세대구성원 전원이 무주택이어야 신청 가능합니다. 주택 처분 후 무주택 기간을 확인해주세요.</p></div>';return;}
 
   // 🔴 소득 문구는 판정이 끝난 뒤 자산·자동차 문구와 같은 방식으로 만든다(아래 incomeMsg).
@@ -18395,7 +18413,18 @@ function zf3RecInit(){
   nav.innerHTML = '<button type="button" class="btn btn-sec" data-act="prev">← 이전</button><button type="button" class="btn btn-primary" data-act="next">다음 질문 →</button>';
   const go = pn.querySelector('button[onclick="diagnose()"]');
   if(go) go.before(nav); else pn.appendChild(nav);
-  nav.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if(!b) return; zf3RecGo(zf3RecI + (b.dataset.act === 'next' ? 1 : -1), true); });
+  nav.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if(!b) return;
+    // 🔵 2026-12-16 — 「다음 질문」은 그 질문의 필수칸(나이 · 혼인 · 자녀·가구)을 바로 확인한다(zfDiagStepNeed — diagnose()와 같은 규칙).
+    //    빠지면 넘어가지 않고 질문 바로 아래 #diag-result 에 경고(앞 결과를 덮어씀) · 통과하면 이 확인이 띄운 경고만 걷는다. 「이전」은 확인하지 않는다.
+    const r = document.getElementById('diag-result');
+    if(b.dataset.act === 'next'){
+      const nd = zfDiagStepNeed(zf3RecI);
+      if(nd && r){ zfDiagNeed(r, nd[0], nd[1]); r.dataset.zfStepNeed = '1'; return; }
+    }
+    if(r && r.dataset.zfStepNeed === '1'){ delete r.dataset.zfStepNeed; r.innerHTML = ''; r.classList.add('hidden'); }
+    zf3RecGo(zf3RecI + (b.dataset.act === 'next' ? 1 : -1), true);
+  });
   const bar = document.createElement('div');
   bar.className = 'zf3-rsaved'; bar.hidden = true;
   bar.innerHTML = '<p>저장한 조건으로 확인한 결과예요</p><button type="button" class="btn btn-sec btn-sm" data-act="edit">조건 고치기</button>';
