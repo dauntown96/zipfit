@@ -61,8 +61,40 @@ distinct_addr_count AS (
     ELSE (SELECT count(DISTINCT addr_core) FROM group_rows WHERE addr_core IS NOT NULL AND addr_core <> '')
   END AS n
 ),
-multi_blocks AS (
+-- 🔴 2026-12-21(코드·운영 — 하남 장기전세 2차 정정 블록 세대 0) — 정정 사슬 안에서는 산물(세대·사진)이 있는 행이 블록이 된다.
+--   아래 multi_default · single_default 는 종전 고르기 그대로이고, 그렇게 고른 행이 MYHOME ∧ 산물 0(housing_units · announcement_extras 둘 다 0)이면
+--   같은 addr_core(NULL 아님) 이고 같은 정정 사슬(before_pblanc_id 를 따라 올라간 조상 ↔ 자손 — chain_anc · pblancId 가 다른 행만) 안의 MYHOME 행 가운데
+--   산물이 있는 행으로 바꾼다
+--   (그 안의 순서는 종전 키 — 정정 전 원공고 뒤로 · created_at 최신 · id 큰 것).
+--   계기: 하남 …21224 — 12-16 13:10 2차 정정 21680_* (before 21662 · 세대 0) 이 12-14 키로 블록이 돼 화면이 「단지 구분 전 전체」를 그렸다.
+--   세대 3 · 사진 10 은 21662_1 · 21662_2 에 있다(분석 산물은 정정 몫 diff 만 옮기고 행은 v13_keep 규칙대로 남는다).
+--   🔴 사슬 밖(지난 회차 · 다른 pblancId 계열) 행으로는 바꾸지 않는다 — 바꿀 후보는 종전 승자의 조상·자손만.
+--   고르는 주소(addr_core)는 그대로라 블록 수 = get_announcements_deduped block_count 규칙 불변 · 종전 승자에 산물이 있으면 결과 불변.
+my_pb AS (
+  SELECT DISTINCT split_part(g.announcement_id, '_', 1) AS pb, NULLIF(g.before_pblanc_id, '') AS parent
+  FROM group_rows g
+  WHERE g.source = 'MYHOME'
+),
+chain_anc AS (
+  WITH RECURSIVE up(pb, anc, depth) AS (
+    SELECT m.pb, m.pb, 0 FROM (SELECT DISTINCT pb FROM my_pb) m
+    UNION
+    SELECT u.pb, p.parent, u.depth + 1
+    FROM up u JOIN my_pb p ON p.pb = u.anc
+    WHERE p.parent IS NOT NULL AND u.depth < 20
+  )
+  SELECT DISTINCT pb, anc FROM up
+),
+has_goods AS (
+  SELECT g.announcement_id,
+    (EXISTS (SELECT 1 FROM housing_units h WHERE h.announcement_id = g.announcement_id)
+     OR EXISTS (SELECT 1 FROM announcement_extras x WHERE x.announcement_id = g.announcement_id)) AS goods
+  FROM group_rows g
+  WHERE g.source = 'MYHOME'
+),
+multi_default AS (
   SELECT DISTINCT ON (g.addr_core)
+    g.addr_core AS k_addr,
     COALESCE(
       (SELECT g2.precise_address FROM group_rows g2
        WHERE g2.addr_core = g.addr_core AND g2.precise_address IS NOT NULL
@@ -102,8 +134,37 @@ multi_blocks AS (
     --   id 는 PK 라 동률이 없고, DESC 는 앞의 created_at DESC 와 방향이 같다.
     g.id DESC
 ),
-single_repr AS (
+multi_blocks AS (
+  SELECT d.precise_address,
+    COALESCE(c.total_units, d.total_units) AS total_units,   -- 바꾼 행 자신의 값(2026-09-17 규칙)
+    COALESCE(c.announcement_id, d.announcement_id) AS announcement_id,
+    COALESCE(c.source, d.source) AS source
+  FROM multi_default d
+  LEFT JOIN LATERAL (
+    SELECT g.total_units, g.announcement_id, g.source
+    FROM group_rows g
+    JOIN has_goods hg ON hg.announcement_id = g.announcement_id AND hg.goods
+    WHERE d.source = 'MYHOME'
+      AND NOT EXISTS (SELECT 1 FROM has_goods dg WHERE dg.announcement_id = d.announcement_id AND dg.goods)
+      AND g.source = 'MYHOME' AND g.addr_core = d.k_addr AND g.announcement_id <> d.announcement_id
+      AND split_part(g.announcement_id, '_', 1) <> split_part(d.announcement_id, '_', 1)   -- 같은 pblancId(다른 시군 분할 행)는 사슬이 아니다
+      AND EXISTS (SELECT 1 FROM chain_anc ca
+                  WHERE (ca.pb = split_part(d.announcement_id, '_', 1) AND ca.anc = split_part(g.announcement_id, '_', 1))
+                     OR (ca.pb = split_part(g.announcement_id, '_', 1) AND ca.anc = split_part(d.announcement_id, '_', 1)))
+    ORDER BY
+      CASE WHEN EXISTS (
+        SELECT 1 FROM group_rows o
+        WHERE o.source = 'MYHOME' AND o.before_pblanc_id = split_part(g.announcement_id, '_', 1)
+          AND split_part(o.announcement_id, '_', 1) <> split_part(g.announcement_id, '_', 1)
+      ) THEN 1 ELSE 0 END,
+      g.created_at DESC, g.id DESC
+    LIMIT 1
+  ) c ON true
+  ORDER BY d.k_addr
+),
+single_default AS (
   SELECT
+    g.addr_core AS k_addr,
     COALESCE(
       (SELECT g2.precise_address FROM group_rows g2
        WHERE g2.precise_address IS NOT NULL
@@ -122,6 +183,33 @@ single_repr AS (
     ) THEN 1 ELSE 0 END,
     g.created_at DESC, g.id DESC
   LIMIT 1
+),
+single_repr AS (   -- 🔴 2026-12-21 위 multi_blocks 와 같은 바꾸기(같은 주소 · 같은 정정 사슬 · 산물 있는 MYHOME 행)
+  SELECT d.precise_address,
+    COALESCE(c.total_units, d.total_units) AS total_units,
+    COALESCE(c.announcement_id, d.announcement_id) AS announcement_id,
+    COALESCE(c.source, d.source) AS source
+  FROM single_default d
+  LEFT JOIN LATERAL (
+    SELECT g.total_units, g.announcement_id, g.source
+    FROM group_rows g
+    JOIN has_goods hg ON hg.announcement_id = g.announcement_id AND hg.goods
+    WHERE d.source = 'MYHOME'
+      AND NOT EXISTS (SELECT 1 FROM has_goods dg WHERE dg.announcement_id = d.announcement_id AND dg.goods)
+      AND g.source = 'MYHOME' AND g.addr_core = d.k_addr AND g.announcement_id <> d.announcement_id
+      AND split_part(g.announcement_id, '_', 1) <> split_part(d.announcement_id, '_', 1)   -- 같은 pblancId(다른 시군 분할 행)는 사슬이 아니다
+      AND EXISTS (SELECT 1 FROM chain_anc ca
+                  WHERE (ca.pb = split_part(d.announcement_id, '_', 1) AND ca.anc = split_part(g.announcement_id, '_', 1))
+                     OR (ca.pb = split_part(g.announcement_id, '_', 1) AND ca.anc = split_part(d.announcement_id, '_', 1)))
+    ORDER BY
+      CASE WHEN EXISTS (
+        SELECT 1 FROM group_rows o
+        WHERE o.source = 'MYHOME' AND o.before_pblanc_id = split_part(g.announcement_id, '_', 1)
+          AND split_part(o.announcement_id, '_', 1) <> split_part(g.announcement_id, '_', 1)
+      ) THEN 1 ELSE 0 END,
+      g.created_at DESC, g.id DESC
+    LIMIT 1
+  ) c ON true
 )
 SELECT * FROM multi_blocks
 UNION ALL
