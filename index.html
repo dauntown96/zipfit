@@ -10280,10 +10280,18 @@ function zfEligVrEntries(vr){
 // 🔴 2026-10-20(우편함 「표시층 — G3 고침」 2) — 키 이름이 「(만원)」으로 끝나면 그 아래 숫자는 이미 만원 단위다(원문 표의 단위 머리).
 //    종전에는 모든 숫자를 원으로 읽어 「총자산 가액(만원)」 34,500 이 「3만 4,500원」으로 보였다(만 배 작게 · …20730 · …20899 · …19307 · …20793).
 //    단위는 가장 가까운 단위 꼬리 키를 따른다(안쪽 키가 「(원)」이면 원) · 꼬리가 없으면 종전 그대로 원.
+// 🔴 2026-12-21(우편함 「1221 표시층 — 정밀 자격기준 「소득(순위별)」 「원」 표시 고침」 · 다운님 승인 11:00) — 키 「소득_순위별」의
+//    숫자는 도시근로자 월평균소득 대비 % 다(분석 스킬 · 1순위 = income_pct). 단위 꼬리가 없어 원으로 읽혀 「120원」으로 보였다.
+//    이 키만 이름으로 % 를 준다 — 안쪽 키(순위·맞벌이·1인…)는 꼬리가 없어 % 를 물려받는다 · 다른 키는 종전 그대로.
+const ZF_ELIG_KEY_UNITS = { '소득_순위별': '%' };
 function zfEligUnitOf(k, unit){
-  const m = /\((만원|원)\)\s*$/.exec(String(k || ''));
+  const s = String(k || '');
+  if(ZF_ELIG_KEY_UNITS[s]) return ZF_ELIG_KEY_UNITS[s];
+  const m = /\((만원|원)\)\s*$/.exec(s);
   return m ? m[1] : unit;
 }
+const zfEligNumText = (n, unit) => unit === '%' ? Number(n).toLocaleString(undefined, {maximumFractionDigits: 20}) + '%'
+                                 : unit === '만원' ? manText(n) : manwonText(n);
 function manText(v){
   const n = Number(v);
   if(!isFinite(n)) return String(v);
@@ -10293,7 +10301,7 @@ function manText(v){
 }
 function renderEligValue(v, inFold, unit){
   if(v === null || v === undefined) return '<span></span>';
-  if(typeof v === 'number') return `<span>${unit === '만원' ? manText(v) : manwonText(v)}</span>`;
+  if(typeof v === 'number') return `<span>${zfEligNumText(v, unit)}</span>`;
   if(typeof v === 'string') return `<span>${escapeHtml(v)}</span>`;
   if(Array.isArray(v)){
     // 🔴 2026-10-08(표시층 긴급 2 · 1) — 원소가 객체·배열이면 String(x) 가 「[object Object]」를 찍는다(부산문현2 …20806).
@@ -10302,7 +10310,7 @@ function renderEligValue(v, inFold, unit){
       const body = `<div class="elig-subrows">` + v.map(x => `<div class="elig-subrow">${renderEligValue(x, true, unit)}</div>`).join('') + `</div>`;
       return (!inFold && v.length >= ELIG_FOLD_ARR) ? eligFold(`${v.length}개 — 펼쳐 보기`, body) : body;
     }
-    const items = v.map(x => typeof x==='number' ? (unit === '만원' ? manText(x) : manwonText(x)) : escapeHtml(String(x)));
+    const items = v.map(x => typeof x==='number' ? zfEligNumText(x, unit) : escapeHtml(String(x)));
     const body = `<span>${items.join(', ')}</span>`;
     return (!inFold && items.length >= ELIG_FOLD_ARR) ? eligFold(`${items.length}개 — 펼쳐 보기`, body) : body;
   }
