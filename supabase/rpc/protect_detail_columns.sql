@@ -73,6 +73,19 @@ BEGIN
     NEW.apply_end := NEW.apply_end_confirmed;
   END IF;
 
+  -- 🔴 2026-12-22 — 첨부 목록과 「원문 보기」 주소의 확정값도 접수기간처럼 수집값보다 먼저 선다.
+  --   왜: LH 정정본이 새 번호(…21233)로 따로 올라오고 옛 게시물(…21229)이 옛 파일을 그대로 갖고 있으면, 카드(옛 번호)의 첨부·링크가
+  --   정정 전 것을 가리킨다. 수집이 매 런 url(목록)과 attachment_urls(상세)를 다시 써서 손으로 고쳐도 다음 런에 되돌아간다.
+  --   확정값이 NULL 인 행은 이 두 줄을 지나지 않는다(동작 그대로). 첨부 이력 트리거(trg_track_attachment_history)는 이름 순으로 이 뒤에 돌아
+  --   고정된 행에는 수집이 옛 목록을 실어도 이력 행이 생기지 않는다 — 대신 고정한 동안 LH 의 새 첨부 변경도 알 수 없다(접수가 끝나면 푼다).
+  --   풀기: *_confirmed 를 NULL 로 되돌린다(다음 수집이 원천 값을 다시 싣는다).
+  IF NEW.attachment_urls_confirmed IS NOT NULL THEN
+    NEW.attachment_urls := NEW.attachment_urls_confirmed;
+  END IF;
+  IF NEW.url_confirmed IS NOT NULL THEN
+    NEW.url := NEW.url_confirmed;
+  END IF;
+
   -- 🔴 2026-11-12(우편함 「코드·운영 — 🔴 LH 목록 마감(CLSG_DT) < 상세 청약 마감 감시·보호」 1) — LH 목록 마감이 상세 청약 마감보다 앞서면 상세가 선다.
   --   왜: …21024·…21026 인천논현2 국임 — 11-11 LH 목록 CLSG_DT 가 첫 순위 창 끝(11-18)으로 바뀌고 상세 dsSplScdl SBSC_ACP_CLSG_DT 는 11-20 그대로였다.
   --   수집이 매 런 목록 값을 apply_end 에 써서 열린 카드가 「마감 11-18」이 됐다(#993 · 그때는 확정 칸으로 막음).
