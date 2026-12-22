@@ -9878,7 +9878,8 @@ async function matchHouses(){
     // 🔴 2026-10-01 — 같은 게시물 공고문(zfLoadPostNotices)이 온 뒤에 거른다. 카드 상태(applyWindowState)가 붙은 공고문까지 보므로,
     //    먼저 거르면 공고 탭과 상태가 어긋난다(아산 …0726 — LH 행은 닫혀도 붙은 공고문이 열려 있으면 카드가 남는다).
     //    실패해도 약속은 풀린다(zfLoadPostNotices 가 잡는다) — 그때는 종전처럼 LH 행만으로 판정한다.
-    await Promise.all([zfLoadPostNotices(), zfLoadRoutes()]);   // 🔴 2026-10-15 — 경로 표(창 사이 카드 상태)도 기다린다
+    const tierP = zfLoadTierTags();   // 아래에서 기다린다 — 공급대상 행과 나란히 받게 먼저 출발(차례로 받으면 첫 매칭이 1초 넘게 늦다)
+    await Promise.all([zfLoadPostNotices(), zfLoadRoutes(), zfLoadTargetRows()]);   // 🔴 2026-10-15 — 경로 표(창 사이 카드 상태)도 기다린다 · 🔵 2026-12-22 — 공급대상 행(아래 reliefOnly 재료 · 같은 약속이라 요청은 그대로)
     if(seq !== zfMatchSeq) return;   // 늦게 온 앞 요청 — 아래 전역(matchNoTypeFilter)도 건드리지 않는다(N11)
     rows = rows.filter(r => !isHiddenAsClosed(r));
     // 🔴 공고 탭과 같은 판정 함수를 쓴다(2026-09-16) — 짝 있는 [취소공고] 행은 여기서도 뺀다.
@@ -9903,10 +9904,18 @@ async function matchHouses(){
       r._zfTypeCheck = ht0 || '유형 미상';
       return true;
     };
-    if(activeTypes.length > 0) {
-      rows = rows.filter(typeKeep(activeTypes));
-    } else if(eligibleTypes.length > 0) {
-      rows = rows.filter(typeKeep(eligibleTypes));
+    // 🔵 2026-12-22(우편함 「1222 표시층 — … 진단에 「행복주택」 남기기」 · 다운님 승인 2026-12-22) — 진단은 1순위 소득으로 유형을 가려, 완화 2·3순위에 드는 사람에게서도
+    //    행복주택을 뺀다. 순위별 소득(소득_순위별)이 있는 행복주택 카드는 유형으로 빠져도 후보로 들고 가서, 아래 관문이 ✓ + 완화 순위를 낸 카드만 남긴다.
+    //    🔴 진단 유형·칩에는 넣지 않는다 — 칩은 저장 조건(saveUserProfile types)으로 나가고, 완화 아닌 행복주택까지 함께 나온다.
+    //    사용자가 진단 유형 칩을 끄면 고른 칩만 따른다(칩을 더한 것은 그대로).
+    const reliefOnly = new Set();
+    const diagPick = eligibleTypes.length > 0 && (activeTypes.length === 0 || eligibleTypes.every(t => activeTypes.includes(t)));
+    const isRelief = r => (zfSubType(r.housing_type || '') || r.housing_type || '').includes('행복주택')
+      && (zfTargetMoneyOf.get(zfTargetRowsFor(r.announcement_id, r.title)) || []).some(c => c.verification_requirements && c.verification_requirements['소득_순위별']);
+    const keepTypes = activeTypes.length > 0 ? activeTypes : eligibleTypes;
+    if(keepTypes.length > 0) {
+      const keep = typeKeep(keepTypes);
+      rows = rows.filter(r => keep(r) || (diagPick && isRelief(r) && !!reliefOnly.add(r)));
     }
 
     // 🔴 분석 여부(2026-09-23 B19) — 정렬이 「분석된 공고 먼저」를 쓰려면 행마다 알아야 한다.
@@ -9939,7 +9948,7 @@ async function matchHouses(){
     const facts = zfDiagFacts();
     rows.forEach(r => { r._zfSupplyCheck = zfSupplyCheckLabels(r.title, facts); });
     // 🔵 2026-10-08(매칭 2단계 · 시안) — 공급대상 키가 판정한 카드는 제목 📄 대신 키 판정을 쓴다 · 모두 no 면 👥 상자로 뺀다.
-    const [, urbanT, medianT] = await Promise.all([zfLoadTargetRows(), loadUrbanIncome(), loadMedianIncome(), zfLoadTierTags()]);   // 🔵 2026-12-09 셋째 판 ② — 누구나 묶음 재료(zfEcByKey · 공고 탭과 같은 약속 하나 · 실패면 누구나 갈래 없이 종전 줄)
+    const [, urbanT, medianT] = await Promise.all([zfLoadTargetRows(), loadUrbanIncome(), loadMedianIncome(), tierP]);   // 🔵 2026-12-09 셋째 판 ② — 누구나 묶음 재료(zfEcByKey · 공고 탭과 같은 약속 하나 · 실패면 누구나 갈래 없이 종전 줄)
     if(seq !== zfMatchSeq) return;   // 늦게 온 앞 요청 — 버린다(N11)
     const tf = zfTargetDiagFacts();
     const tm = zfDiagMoneyInputs();
@@ -9948,6 +9957,7 @@ async function matchHouses(){
     lastTargetOut = [];
     rows = rows.filter(r => {
       const v = zfTargetIncomeGate(zfTargetVerdictFor(r.announcement_id, tf, r.title), r.announcement_id, r.title, tf, tm, tTables);
+      if(reliefOnly.has(r) && !(v && v.state === 'ok' && v.reliefRank)) return false;   // 🔵 2026-12-22 — 완화 순위 ✓ 가 아니면 종전처럼 유형에서 빠진 것(👥 상자에도 넣지 않음)
       r._zfTarget = v;
       // 🔴 2026-12-01(판 X 2) — 진단 기준이 없는 유형(_zfTypeCheck · 전세임대 …19551 · …19546)에 「대상 조건에 맞아요」를 함께 세우지 않는다 —
       //    「📄 이 유형 기준이 없어요」와 어긋난다. 기준 없는 유형이면 그 쪽 한 줄만(✓ 배지·👥 줄·제목 📄 없음 · 'check'·'no' 갈래는 종전).
