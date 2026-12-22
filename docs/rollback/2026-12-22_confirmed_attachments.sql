@@ -1,6 +1,6 @@
 -- 충주 …21229 첨부·원문 주소 고정 되돌리기 (2026-12-22 · 우편함 「1222 코드·운영 — 충주 카드 …21229의 첨부 둘과 「원문 보기」 링크 …」 안 A)
 
--- ■ A. 고정만 풀기 — 접수(2026-12-29)가 끝난 12-30 뒤. 관리 API(python3 scripts/zf-call.py sql)로 보낸다.
+-- ■ A. 고정만 풀기 — 접수(원문 신청일시 2026-12-29 · 12-30)가 끝난 뒤, 곧 12-31부터. 관리 API(python3 scripts/zf-call.py sql)로 보낸다.
 --   첨부·주소는 정정본 값으로 남고, 수집이 이 공고를 다시 받으면 원천(…21229 게시물) 값으로 돌아간다.
 update public.announcements set attachment_urls_confirmed = null, url_confirmed = null
  where source = 'LH' and announcement_id = '2015122300021229';
