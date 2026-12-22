@@ -1078,6 +1078,7 @@ html[data-ui="d3"] .zf3-card:has(.zf3-dpill.hot) .zf3-today b{animation:zf3ping 
 .zf3-close{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:var(--hit);margin-top:8px;border-top:1px solid var(--line-2);font-size:calc(13px*var(--fs,1));font-weight:700;color:var(--ink-2);cursor:pointer}
 .zf3-close:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 html[data-ui="d3"] .zf3-card .chip-row .chip.zf3-vb.ok{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important;font-weight:700}
+html[data-ui="d3"] .zf3-card .zf3-vb .zf3-vrank{font-size:.92em;font-weight:500;margin-left:3px}   /* 2026-12-22 완화 소득 2·3순위 — ✓ 배지 안 보조 글씨 */
 html[data-ui="d3"] .zf3-card .chip-row .chip.zf3-vb.check{background:var(--paper)!important;color:var(--ink)!important;border:1.5px solid var(--ink)!important;font-weight:700}
 html[data-ui="d3"] .zf3-card .zf-target-ok,html[data-ui="d3"] .zf3-card .zf-check-note{background:var(--surface)!important;color:var(--ink-2)!important}
 html[data-ui="d3"] .zf3-card .chip-row .chip.zf3-minechip{background:var(--surface-2)!important;color:var(--ink)!important;border-color:transparent!important;font-weight:700}
@@ -8573,7 +8574,15 @@ function zfLimitsFor(c, tier, dual, members, tables){
   const cap = capTbl ? (capTbl[String(Math.min(members, 3))] || null) : null;
   const clip = (v, k) => (v == null || !cap || cap[k] == null) ? v : Math.min(v, Number(cap[k]));
   if(pct != null) pct = clip(pct, '소득_pct');
+  // 🔵 2026-12-22(우편함 「1216 표시층 — 완화 소득 2·3순위 칸에 ✓ …」 · 다운님 승인 2026-12-16 16:05) — 행복주택 「입주자격 완화」 공고의 2·3순위 소득 한도.
+  //    값은 DB verification_requirements['소득_순위별']의 「최종 %」(가산을 더한 결과 — 여기서 다시 더하지 않는다) · 「N인」 값 → 없으면 「기본」 · 맞벌이 「예」면 「맞벌이」 표.
+  //    1순위 한도는 종전 incLim 그대로다. 키가 없는 행은 null — 종전과 같다.
+  const rk = c.verification_requirements && c.verification_requirements['소득_순위별'];
+  const rkTbl = rk && ((dual && rk['맞벌이']) || rk['순위']);
+  const rkBase = rkTbl ? incomeBaseOf({ income_base: rk['기준'] || c.income_base }) : null;
+  const rankLim = n => { const t = rkTbl[n], p = t ? num(t[members + '인'] ?? t['기본']) : null; return p == null ? null : Math.round(rkBase * p / 100); };
   return {
+    incLimByRank: rkBase == null ? null : { 2: rankLim('2'), 3: rankLim('3') },
     // 🔴 정수 pct를 먼저 곱하고 100으로 나눈다. base*(pct/100)로 쓰면 부동소수 오차로 반올림이
     // 한 원씩 어긋난다 — 9,326,985 × 70%가 정확히 6,528,889.5라 경계에 걸린다(공고 게시값 6,528,890).
     // 🔴 밑값 표가 없으면(income_base NULL) incLim 도 null 이다 — 0 으로 떨어뜨리지 않는다.
@@ -9573,18 +9582,21 @@ function zfLoadTargetRows(){
   // 🔵 2026-11-23(우편함 「표시층 — 현장 접수 대상 꼬리 … 남은 넓은 조회 둘」 2) — 세 요청을 쪽 나눔(zfGetAll · 자격 행 id 차례 · 공고 announcement_id 차례).
   //    종전 limit=10000 은 max_rows(2000)에서 조용히 잘렸다(11-22 조사 356행 — 멀다). 실패는 종전대로 그 요청만 빈 목록(r.ok ? json : [] 꼴)으로 잇는다.
   const all = (path, order) => zfGetAll(path, { order, headers: h }).catch(() => []);
+  // 🔵 2026-12-22 — 완화 순위별 소득은 그 키가 있는 행만 따로 받는다(ZF_TARGET_MONEY_COLS 에 더하면 키 없는 행마다 빈 칸이 붙어 응답이 커진다). 못 받으면 빈 목록 = 종전 판정.
+  const rankIncP = all('eligibility_criteria?select=id,rk:verification_requirements->소득_순위별&verification_requirements->소득_순위별=not.is.null', 'id')
+    .then(rs => new Map((rs || []).map(r => [String(r.id), r.rk])));
   zfTargetRowsP = all('eligibility_criteria?select=announcement_id,gk:verification_requirements->공급대상&verification_requirements->공급대상=not.is.null', 'id')
     .then(rows => {
       const ids = [...new Set((rows || []).filter(r => r && r.gk && typeof r.gk === 'object' && !Array.isArray(r.gk)).map(r => r.announcement_id))];
       if(!ids.length) return true;
       // 🔵 2026-10-16(N12) — 같은 행의 소득 칸도 함께 받는다(✓ 소득 관문 zfTargetIncomeGate · 한도 계산은 zfLimitsFor 한 벌). 키 배열과 같은 순서로 zfTargetMoneyOf 에 둔다.
       return all(`eligibility_criteria?select=announcement_id,gk:verification_requirements->공급대상,${ZF_TARGET_MONEY_COLS}&${idFilterFor(ids)}`, 'id')
-        .then(rs => { (rs || []).forEach(r => {
-          const a = String(r.announcement_id);
+        .then(async rs => { const rankInc = await rankIncP; (rs || []).forEach(r => {
+          const a = String(r.announcement_id), rk = rankInc.get(String(r.id));
           if(!zfTargetRowsByAnn.has(a)){ const g = []; zfTargetRowsByAnn.set(a, g); zfTargetMoneyOf.set(g, []); }
           const g = zfTargetRowsByAnn.get(a);
           g.push(r.gk ?? null);
-          zfTargetMoneyOf.get(g).push(Object.assign({}, r, { gk: undefined, verification_requirements: r.cap ? { '가구원수별_가산상한': r.cap } : null }));
+          zfTargetMoneyOf.get(g).push(Object.assign({}, r, { gk: undefined, verification_requirements: (r.cap || rk) ? Object.assign({}, r.cap && { '가구원수별_가산상한': r.cap }, rk && { '소득_순위별': rk }) : null }));
         }); })
         .then(() => all(`announcements?select=announcement_id,title&${idFilterFor(ids)}`, 'announcement_id'))
         .then(ts => {
@@ -9673,6 +9685,8 @@ function zfTargetVerdictFor(annId, f, title){
 //    그래서 「맞음」(✓ 대상 조건 맞음)은 진단 소득이 그 카드의 「맞음」 행 가운데 하나라도 소득 기준 안일 때만 남긴다.
 //    한도는 진단과 같은 zfLimitsFor(가구원 수 · 맞벌이 · 출산 가산 · 가구원수별 상한) — 소득 기준 배제(income_limit_exempt) 행은 소득을 보지 않는다.
 //    소득을 넣지 않았거나 · 넘거나 · 기준을 계산할 수 없으면(밑값 미상 · 표를 못 받음) 「요건 확인 필요」로 내린다(이유에 소득). 「아님」으로 빼지는 않는다.
+//    🔵 2026-12-22 — 1순위 한도는 넘지만 완화 2·3순위 한도(incLimByRank) 안이면 ✓ 를 지키고 들어가는 가장 낮은 순위를 reliefRank 로 넘긴다(배지 안 작은 「완화 n순위」).
+//    저장 조건(추천 탭 · src 'profile')은 ✓ 배지가 없어 순위를 보일 자리가 없다 — 종전 판정 그대로 둔다.
 //    m = zfDiagMoneyInputs() · tables = { 도시근로자, 기준중위소득 } 표(null 이면 계산 불가).
 function zfTargetIncomeGate(v, annId, title, f, m, tables){
   if(!v || v.state !== 'ok') return v;
@@ -9683,11 +9697,19 @@ function zfTargetIncomeGate(v, annId, title, f, m, tables){
   const gk = zfTargetRowsFor(annId, title), money = gk && zfTargetMoneyOf.get(gk);
   const okRows = (gk && money) ? gk.map((g, i) => zfTargetRowState(g, f) === 'ok' ? money[i] : null).filter(Boolean) : [];
   if(okRows.some(c => c.income_limit_exempt === true)) return zfTargetAssetGate(v, okRows, m);
-  const lims = (m && tables) ? okRows.map(c => zfLimitsFor(c, m.birthTierApplied, m.dualApplied, m.members, tables).incLim).filter(x => x != null) : [];
+  const Ls = (m && tables) ? okRows.map(c => zfLimitsFor(c, m.birthTierApplied, m.dualApplied, m.members, tables)) : [];
+  const lims = Ls.map(L => L.incLim).filter(x => x != null);
   let why;
   if(!(m && m.income > 0)) why = 'unknown';
   else if(lims.some(l => m.income <= l)) return zfTargetAssetGate(v, okRows, m);
-  else why = lims.length ? 'over' : 'nocalc';
+  else {
+    if(m.src !== 'profile') for(const n of [2, 3]){
+      const inRank = okRows.filter((c, i) => { const b = Ls[i] && Ls[i].incLimByRank; return b && b[n] != null && m.income <= b[n]; });
+      if(inRank.length) return zfTargetAssetGate(Object.assign({}, v, { reliefRank: n }), inRank, m);
+    }
+    if(m.src !== 'profile') Ls.forEach(L => { if(L.incLimByRank && L.incLimByRank[3] != null) lims.push(L.incLimByRank[3]); });   // 3순위도 넘음 — 안내 한도 = 3순위 값
+    why = lims.length ? 'over' : 'nocalc';
+  }
   return Object.assign({}, v, { state: 'check', income: { why, lim: lims.length ? Math.max(...lims) : null, src: (m && m.src) || 'diag' } });
 }
 // 🔵 2026-11-09(우편함 「표시층 — 카드 ✓ 관문 자산 축」 · 사용자에게 보이는 변경 — 다운님 승인 2026-11-09) — 소득 관문을 지난 「맞음」 카드에 자산·자동차 축.
@@ -17492,7 +17514,7 @@ function zf3DecorateIn(list, rowsMap, isMatch){
       const tv = isMatch && n._zfTarget && n._zfTarget.state;
       if(tv === 'ok' || tv === 'check'){
         const cr = card.querySelector('.chip-row');
-        const vb = `<span class="chip zf3-vb ${tv}">${tv === 'ok' ? '✓ 대상 조건 맞음' : '요건 확인 필요'}</span>`;
+        const vb = `<span class="chip zf3-vb ${tv}">${tv === 'ok' ? '✓ 대상 조건 맞음' : '요건 확인 필요'}${tv === 'ok' && n._zfTarget.reliefRank ? ` <span class="zf3-vrank">완화 ${n._zfTarget.reliefRank}순위</span>` : ''}</span>`;
         if(cr) cr.insertAdjacentHTML('afterbegin', vb);
       }
       const label = zfTypeLabel(n['source'], n['공급유형'], n['공고명'] || n['name']);
