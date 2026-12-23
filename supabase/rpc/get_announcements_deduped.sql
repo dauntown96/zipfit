@@ -159,24 +159,6 @@ unit_region AS (
 unit_best AS (
   SELECT dedup_key, min(sgg) AS best_sigungu FROM unit_region GROUP BY dedup_key
 ),
-region_set AS (
-  SELECT dedup_key, array_agg(DISTINCT nm ORDER BY nm) AS region_names
-  FROM (
-    SELECT b.dedup_key, b.sido_nm || ' ' || b.sigungu_nm AS nm
-    FROM base b
-    WHERE b.sido_nm IS NOT NULL AND b.sigungu_nm IS NOT NULL AND b.sigungu_nm <> '외'
-    UNION
-    SELECT b.dedup_key, b.sido_nm || ' ' || split_part(b.sigungu_nm, ' ', 1)
-    FROM base b
-    WHERE b.sido_nm IS NOT NULL AND b.sigungu_nm IS NOT NULL AND b.sigungu_nm <> '외'
-      AND b.sigungu_nm LIKE '% %'
-    UNION
-    SELECT ur.dedup_key, ur.sido || ' ' || ur.sgg FROM unit_region ur
-    UNION
-    SELECT ur.dedup_key, ur.sido || ' ' || ur.si FROM unit_region ur WHERE ur.gu IS NOT NULL
-  ) rn
-  GROUP BY dedup_key
-),
 -- 🔵 2026-10-18(우편함 「코드·운영 — N21: 전국 모집 전세임대 넷 …」) — 원문이 공급 지역을 「전국」이라 적은 묶음은 대표 시도를 「전국」으로 둔다
 --   → 어느 지역 거름에도 함께 뜬다(아래 WHERE · 화면 zfIsNationwide 의 종전 「전국」 장치 그대로).
 --   근거는 그 묶음 행의 분석 정책 행(공고문 원문)뿐이다: 항목 「사업대상지역」·「공급지역」 ∧ 본문 「사업대상지역 : 전국」 꼴(괄호 덧말 허용).
@@ -306,6 +288,53 @@ best_schedule AS (
      OR b.round_date IS NOT DISTINCT FROM w.round_date
      OR (w.source = 'LH' AND b.source = 'MYHOME' AND substring(b.url from 'panId=([0-9]+)') = w.announcement_id)
   GROUP BY b.dedup_key
+),
+-- 🔴 2026-12-23(우편함 「1223 코드·운영 — 부산 청년매입 …21234 …」) — 카드의 지역은 **이번 회차**의 것만 담는다. 회차 조건은 best_schedule 과 같다
+--   (대표 자신 ∨ 같은 apply_end ∨ 같은 회차 날짜 ∨ 대표 LH 를 가리키는 MYHOME panId) + 같은 게시물로 붙은 행(linked_in).
+--   계기: …21234(접수 2027-01-04~06 · 금정·수영·해운대)가 같은 제목의 지난 회차 MYHOME 20631(접수 07-06~08)의 일곱 구까지 10곳으로 나왔다.
+--   지난 회차 행의 지역은 둘일 때만 남는다: ① 이번 회차 어느 행에도 시·군·구가 없을 때(종전 그대로 — 지역을 비우지 않는다)
+--   ② 이번 회차 세대 행(housing_units) 주소가 그 시·군·구일 때 — MYHOME 은 구 있는 시를 시·도로만 줄 때가 있어(21447·21320 「경기도」 = 부천)
+--   행만으로 좁히면 이번 회차에 실제로 있는 부천이 빠진다(…20945 · …20811). 지난 회차에 없던 지역을 세대 주소로 새로 더하지는 않는다.
+--   winner 를 쓰므로 이 CTE 는 winner 뒤에 둔다(종전에는 unit_best 뒤).
+region_member AS MATERIALIZED (
+  SELECT s.*, bool_or(s.in_round AND s.sigungu_nm IS NOT NULL) OVER (PARTITION BY s.dedup_key) AS has_round
+  FROM (
+    SELECT b.dedup_key, b.announcement_id, b.sido_nm,
+      CASE WHEN b.sido_nm IS NOT NULL AND b.sigungu_nm <> '외' THEN b.sigungu_nm END AS sigungu_nm,
+      (b.linked_in
+       OR b.announcement_id = w.announcement_id
+       OR b.apply_end IS NOT DISTINCT FROM w.apply_end
+       OR b.round_date IS NOT DISTINCT FROM w.round_date
+       OR (w.source = 'LH' AND b.source = 'MYHOME' AND substring(b.url from 'panId=([0-9]+)') = w.announcement_id)) IS TRUE AS in_round
+    FROM base b
+    JOIN winner w ON w.dedup_key = b.dedup_key
+  ) s
+),
+region_rows AS (
+  SELECT m.dedup_key, m.sido_nm, m.sigungu_nm
+  FROM region_member m
+  WHERE m.sigungu_nm IS NOT NULL AND (m.in_round OR NOT m.has_round)
+  UNION
+  SELECT p.dedup_key, p.sido_nm, p.sigungu_nm
+  FROM (SELECT DISTINCT dedup_key, sido_nm, sigungu_nm FROM region_member
+         WHERE sigungu_nm IS NOT NULL AND NOT in_round AND has_round) p
+  JOIN region_member m ON m.dedup_key = p.dedup_key AND m.in_round
+  JOIN public.housing_units h ON h.announcement_id = m.announcement_id
+   AND h.address LIKE p.sido_nm || ' ' || p.sigungu_nm || ' %'
+),
+region_set AS (
+  SELECT dedup_key, array_agg(DISTINCT nm ORDER BY nm) AS region_names
+  FROM (
+    SELECT r.dedup_key, r.sido_nm || ' ' || r.sigungu_nm AS nm FROM region_rows r
+    UNION
+    SELECT r.dedup_key, r.sido_nm || ' ' || split_part(r.sigungu_nm, ' ', 1) FROM region_rows r
+    WHERE r.sigungu_nm LIKE '% %'
+    UNION
+    SELECT ur.dedup_key, ur.sido || ' ' || ur.sgg FROM unit_region ur
+    UNION
+    SELECT ur.dedup_key, ur.sido || ' ' || ur.si FROM unit_region ur WHERE ur.gu IS NOT NULL
+  ) rn
+  GROUP BY dedup_key
 ),
 -- 🔴 2026-10-07(Z-2 ① PR-A) — 단지 수는 **이번 회차** 세대 행의 단지명으로 센다(get_announcement_sites ⑴ 회차 거름의 거울).
 --   이번 회차 = 대표(winner) 행 자신 ∨ 대표와 같은 apply_end ∨ 같은 게시물 링크로 붙은 행(same_round_units 와 같은 규칙 + 대표 자신).
