@@ -39,6 +39,7 @@ import { ROBOTS_CLOSED_HOSTS } from './robots-closed.mjs'
 import { TRIGGER_COPY_SQL, parseTriggerCopy, judgeTriggerCopy } from './trigger-copy.mjs'
 import { BACKLOG_DB, MAILBOX_DB, DOC_PAGES, KIND_NAME, notionClient, judgeStale, staleValue, mergedSet, prsIn, docFindings } from './notion-stale.mjs'
 import { BASE_DATE_SQL, judgeBaseDate } from './base-criteria-date.mjs'
+import { CITY_GAP_SQL, judgeCityGap } from './city-gap.mjs'
 
 const now = new Date()
 const hourUtc = now.getUTCHours()
@@ -2818,6 +2819,16 @@ try {
   add('base_criteria_date', '기본기준 행 적용일보다 뒤에 유형 다수값이 바뀜(자산 한도 낡음 의심)', j.status, j.value, j.rule)
 } catch (e) {
   add('base_criteria_date', '기본기준 행 적용일보다 뒤에 유형 다수값이 바뀜(자산 한도 낡음 의심)', 'warn', String(e).slice(0, 200), '자격 기준 · 공고 표를 읽는다(못 읽으면 ⚠️)')
+}
+
+// (카드 지역 시 빠짐) 세대 주소의 시·군이 카드 지역에 없는 열린 카드(2026-12-28 · 우편함 「1228 코드·운영 2」 일 2 · ℹ️ 셈만 · HARD 밖) — city-gap.mjs.
+//    하루 한 번(KST 09:2x — UTC 0시 30분 전 · stale_trigger 와 같은 자리)만 묻는다: 목록·가격 요약 RPC 를 전 열린 카드로 한 번씩 불러 약 5초다. CITY_GAP_FORCE=1 이면 시각과 무관(가지 시험).
+if (process.env.CITY_GAP_FORCE === '1' || (hourUtc === 0 && minuteUtc < 30)) try {
+  const [x] = await sqlRead(CITY_GAP_SQL)
+  const j = judgeCityGap({ rows: x.j, aliases: sidoAliasesOf(readFileSync(new URL('../../index.html', import.meta.url), 'utf8')) })
+  add('card_city_gap', '세대 주소의 시·군이 카드 지역에 없는 열린 카드(하루 한 번)', j.status, j.value, j.rule)
+} catch (e) {
+  add('card_city_gap', '세대 주소의 시·군이 카드 지역에 없는 열린 카드(하루 한 번)', 'info', '셈 불능: ' + String(e).slice(0, 160), '목록·가격 요약·회차 RPC 와 세대 표를 읽는다(실패면 ℹ️)')
 }
 
 if (process.env.SIMULATE === 'fail_hard') add('simulate_hard', '실패 흉내(수동 입력 simulate=fail_hard) — 멈추는 실패', 'fail', '시험', '관문 시험용 — 평소에는 없다 · 라벨 health-ops')
