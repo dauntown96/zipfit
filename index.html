@@ -19451,6 +19451,10 @@ async function zf12Load(rows){
         const eh = zf12Heads((Array.isArray(ef) ? ef : []).filter(mine).map(r => r.supply_form));
         if(eh.length && zf12Covers(heads, eh)) heads = zf12OrderLike(eh, heads);
       }
+      // 🔵 2026-12-28(우편함 「1228 표시층 — 카드 머리 「👥」 줄이 일반 물량을 빼고 …」 · 다운님 승인 12-22 12:20 「1번 일반 함께 보이기」) — 이번 회차 세대 칸에 「일반」이 글자 그대로 있고
+      //    다른 이름이 함께 서면 👥 줄 앞에 「일반 · 」을 붙인다(…SH_315155 일반 1,054 · 우선 29 · 주거약자 62가 「우선 / 주거약자」로만 보였다). 빈 값은 「일반」이라 부르지 않는다 ·
+      //    일반만 있는 카드 · 「통합공임 일반」 · 「나군(일반 등)」은 그대로. heads 는 바꾸지 않는다.
+      const gen = heads.length > 0 && (Array.isArray(hu) ? hu : []).some(r => mine(r) && !past.get(id).has(String(r.announcement_id)) && String(r.supply_target || '').trim() === '일반');
       const P = (Array.isArray(pol) ? pol : []).filter(mine);
       const ep = P.filter(r => ZF12_ELIG_CATS.includes(r.category));
       // 🔵 2026-11-23(실사용 판 A 2 ②) — 행마다 { 행 id · 분류 · 원문 첫 문장 } — 배너 글자는 그 ⚠️ 행 content_raw 첫 문장 그대로(같은 문장은 한 번 · 묶음 형제·정정이 물려받은 행).
@@ -19481,7 +19485,7 @@ async function zf12Load(rows){
       const inqRow = roundPick(P.filter(r => ZF_INQ_CAT.test(String(r.category || '')) && !/^\s*⚠️/.test(String(r.category || '')) && !/문의\s*사항/.test(String(r.category || '')) && String(r.content_raw || '').trim()), true);
       // 🔵 2026-12-07(우편함 「표시층 — B」 3 · 판 F #9 · 병합 #1459(2026-12-07)) — 분류 이름에 「동호」가 든 첫 행(⚠️ 머리 제외) → 상세 2층 접힌 한 줄
       const donghoRow = roundPick(P.filter(r => /동호/.test(String(r.category || '')) && !/^\s*⚠️/.test(String(r.category || '')) && String(r.content_raw || '').trim()));
-      zf12Info.set(id, { dongho: donghoRow ? { cat: String(donghoRow.category), raw: String(donghoRow.content_raw).trim() } : null, inq: inqRow ? { cat: String(inqRow.category), raw: String(inqRow.content_raw).trim() } : null, ids, heads, res: ep.length ? zf12Res(ep[0].content_raw) : '', sched, dup: dupRow ? { pid: String(dupRow.id || ''), sent: zfDupTypeSentence(dupRow.content_raw) } : null, one: oneRow ? { pid: String(oneRow.id || ''), sent: zfPickOneSentence(oneRow.content_raw) } : null, basis: basisRow ? zfBasisDateSentence(basisRow.content_raw) : '', early: earlyRow ? zfEarlyDrawSentence(earlyRow.content_raw) : '', earlyPid: earlyRow ? String(earlyRow.id || '') : '', dupSel: dupSelRow ? zfDupSelSentence(dupSelRow.content_raw) : '' });
+      zf12Info.set(id, { dongho: donghoRow ? { cat: String(donghoRow.category), raw: String(donghoRow.content_raw).trim() } : null, inq: inqRow ? { cat: String(inqRow.category), raw: String(inqRow.content_raw).trim() } : null, ids, heads, gen, res: ep.length ? zf12Res(ep[0].content_raw) : '', sched, dup: dupRow ? { pid: String(dupRow.id || ''), sent: zfDupTypeSentence(dupRow.content_raw) } : null, one: oneRow ? { pid: String(oneRow.id || ''), sent: zfPickOneSentence(oneRow.content_raw) } : null, basis: basisRow ? zfBasisDateSentence(basisRow.content_raw) : '', early: earlyRow ? zfEarlyDrawSentence(earlyRow.content_raw) : '', earlyPid: earlyRow ? String(earlyRow.id || '') : '', dupSel: dupSelRow ? zfDupSelSentence(dupSelRow.content_raw) : '' });
     });
     // 🔵 판 C 1 (가)(2026-11-23 · 「처음 온 사람」 걷기 두 번 모두 🅰 첫 칸 함정) — 세대 행이 없는 공고(전세임대 등)는 「누가」 재료가 없어 👥 줄이 서지 않았다.
     //    세대 계층도 거주 조각도 없을 때만 자격 행 공급대상 키(분석이 원문 대상 낱말로 쓴 값 — 매칭 판정과 같은 키)의 「대상」을 쓴다 ·
@@ -19814,7 +19818,7 @@ function zf12FillWho(){
     card.dataset.zf12Who = byTag ? 'tag' : '1';
     // 🔵 2026-12-07(우편함 「표시층 — B 판정 반영(#1459)」 1 · 다운님 승인 11:31 — 안 ②) — 세대 계층은 원문 이름 그대로 · 계층 사이 이음만 「 / 」(값 안 쉼표·가운뎃점과 겹치지 않게).
     //    대상 태그 줄(byTag)은 종전 「 · 」 그대로.
-    p.innerHTML = `<span class="zf12-wi" aria-hidden="true">👥</span>${I.res ? `<span class="zf12-res">${escapeHtml(I.res)}</span>${heads.length ? ' ' : ''}` : ''}${escapeHtml(heads.join(byTag ? ' · ' : ' / '))}`;
+    p.innerHTML = `<span class="zf12-wi" aria-hidden="true">👥</span>${I.res ? `<span class="zf12-res">${escapeHtml(I.res)}</span>${heads.length ? ' ' : ''}` : ''}${I.gen && !byTag && heads.length ? '일반 · ' : ''}${escapeHtml(heads.join(byTag ? ' · ' : ' / '))}`;
     p.hidden = false;
     // 🔵 판 U 3 — 👥 줄이 이미 말한 대상 태그(제목에서 뽑은 「청년」 등)는 2층 칩 줄에서 접는다(같은 말 두 번 0 · 👥 줄에 없는 태그는 그대로)
     const whoT = p.textContent.replace(/\s+/g, '');
