@@ -19496,7 +19496,7 @@ async function zf12Load(rows){
     const bare = grp.filter(([id]) => { const I = zf12Info.get(id); return I && !I.heads.length && !I.res; });
     if(bare.length){
       const bIds = [...new Set(bare.flatMap(g => g[1]))];
-      const ek = await fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?select=announcement_id,gk:verification_requirements-%3E${encodeURIComponent('공급대상')}&${idFilterFor(bIds)}&verification_requirements-%3E${encodeURIComponent('공급대상')}=not.is.null`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : null).catch(() => null);
+      const ek = await fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?select=id,announcement_id,gk:verification_requirements-%3E${encodeURIComponent('공급대상')}&${idFilterFor(bIds)}&verification_requirements-%3E${encodeURIComponent('공급대상')}=not.is.null`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : null).catch(() => null);
       if(ek === null) console.warn('ZipFit 공급대상 키 로드 실패(HTTP) — 「누가」 줄을 세우지 않는다');   // 🔵 2026-11-30(판 M 6) — 실패(null)와 0행을 가른다 · 둘 다 줄 없음(새 문구 0)
       bare.forEach(([id, ids]) => {
         const set = new Set(ids), out = [];
@@ -19509,7 +19509,13 @@ async function zf12Load(rows){
             if(!out.includes(h)) out.push(h);
           });
         });
-        if(out.length) zf12Info.get(id).heads = out;
+        if(!out.length) return;
+        const I = zf12Info.get(id);
+        I.heads = out;
+        // 🔵 2026-12-28(우편함 「1228 표시층 4 — 통합공공임대 카드 「👥」 줄이 「고령자 / 장애인」만 보임 …」 · 다운님 승인 12-28 14:45) — 세대 칸이 소득 구간이라 자격 행 키로 선 줄에도 「일반 · 」을 붙인다.
+        //    근거 = 이번 회차 자격 행의 공급 형태가 글자 그대로 「일반공급」이고 그 행에 공급대상 키가 없을 때만(그 행이 대상을 따로 가르면 「일반」이라 부르지 않는다 · 괄호·순위가 붙은 이름은 그대로).
+        const keyed = new Set((Array.isArray(ek) ? ek : []).map(r => String(r.id)));
+        I.gen = (Array.isArray(ef) ? ef : []).some(r => set.has(String(r.announcement_id)) && !past.get(id).has(String(r.announcement_id)) && String(r.supply_form || '').trim() === '일반공급' && !keyed.has(String(r.id)));
       });
     }
     return true;
