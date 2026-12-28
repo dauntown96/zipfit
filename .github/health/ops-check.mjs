@@ -40,6 +40,7 @@ import { TRIGGER_COPY_SQL, parseTriggerCopy, judgeTriggerCopy } from './trigger-
 import { BACKLOG_DB, MAILBOX_DB, DOC_PAGES, KIND_NAME, notionClient, judgeStale, staleValue, mergedSet, prsIn, docFindings } from './notion-stale.mjs'
 import { BASE_DATE_SQL, judgeBaseDate } from './base-criteria-date.mjs'
 import { CITY_GAP_SQL, judgeCityGap } from './city-gap.mjs'
+import { FEEDBACK_LOG_SQL, feedbackLine } from './feedback-429.mjs'
 
 const now = new Date()
 const hourUtc = now.getUTCHours()
@@ -1465,6 +1466,21 @@ try {
     '정보 — 판정하지 않는다 · 모드 essential = 열린 공고 첨부만 파일당 한 번(+재시도 한 번) · #차수 몫은 발송(공지 첨부는 막고 본문으로) · paused = 전부 막음(LH 원문 몫 · #차수 몫 발송 대기 — 「발송 대기 몫」이 그 수) · normal = 종전(2026-11-10 복원 · 몰림 막기 · 차단 감지 — ㉞ lh_file_block) · 셈 = lh_file_fetch_log 24시간')
 } catch (e) {
   add('lh_file_mode', 'LH 첨부 경로(lhFile.do) 쓰임 가름 · 24시간 받기 시도(정보)', 'info', String(e).slice(0, 200), '설정 · 받기 기록 · 대기열 표를 읽는다(못 읽어도 정보)')
+}
+
+// (의견 막힘) 의견 보내기 24시간 응답 셈(2026-12-28 · 우편함 「1228 코드·운영 3 — 운영 묶음 넷」 일 2) — 함수 로그의 상태 번호별 개수만(IP · 의견 글 0 · 새 저장 0).
+//    회수 제한(10분 20 · 하루 200)이 전체 축이라 누가 채우면 다른 사람 의견이 429 로 막힌다 — 그 수를 보는 자리. ℹ️만(gate.mjs HARD 밖) · 못 읽으면 「못 셈」(0 으로 적지 않는다).
+try {
+  const token = process.env.SUPABASE_ACCESS_TOKEN
+  if (!token) throw new Error('SUPABASE_ACCESS_TOKEN 이 없다')
+  const iso = d => d.toISOString().replace(/\.\d+Z$/, '.000Z')
+  const q = new URLSearchParams({ sql: FEEDBACK_LOG_SQL, iso_timestamp_start: iso(new Date(now.getTime() - 24 * 3600e3)), iso_timestamp_end: iso(now) })
+  const res = await fetch(`https://api.supabase.com/v1/projects/${PROJECT_REF}/analytics/endpoints/logs?${q}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) })
+  if (!res.ok) throw new Error(`로그 끝점 ${res.status}`)
+  add('feedback_429', '의견 보내기 막힘(429) 24시간(개수만)', 'info', feedbackLine(await res.json()),
+    '판정 없음(ℹ️) — 함수 로그 submit-feedback 상태 번호별 개수 · 막힘 = 전체 10분 20 · 하루 200 넘음')
+} catch (e) {
+  add('feedback_429', '의견 보내기 막힘(429) 24시간(개수만)', 'info', `못 셈 — ${String(e?.message ?? e).slice(0, 160)}`, '관리 API 로그(function_edge_logs) · 실패면 ℹ️만')
 }
 
 // ㉞ LH 첨부 차단 감지(2026-11-10 · 우편함 「코드·운영 — LH 첨부 문지기 복원(멈춤 전 꼴 + 몰림 막기 + 차단 감지) …」 3) —
