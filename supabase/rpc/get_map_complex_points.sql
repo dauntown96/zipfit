@@ -2,6 +2,7 @@ CREATE OR REPLACE FUNCTION public.get_map_complex_points(p_ids text[])
  RETURNS TABLE(c bigint, lat double precision, lng double precision, a text[])
  LANGUAGE sql
  STABLE
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 -- 🔵 2026-12-15(우편함 「코드·운영 — 판 D 지도 단지 점 자료를 DB 함수로」 · 백로그 4378aaa7e15581168fa6) — 공고 탭 지도 확대 3단계 단지 점 재료.
 --   화면이 넘긴 공고 id(지금 목록에 선 공고 — 화면 거름이 정한다 · 그래서 「열린 공고만」도 목록과 같은 기준이다)의 세대 행 단지 × 단지 좌표 표.
