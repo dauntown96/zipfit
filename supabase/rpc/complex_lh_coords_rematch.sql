@@ -10,13 +10,16 @@ AS $function$
 --   ① 단지 번호(lh_sbd_lgo_no ∪ lh_code 별칭) ② 도로명 키(소재지 · 공고 sido_nm → road_key ∪ road 별칭) ③ 같은 공고 세대 주소(공백 걷음)
 --   한 규칙이 단지 둘 이상 · 규칙끼리 다른 단지 · build 아님 · 단지 번호가 다른 번호면 짝 0(행 그대로 · 표지 고치지 않음).
 --   ②③으로 짝 ∧ 단지 번호 빈칸 ∧ 그 번호가 다른 단지·별칭에 없음 → lh_code 별칭 + lh_sbd_lgo_no(아니면 match_note code_conflict · 채움 0).
---   짝이 선 행만 complex_id · matched_by · match_note 를 쓴다(seen_at · 좌표 · 원문 칸은 그대로). 핀(complex_geo)은 쓰지 않는다 — 수집 put 몫.
+--   짝이 선 행만 complex_id · matched_by · match_note 를 쓴다(seen_at · 좌표 · 원문 칸은 그대로).
 -- B. ⑦ 병합(탭): road_key 빈 build 단지에 짝 선 탭들의 도로명 키가 정확히 하나이고 그 키가 어느 단지 road_key·road 별칭에도 없으면
 --   그 단지에 road_key 와 road 별칭을 채운다(빈칸일 때만 · 덮어쓰기 0).
--- 반환 {rows, lh_code, road_key, unit_address, still, code_filled, code_conflict, road_fill} — 좌표 값 0.
+-- C. 핀(2026-12-28 · 우편함 「1228 코드·운영 3」 일 3): 짝이 선 좌표 있는 탭의 단지에 complex_geo 행이 하나도 없으면 put 과 같은 lh_page 한 행(가장 최근 탭).
+--   계기: 핀은 수집 put 몫이라 두었는데 put 은 그 공고 탭을 다시 받지 않는다 — 단지가 탭보다 늦게 생긴 과천주암 C2(단지 9527)가 짝은 섰으나 핀이 없어
+--   카드 지도가 지번 지오코딩 자리(단지에서 약 1km)에 섰다. 있는 행(juso · lh_page · pending)은 건드리지 않는다.
+-- 반환 {rows, lh_code, road_key, unit_address, still, code_filled, code_conflict, road_fill, pin_new} — 좌표 값 0.
 declare
   t record; m record; v_c1 bigint[]; v_c2 bigint[]; v_c3 bigint[]; v_cid bigint; v_by text; v_note text; v_key text; v_cx record; n int;
-  r jsonb := jsonb_build_object('rows', 0, 'lh_code', 0, 'road_key', 0, 'unit_address', 0, 'still', 0, 'code_filled', 0, 'code_conflict', 0, 'road_fill', 0);
+  r jsonb := jsonb_build_object('rows', 0, 'lh_code', 0, 'road_key', 0, 'unit_address', 0, 'still', 0, 'code_filled', 0, 'code_conflict', 0, 'road_fill', 0, 'pin_new', 0);
 begin
   perform pg_advisory_xact_lock(hashtext('zipfit.complex_link'));
   for t in select c.announcement_id as aid, c.tab_no, nullif(btrim(c.sbd_lgo_no), '') as sbd, nullif(btrim(c.page_address), '') as addr,
@@ -79,6 +82,18 @@ begin
     values (m.id, 'road', m.k, 'complex_lh_coords.page_address', '짝 선 탭 소재지 도로명 키 하나 · 코드 단지 병합(road_key 빈칸) · complex_lh_coords_rematch', 'collect', 'auto');
     r := jsonb_set(r, '{road_fill}', to_jsonb((r->>'road_fill')::int + 1));
   end loop;
+  -- C. 핀(짝은 섰는데 complex_geo 행이 없는 단지)
+  insert into public.complex_geo (matched_from, complex_id, source, lat, lng, source_url, note)
+  select 'LH 공고 지도 · ' || coalesce(nullif(btrim(q.sbd_lgo_no), ''), q.announcement_id || ' 탭 ' || q.tab_no), q.complex_id, 'lh_page', q.lat, q.lng,
+         'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=' || q.announcement_id,
+         'LH 공고 페이지 「단지 관련 위치 정보」 탭 ' || q.tab_no || ' · ' || q.matched_by || ' · juso 좌표 없음 · 짝 뒤 핀(complex_lh_coords_rematch)'
+    from (select distinct on (l.complex_id) l.* from public.complex_lh_coords l
+           where l.complex_id is not null and l.matched_by is not null and l.lat is not null and l.lng is not null
+             and not exists (select 1 from public.complex_geo g where g.complex_id = l.complex_id)
+           order by l.complex_id, l.seen_at desc, l.announcement_id desc, l.tab_no) q
+  on conflict do nothing;
+  get diagnostics n = row_count;
+  r := jsonb_set(r, '{pin_new}', to_jsonb(n));
   return r;
 end
 $function$
