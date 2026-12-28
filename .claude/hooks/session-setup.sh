@@ -50,17 +50,20 @@ PY=/usr/bin/python3
   # 🔵 2026-12-02(우편함 「코드·운영 — 마흔여섯째」 4 · ⑦ 1-3) — 스킬 설치본 ↔ 보관본(zipfit-backup/docs/skills · 판 번호 정렬 마지막 폴더의 SHA256SUMS) 대조.
   #    읽기만 · 보관 저장소가 없거나 설치본 폴더를 못 찾으면 그 사실 한 줄 · 실패해도 세션 준비를 막지 않는다.
   BK="$(dirname "$0")/../../../zipfit-backup/docs/skills"
-  SKR=$(ls -d /root/.claude/skills/synced/*/ 2>/dev/null | head -1)
+  # 🔵 2026-12-28(우편함 「1228 코드·운영 3 — 운영 묶음 넷」 일 4) — 설치 자리가 둘이다: skills/synced/<계정>/<스킬> · plugins/synced/<계정>/<플러그인>/skills/<스킬>.
+  #    앞 자리만 봐서 스킬 넷이 모두 「설치본 없음」으로 남았다(run 811 세션 · 2026-12-28 코드·운영 세션). SKILL.md 가 있는 첫 자리를 쓴다(플러그인 자리 먼저).
+  SKH="${ZF_CLAUDE_HOME:-/root/.claude}"
   echo "-- 스킬 설치본 ↔ 보관본(zipfit-backup/docs/skills)"
   if [ ! -d "$BK" ]; then echo "보관본 폴더 없음($BK) — 대조 건너뜀"
-  elif [ -z "$SKR" ]; then echo "설치본 폴더 없음(/root/.claude/skills/synced) — 대조 건너뜀"
   else
     for s in zipfit-notice-analysis zipfit-notice-reverify zipfit-record zipfit-audit; do
-      [ -d "$SKR$s" ] || { echo "$s 설치본 없음"; continue; }
-      iv=$(grep -m1 -o '(v[0-9][0-9.]*' "$SKR$s/SKILL.md" 2>/dev/null | tr -d '(')
+      SD=$(ls -d "$SKH"/plugins/synced/*/"$s/skills/$s/SKILL.md" "$SKH"/skills/synced/*/"$s/SKILL.md" 2>/dev/null | head -1)
+      SD="${SD%/SKILL.md}"
+      [ -n "$SD" ] || { echo "$s 설치본 없음($SKH/plugins/synced · skills/synced)"; continue; }
+      iv=$(grep -m1 -o '(v[0-9][0-9.]*' "$SD/SKILL.md" 2>/dev/null | tr -d '(')
       lv=$(ls -d "$BK/$s"/v*/ 2>/dev/null | xargs -n1 basename 2>/dev/null | sort -V | tail -1)
       if [ -z "$lv" ]; then echo "설치본 ≠ 보관본 — $s ${iv:-판 모름}(보관본 없음)"; continue; fi
-      if (cd "$SKR$s" && find . -type f | sed 's|^\./||' | sort | xargs sha256sum) | diff -q - "$BK/$s/$lv/SHA256SUMS" >/dev/null 2>&1; then
+      if (cd "$SD" && find . -type f | sed 's|^\./||' | sort | xargs sha256sum) | diff -q - "$BK/$s/$lv/SHA256SUMS" >/dev/null 2>&1; then
         echo "같음 — $s ${iv:-$lv}"
       else
         echo "설치본 ≠ 보관본 — $s ${iv:-판 모름} (보관 최신 $lv)"
