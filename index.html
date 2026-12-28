@@ -19441,14 +19441,16 @@ async function zf12Load(rows){
       fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?select=id,announcement_id,supply_form&${idFilterFor(all)}&order=id`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : []).catch(() => []),
       fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=id,announcement_id,category,seq,content_raw&${idFilterFor(all)}&or=(category.in.(${encodeURIComponent(cats)}),category.like.${encodeURIComponent('⚠️*')},content_raw.like.${encodeURIComponent('*동일*유형*매입임대*')},content_raw.like.${encodeURIComponent('*1개*단지*')},content_raw.like.${encodeURIComponent('*1건에*한하여*')},content_raw.like.${encodeURIComponent('*조사*기준일*')},content_raw.like.${encodeURIComponent('*도착*추첨*')},content_raw.like.${encodeURIComponent('*동일*유형*중복*선정*')},category.like.${encodeURIComponent('*문의*')},category.like.${encodeURIComponent('*동호*')})&order=seq`, { headers: zfAnonHeaders() }).then(r => r.ok ? r.json() : [])
     ]);
+    // 🔴 2026-12-28(우편함 「1228 표시층 2 — 김천삼락 …21215 카드 「👥」 줄이 지난 회차 계층 …」) — 이번 회차 행만. 이번 회차 행이 하나도 없으면(분석 전) 종전대로 전부(칸을 비우지 않는다).
+    const roundRows = (id, rows) => { const cur = rows.filter(r => !past.get(id).has(String(r.announcement_id))); return cur.length ? cur : rows; };
     grp.forEach(([id, ids]) => {
       const set = new Set(ids), mine = r => set.has(String(r.announcement_id));
-      let heads = zf12Heads((Array.isArray(hu) ? hu : []).filter(mine).map(r => r.supply_target));
+      let heads = zf12Heads(roundRows(id, (Array.isArray(hu) ? hu : []).filter(mine)).map(r => r.supply_target));
       // 🟡 2026-12-07(우편함 「표시층 — #1459 카드 겉 「누가」 줄 = 자격 행 계층 이름」 · 병합 전) — 세대 칸으로 「누가」가 서는 카드만
       //    자격 행 공급 형태(원문 자격 절 이름 · 괄호 꼬리 떼기·같은 이름 한 번은 zf12Heads 그대로)로 바꾼다. 세대 표 갈래(소득有/無 등)는 상세 세대 표에만.
       //    세대 칸 이름의 핵심 낱말이 자격 행 이름에 다 있어야만 바꾼다(자격 행이 세대 표보다 덜 말하면 세대 칸 그대로).
       if(heads.length){
-        const eh = zf12Heads((Array.isArray(ef) ? ef : []).filter(mine).map(r => r.supply_form));
+        const eh = zf12Heads(roundRows(id, (Array.isArray(ef) ? ef : []).filter(mine)).map(r => r.supply_form));
         if(eh.length && zf12Covers(heads, eh)) heads = zf12OrderLike(eh, heads);
       }
       // 🔵 2026-12-28(우편함 「1228 표시층 — 카드 머리 「👥」 줄이 일반 물량을 빼고 …」 · 다운님 승인 12-22 12:20 「1번 일반 함께 보이기」) — 이번 회차 세대 칸에 「일반」이 글자 그대로 있고
@@ -19456,32 +19458,33 @@ async function zf12Load(rows){
       //    일반만 있는 카드 · 「통합공임 일반」 · 「나군(일반 등)」은 그대로. heads 는 바꾸지 않는다.
       const gen = heads.length > 0 && (Array.isArray(hu) ? hu : []).some(r => mine(r) && !past.get(id).has(String(r.announcement_id)) && String(r.supply_target || '').trim() === '일반');
       const P = (Array.isArray(pol) ? pol : []).filter(mine);
-      const ep = P.filter(r => ZF12_ELIG_CATS.includes(r.category));
+      const ep = roundRows(id, P.filter(r => ZF12_ELIG_CATS.includes(r.category)));
       // 🔵 2026-11-23(실사용 판 A 2 ②) — 행마다 { 행 id · 분류 · 원문 첫 문장 } — 배너 글자는 그 ⚠️ 행 content_raw 첫 문장 그대로(같은 문장은 한 번 · 묶음 형제·정정이 물려받은 행).
+      // 🔴 2026-12-28 — 회차는 정책 행 전체로 가른다: 이번 회차에 정책 행이 있는데 일정 ⚠️ 행이 없으면 지난 회차 날짜 이야기를 배너로 세우지 않는다(…21215 「2026.06.15(목)」 · …21213 지난 세 회차 일정).
       const sched = [];
-      P.filter(r => zf12IsSched(r.category)).forEach(r => {
+      roundRows(id, P).filter(r => zf12IsSched(r.category)).forEach(r => {
         const first = zf12FirstSentence(r.content_raw).trim() || String(r.category || '').replace(/^\s*⚠️\s*/, '');
         if(!sched.some(x => x.first === first)) sched.push({ pid: String(r.id || ''), cat: r.category, first });
       });
-      // 🔵 2026-11-24(판 E 5) — 매입 「서류제출까지 완료하면 … 동일 유형 타 매입임대주택 공고의 신청이 불가」 원문 문장(같은 요청에 조건 하나 · 새 요청 0)
-      const dupRow = P.find(r => zfDupTypeSentence(r.content_raw));
-      // 🔵 2026-11-24(판 F O4 · 💡 「여러 블록 중 택1, 중복 시 전부 무효」) — 「1개 단지 1개 형(평형)만 신청 · 중복 신청 시 무효」 · 「공고 2건 중 1건에 한하여 신청」 원문 문장
-      const oneRow = P.find(r => zfPickOneSentence(r.content_raw));
-      // 🔵 2026-11-24(판 F O4 · 💡 「판단기준일 이원화 안내」) — 「… 산정시점은 입주자모집공고일이며, 금융자산 및 금융부채의 산정시점은 조사기준일」 원문 문장
-      const basisRow = P.find(r => zfBasisDateSentence(r.content_raw));
-      // 🔵 2026-11-24(판 F O4 · 💡 선착순 「첫날 10시 전 대기자는 추첨」) — 「… 이전 도착자 … 추첨」 원문 문장
-      const earlyRow = P.find(r => zfEarlyDrawSentence(r.content_raw));
-      // 🔵 2026-11-24(판 F O4 · 💡 「동일유형 중복선정」 — 국민·영구 예비 지위) — 「… 동일유형의 임대주택 예비 입주자로 중복선정이 되지 않으며 …」 원문 문장
-      const dupSelRow = P.find(r => zfDupSelSentence(r.content_raw));
-      // 🔵 2026-11-24(판 G O3 ① · 💡 40d8aaa7e15581b6b27a) — 원문 문의 절(분류 이름에 「문의처」·「신청문의」·「임대문의」 · ⚠️ 주의 행 · 「주요 문의사항」(물음 모음) 밖) 그대로
       // 🔴 2026-12-28 — 이번 회차 행 먼저(묶음 첫 행을 고르면 재공고 카드가 지난 회차 지사 전화·순번 발표일을 보였다 — …21203 · …21206 · …21207).
       //    이번 회차 행이 하나도 없으면 종전 첫 행 그대로(칸을 비우지 않는다). 지난 회차 행을 걷은 자리에서만, 이번 회차 문의 행이 여럿이면 전화번호가 있는 행을 먼저
       //    (…21205 — 첫 행이 「이 주택은 … 건설됩니다.」뿐이라 전화가 사라지지 않게).
       const roundPick = (rows, tel) => {
-        const cur = rows.filter(r => !past.get(id).has(String(r.announcement_id)));
-        if(!cur.length || cur[0] === rows[0]) return rows[0];
+        const cur = roundRows(id, rows);
+        if(cur[0] === rows[0]) return rows[0];
         return (tel && cur.find(r => /\d{3,4}[-)]\s*\d{4}/.test(String(r.content_raw || '')))) || cur[0];
       };
+      // 🔵 2026-11-24(판 E 5) — 매입 「서류제출까지 완료하면 … 동일 유형 타 매입임대주택 공고의 신청이 불가」 원문 문장(같은 요청에 조건 하나 · 새 요청 0)
+      const dupRow = roundPick(P.filter(r => zfDupTypeSentence(r.content_raw)));
+      // 🔵 2026-11-24(판 F O4 · 💡 「여러 블록 중 택1, 중복 시 전부 무효」) — 「1개 단지 1개 형(평형)만 신청 · 중복 신청 시 무효」 · 「공고 2건 중 1건에 한하여 신청」 원문 문장
+      const oneRow = roundPick(P.filter(r => zfPickOneSentence(r.content_raw)));
+      // 🔵 2026-11-24(판 F O4 · 💡 「판단기준일 이원화 안내」) — 「… 산정시점은 입주자모집공고일이며, 금융자산 및 금융부채의 산정시점은 조사기준일」 원문 문장
+      const basisRow = roundPick(P.filter(r => zfBasisDateSentence(r.content_raw)));
+      // 🔵 2026-11-24(판 F O4 · 💡 선착순 「첫날 10시 전 대기자는 추첨」) — 「… 이전 도착자 … 추첨」 원문 문장
+      const earlyRow = roundPick(P.filter(r => zfEarlyDrawSentence(r.content_raw)));
+      // 🔵 2026-11-24(판 F O4 · 💡 「동일유형 중복선정」 — 국민·영구 예비 지위) — 「… 동일유형의 임대주택 예비 입주자로 중복선정이 되지 않으며 …」 원문 문장
+      const dupSelRow = roundPick(P.filter(r => zfDupSelSentence(r.content_raw)));
+      // 🔵 2026-11-24(판 G O3 ① · 💡 40d8aaa7e15581b6b27a) — 원문 문의 절(분류 이름에 「문의처」·「신청문의」·「임대문의」 · ⚠️ 주의 행 · 「주요 문의사항」(물음 모음) 밖) 그대로
       const inqRow = roundPick(P.filter(r => ZF_INQ_CAT.test(String(r.category || '')) && !/^\s*⚠️/.test(String(r.category || '')) && !/문의\s*사항/.test(String(r.category || '')) && String(r.content_raw || '').trim()), true);
       // 🔵 2026-12-07(우편함 「표시층 — B」 3 · 판 F #9 · 병합 #1459(2026-12-07)) — 분류 이름에 「동호」가 든 첫 행(⚠️ 머리 제외) → 상세 2층 접힌 한 줄
       const donghoRow = roundPick(P.filter(r => /동호/.test(String(r.category || '')) && !/^\s*⚠️/.test(String(r.category || '')) && String(r.content_raw || '').trim()));
@@ -19497,7 +19500,7 @@ async function zf12Load(rows){
       if(ek === null) console.warn('ZipFit 공급대상 키 로드 실패(HTTP) — 「누가」 줄을 세우지 않는다');   // 🔵 2026-11-30(판 M 6) — 실패(null)와 0행을 가른다 · 둘 다 줄 없음(새 문구 0)
       bare.forEach(([id, ids]) => {
         const set = new Set(ids), out = [];
-        (Array.isArray(ek) ? ek : []).filter(r => set.has(String(r.announcement_id))).forEach(r => {
+        roundRows(id, (Array.isArray(ek) ? ek : []).filter(r => set.has(String(r.announcement_id)))).forEach(r => {
           const br = r.gk && Array.isArray(r.gk['갈래']) ? r.gk['갈래'] : [];
           br.forEach(b => {
             const who = String((b && b['대상']) || '').trim(); if(!who || /^(계층|일반)$/.test(who)) return;   // 「계층」·「일반」은 매칭 갈래 이름(원문 대상 낱말 아님 — …21117 철거민 우선공급)
