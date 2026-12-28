@@ -537,6 +537,47 @@ body.theme-dark .hu-past-title{color:#cfcfcf}
 body.theme-dark .hu-x-chip{background:#1f2229;border-color:#2c2f38;color:var(--ink-2)}
 .hu-group-body{display:flex;flex-direction:column;gap:6px;padding:8px;background:#fff}
 .hu-group-body .hu-row{background:#fafaf6}
+/* 🔵 2026-12-28 매입임대 세대 목록 접기(zfHuFoldHtml) — .hu-hb = 매입임대 카드의 세대 칸. 다른 유형의 세대 목록에는 걸리지 않는다. */
+.hb-bn{font-weight:600;color:var(--ink-2)}
+.hb-list{display:flex;flex-direction:column;gap:8px}
+details.hb-b{background:var(--paper);border-color:var(--line)}
+.hb-s{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px 8px;min-height:var(--hit);padding:8px 10px;cursor:pointer;list-style:none;background:var(--surface);color:var(--ink)}
+.hb-s::-webkit-details-marker{display:none}
+.hb-s.hu-group-active{background:var(--surface-2)}
+.hb-s:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.hb-t{grid-column:1;overflow-wrap:anywhere;font-size:calc(13px*var(--fs,1));font-weight:700}
+.hb-x{grid-column:2;display:inline-flex;gap:6px;align-items:center}
+.hb-n{grid-column:3;color:var(--ink-2);white-space:nowrap;font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.hb-s>.hb-n::after{content:' ▾'}
+details[open]>.hb-s>.hb-n::after{content:' ▴'}
+.hb-l{grid-column:1/-1;color:var(--ink-2);font-size:calc(12px*var(--fs,1));line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hb-nw{white-space:nowrap}
+.hu-hb .hb-miss{color:var(--warn);font-weight:700}
+.hu-hb .hb-b>.hu-group-body{display:block;background:var(--paper);border-top:1px solid var(--line-2);padding:8px 10px}
+.hb-c{padding-bottom:8px}
+.hb-addr{margin:0 0 4px;font-size:calc(12px*var(--fs,1));color:var(--ink-2);overflow-wrap:anywhere}
+.hb-dual{margin:4px 0 0;font-size:var(--t-xs);color:var(--ink-3)}
+.hb-r{border-top:1px solid var(--line);padding:9px 0}
+.hb-r:last-child{padding-bottom:2px}
+.hb-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:calc(13px*var(--fs,1));color:var(--ink)}
+.hb-h .hb-n{margin-left:auto}
+.hb-h .chip,.hb-c .chip{margin:0}
+.hb-p{display:flex;flex-direction:column}
+.hb-p .hb-l{color:var(--ink)}
+.hb-hos{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:baseline;font-size:calc(12px*var(--fs,1));margin:4px 0}
+.hb-ho{border:1px solid var(--line-2);border-radius:var(--r-s);padding:1px 6px;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
+.hb-note{display:flex;flex-wrap:wrap;gap:0 10px;margin-top:3px;font-size:var(--t-xs);color:var(--ink-2);align-items:baseline}
+.hb-note .hu-note-badge{all:unset;font-size:var(--t-xs);color:var(--ink-2)}
+.hb-note .hu-note-item{margin:0;display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
+.hb-note .hu-note-long,.hb-note .hu-note-price{color:var(--ink-2);font-size:var(--t-xs);margin:0}
+.hb-r .hu-diff{gap:0 8px;margin-top:3px}
+.hb-r .hu-diff-item{all:unset;font-size:var(--t-xs);font-weight:600;color:var(--ink)}
+.hu-hb :is(.hu-label,.hu-group-count,.hu-diff-head,.policy-round-head,.hu-past-only){color:var(--ink-2)}
+.hu-hb .hu-value{color:var(--ink)}
+.hu-hb .hu-sqm{color:var(--ink-3)}
+.hu-hb .hu-past-only{background:var(--surface-2);border-color:var(--line)}
+.hu-hb .hu-more-btn{background:var(--surface);color:var(--ink-2);border-color:var(--line)}
+@media(min-width:1200px){.hb-p{flex-direction:row;flex-wrap:wrap;gap:0 10px}}
 /* 🔵 주택형 묶음 — 원문 주택형(unit_group)이 있는 행만 묶는다. 표가 아니라 목록이다:
    360px 폭에서 「계층·면적·보증금·월임대료」를 표로 두면 가로로 넘친다(직전 협의).
    🔵 5단계 시안 — 묶음이 하나면 펼친 채 · 둘 이상이면 모두 접음(행 하나뿐인 묶음도). 접힌 머리 둘째 줄(.hu-ug-range)에
@@ -13693,7 +13734,7 @@ function zfPruneCardCaches(){
   const live = new Set();
   document.querySelectorAll('[data-card-id]').forEach(el => live.add(el.dataset.cardId));
   [huUnitsCache, huGroupsCache, huActiveGroup, huRegionFallback, huMapTargetId, huMapState,
-   blockAnnIds, blockInfo, blockSites, zfSiteFilter].forEach(cache => {
+   blockAnnIds, blockInfo, blockSites, zfSiteFilter, huFoldOn].forEach(cache => {
     Object.keys(cache).forEach(k => { if(!live.has(k.split('-blk')[0])) delete cache[k]; });
   });
 }
@@ -14011,6 +14052,8 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     //    그리는 같은 목록이라 한 자리만 줄 수로 바꾸면 나머지와 갈린다.
     // 🔵 2026-11-05(⑤) — 이번 회차와 값이 같은 지난 회차는 한 줄로 접는다(가르는 축 = 값 차이 → 공고일). 값이 다른 회차는 종전처럼 따로.
     //    이번 회차 행이 없는(pastOnly) 경우는 비교할 것이 없어 종전 그대로다.
+    const huFold = huFoldOn[id] = /매입임대/.test((cardEl && cardEl.dataset.housingType) || '');
+    if(huFold) wrap.classList.add('hu-hb');
     let samePast = [], diffPast = pastUnits;
     if(!pastOnly && pastUnits.length && Array.isArray(units) && units.length){
       const byDate = new Map();
@@ -14024,7 +14067,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     const sameDates = [...new Set(samePast.map(u => u.zfRoundDate))];
     const sameHtml = samePast.length
       ? `<details class="hu-past zf-past-same"><summary class="hu-past-title">🕘 지난 ${sameDates.length}회(${escapeHtml(zfRoundSpan(sameDates))}) 이번과 같은 조건 · 펼치기</summary>`
-        + `<div class="hu-past-list">${renderHousingUnitList(samePast)}</div></details>`
+        + `<div class="hu-past-list">${zfHuPastListHtml(samePast, huFold)}</div></details>`
       : '';
     const pastLineCount = countHousingUnitLines(diffPast);
     // 🔵 2026-11-24(판 E 3 (나)) — 「다른 회차」 머리에 회차 추이 한 줄(같은 단지 같은 형 · 이번 회차 + 지난 회차 세대 행 — 새 요청 0).
@@ -14037,7 +14080,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     const chainDiff = diffPast.filter(u => zfHopOf(annId, u.announcement_id) >= 1), chainDiffDates = zfChainDatesText(chainDiff.map(u => u.zfRoundDate));
     const chainHead = chainDiff.length && chainDiffDates ? ` · ${chainDiffDates}${/건$/.test(chainDiffDates) ? '' : ' 공고'}${chainDiff.length < diffPast.length ? ' 포함' : ''}` : '';
     const pastListHtml = rows => {
-      if(!roundMap || !rows.length) return renderHousingUnitList(rows);
+      if(!roundMap || !rows.length) return zfHuPastListHtml(rows, huFold);
       const byRound = new Map();
       rows.forEach(u => {
         const k = (roundMap[u.announcement_id] || {}).apply_end || '';
@@ -14059,7 +14102,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
         return parts.length ? parts.join(' · ') : '회차 정보 없음';
       };
       const gs = Array.from(byRound.values()).sort((a, b) => (b.end || '').localeCompare(a.end || ''));
-      const one = g => `<div class="policy-round-head">${escapeHtml(headOf(g))}</div>` + renderHousingUnitList(g.rows);
+      const one = g => `<div class="policy-round-head">${escapeHtml(headOf(g))}</div>` + zfHuPastListHtml(g.rows, huFold);
       // 🔵 2026-12-08(우편함 「표시층 — 당긴 시안 판 B」 ③ · 백로그 4228 ③ · 다운님 판정 14:43 r) — 펼친 「다른 회차 보기」는 최근 회차 1회만 보이고
       //    나머지 회차는 「이전 회차 n회 · m건 더 보기」로 한 번 더 접는다 · 줄 수는 접힘 머리 「(N건)」과 같은 셈(countHousingUnitLines) · 회차가 하나뿐이면 종전 그대로.
       const k = Math.min(1, gs.length);
@@ -14084,7 +14127,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     const huAllBlocks = !huIsBlock && blockHuFallback[id] === true;
     const huTitle = pastOnly
       ? `🏠 세대별 정보${huAllBlocks ? ' — 단지 구분 전 전체' : ''} (다른 회차 ${pastLineCount}건)`
-      : `🏠 세대별 정보${huAllBlocks ? ' — 단지 구분 전 전체' : ''} (${countHousingUnitLines(units)}건)`;
+      : `🏠 세대별 정보${huAllBlocks ? ' — 단지 구분 전 전체' : ''} (${countHousingUnitLines(units)}건)${huFold && zfHuFoldFits(units) && groups.length > 1 ? ` <span class="hb-bn">· 건물 ${groups.length}곳</span>` : ''}`;
     const huAllNote = huAllBlocks ? `<p class="blk-round-note">이 공고의 세대 정보는 단지별로 나뉘어 있지 않아 공고 전체를 한 번에 보여 드려요.</p>` : '';
     wrap.innerHTML = `<summary class="hu-title">${huTitle}</summary>` + huAllNote + bannerHtml + `<div class="hu-list" id="hu-list-${id}"></div>` + pastHtml;
     // 🔴 2026-09-30(표시층·필터) — 종전에는 건물이 하나이거나 다른 회차만 있으면 펼쳐 두었다. 이제 처음엔 늘 접힌다
@@ -14230,10 +14273,11 @@ function renderHousingGroupRows(id, visibleCount, mapOnly){
 
   // 건물이 1개뿐이면 "단지명 클릭" 단계를 생략하고 세대 행을 바로 표시
   // 🔵 B28 — 건물 머리가 없으므로 그 건물의 📷 칩은 목록 맨 위 한 줄에 둔다(칩이 없으면 빈 줄로 접힌다).
+  const fold = huFoldOn[id] && zfHuFoldFits(groups.flatMap(g => g.units));   // 매입임대 — 건물 접기(건물 하나면 펼친 채)
   if(groups.length === 1){
     const g = groups[0];
     const rentHead = zfRentLowHeadHtml(id, g);
-    listEl.innerHTML = (rentHead ? `<div class="zf-rentlow-head">${rentHead}</div>` : '')
+    listEl.innerHTML = fold ? zfHuFoldHtml(g, id, 0, true) : (rentHead ? `<div class="zf-rentlow-head">${rentHead}</div>` : '')
       + `<div class="hu-x-single">${zfUnitChipSlot(g.label)}</div>` + renderHousingUnitList(g.units, zfHuAnnGrouped(id, groups));   // 🔵 판 Y 3 — 블록 하나에 건물 하나
     zfFillUnitChips(id);
     if(zfWeakHeadPending[id]) zfPlaceWeakHead(id);
@@ -14250,6 +14294,7 @@ function renderHousingGroupRows(id, visibleCount, mapOnly){
 
   const shown = groups.slice(0, visibleCount);
   let html = shown.map((g, idx) => {
+    if(fold) return zfHuFoldHtml(g, id, idx);
     const label = g.building_name || g.address || g.label;
     return `<div class="hu-group">
       <div class="hu-group-head" id="hu-group-head-${id}-${idx}" onclick="event.stopPropagation();toggleHousingGroup('${id}',${idx})">
@@ -14820,6 +14865,116 @@ function zfMaxConvHtml(u){
   return `<div class="hu-ug-sub zf-maxconv"${f.text ? ` title="${zfAttr(f.text)}"` : ''}>공고문 최대 전환 · 보증금 ${parts.join(' / ')}</div>`;
 }
 
+// ===== 🔵 2026-12-28 매입임대 세대 목록 접기(우편함 「1228 표시층 5」 · 다운님 12-28 15:00 안 2 · 백로그 4388…25d08) =====
+//    건물 머리(이름 · 건수 · 전용면적 · 보증금·월 범위 · 둘째 조건 범위) → 한 번 누르면 공통값 한 번 + 값마다 한 단락 + 동호수 전부.
+//    🔴 매입임대 카드만(카드의 공급유형) — 장기전세 · 건설임대는 종전 꼴(시안 측정에서 장기전세는 묶음이 줄지 않고 첫 화면만 길어졌다).
+//    🔴 주택형 묶음(unit_group)이 있거나 보증금만 빈 행이 있으면 종전 꼴(열린 매입 0행 · 2026-12-28 전수).
+const huFoldOn = {};   // 세대 목록 id → 이 카드가 매입임대인가
+function zfHuFoldFits(units){
+  return Array.isArray(units) && units.length > 0 && !units.some(u => u.unit_group || (u.deposit == null && u.monthly_rent != null));
+}
+// 🔴 묶음 키 = 동호수·주소를 뺀 「세대 카드가 그리는 칸 전부」. 하나라도 다르면 따로 선다 — 묶어서 가려지는 값이 없게.
+function zfHuValueGroups(units){
+  const J = v => JSON.stringify(v == null ? null : v), n = v => v == null ? Infinity : Number(v), m = new Map();
+  units.forEach(u => {
+    const k = [huAreaText(u.area_sqm), u.deposit, u.monthly_rent, u.deposit_priority1, u.rent_priority1, u.unit_type, u.has_elevator,
+      u.extra_note, u.supply_target, u.recruit_count, u.conversion_date, u.zfRoundLabel, u.zfPastOnly ? 1 : 0, u.zfDiff, u.extracted_facts].map(J).join('|');
+    if(!m.has(k)) m.set(k, []);
+    m.get(k).push(u);
+  });
+  const gs = [...m.values()];
+  gs.forEach(g => g.sort((a, b) => String(a.floor_info || '').localeCompare(String(b.floor_info || ''), 'ko', { numeric: true })));
+  // 면적 작은 것부터 · 같은 면적이면 월세 낮은 것부터(금액 빈 것은 뒤)
+  const cmp = (x, y) => x === y ? 0 : x < y ? -1 : 1;
+  return gs.sort((a, b) => cmp(n(a[0].area_sqm), n(b[0].area_sqm)) || cmp(n(a[0].monthly_rent), n(b[0].monthly_rent)));
+}
+// 건물 머리 — 값이 있는 세대의 범위 + 금액이 빈 세대 수를 따로(범위에 섞지 않는다). 값 조각은 줄 가운데서 끊지 않는다.
+function zfHuFoldHeadHtml(units){
+  const nums = k => units.map(u => u[k]).filter(v => v != null).map(Number);
+  const range = (v, f, unit) => { const lo = Math.min(...v), hi = Math.max(...v); return (lo === hi ? f(lo) : f(lo) + '~' + f(hi)) + unit; };
+  const won = v => v.toLocaleString();
+  const money = (d, r) => { const a = nums(d), b = nums(r); return [a.length ? '보증금 ' + range(a, won, '원') : '', !b.length ? '' : b.every(v => v === 0) ? '월세없음' : '월 ' + range(b, won, '원')].filter(Boolean); };
+  const area = nums('area_sqm'), dual = money('deposit_priority1', 'rent_priority1');
+  const line = (ps, pre) => ps.length ? `<span class="hb-l">${pre || ''}${ps.map(t => `<span class="hb-nw">${escapeHtml(t)}</span>`).join(' · ')}</span>` : '';
+  const both = units.filter(u => u.deposit == null && u.monthly_rent == null).length, rent = units.filter(u => u.deposit != null && u.monthly_rent == null).length;
+  const miss = (t, n) => n ? `<span class="hb-l hb-miss">${t} ${ZF_UNKNOWN_PRICE} ${n}건</span>` : '';
+  return line([area.length ? '전용 ' + range(area, v => v.toFixed(2), '㎡') : ''].filter(Boolean).concat(money('deposit', 'monthly_rent')))
+    + line(dual, '또는 ') + miss('보증금·월임대료', both) + miss('월임대료', rent);
+}
+// 건물을 펼친 몸 — 건물 안 모든 세대가 같은 값(주소 · 주택유형 · 승강기 · 회차 · 비고 조각)은 위에 한 번, 다른 값은 단락마다.
+function zfHuFoldBodyHtml(units){
+  const u0 = units[0], one = f => units.every(u => JSON.stringify(f(u) == null ? null : f(u)) === JSON.stringify(f(u0) == null ? null : f(u0)));
+  const addrOne = one(u => u.address), typeOne = one(u => u.unit_type), elOne = one(u => u.has_elevator), rdOne = one(u => u.zfRoundLabel);
+  const segs = u => String(u.extra_note || '').split(/;\s*/).map(t => t.trim()).filter(Boolean);
+  const common = segs(u0).filter(t => units.every(u => segs(u).includes(t)));
+  const note = (u, ts) => { if(!ts.length) return ''; const p = zfReserveCommon([u], '모집예비자수'); return renderExtraNoteHtml(ts.join('; '), zfNoteCtxOf([u], [u.recruit_count], p && p.value)); };
+  const item = (l, v) => `<span class="hu-item"><span class="hu-label">${l}</span><span class="hu-value">${escapeHtml(v)}</span></span>`;
+  const typeF = u => u.unit_type ? item('주택유형', u.unit_type) : '', elF = u => u.has_elevator != null ? item('승강기', u.has_elevator ? '있음' : '없음') : '';
+  const fields = t => t ? `<div class="hu-fields">${t}</div>` : '';
+  // 경고색은 빈 금액 조각에만 — 아는 값까지 붉게 만들지 않는다.
+  const price = u => huPriceText(u).split(' 또는 ').map((t, i) => `<span class="hb-l">${i ? '또는 ' : ''}${t.split(' · ').map(x => `<span class="hb-nw${x.includes(ZF_UNKNOWN_PRICE) ? ' hb-miss' : ''}">${escapeHtml(x)}</span>`).join(' · ')}${i ? '' : huSqmText(u)}</span>`).join('');
+  const hos = g => {
+    const ts = g.map(u => [addrOne ? '' : u.address || '주소 정보 없음', u.floor_info || ''].filter(Boolean).join(' · ')).filter(Boolean);
+    return ts.length ? `<div class="hb-hos"><span class="hu-label">동호수</span>${ts.map(t => `<span class="hb-ho">${escapeHtml(t)}</span>`).join('')}</div>` : '';
+  };
+  const cNote = note(u0, common), dual = units.some(u => u.deposit_priority1 != null || u.rent_priority1 != null);
+  const top = (addrOne ? `<p class="hb-addr">${escapeHtml(u0.address || '주소 정보 없음')}</p>` : '')
+    + fields((typeOne ? typeF(u0) : '') + (elOne ? elF(u0) : '') + (rdOne ? huRoundBadgeHtml(u0) : ''))
+    + (cNote ? `<div class="hb-note"><span class="hu-label">비고</span>${cNote}</div>` : '')
+    + (dual ? '<p class="hb-dual">어느 조건이 적용되는지는 비고·공고문에서 확인하세요</p>' : '');
+  return `<div class="hb-c">${top}</div>` + zfHuValueGroups(units).map(g => {
+    // 대표 행 — 동호수는 묶음 전체를 이어 「보증금 조절해 보기」 고르기 칸 이름에도 모두 남긴다.
+    const u = Object.assign({}, g[0], { floor_info: g.map(x => x.floor_info).filter(Boolean).join(', ') || null });
+    const n = note(u, segs(u).filter(t => !common.includes(t)));
+    return `<div class="hb-r" data-n="${g.length}"><div class="hb-h"><b>전용 ${escapeHtml(huAreaText(u.area_sqm) || '-')}</b>${huRowBadgesHtml(u, rdOne)}<span class="hb-n">${g.length}건</span></div>`
+      + `<div class="hb-p">${price(u)}</div>${hos(g)}`
+      + fields((typeOne ? '' : typeF(u)) + (elOne ? '' : elF(u)) + (u.conversion_date ? item('분양전환', u.conversion_date) : ''))
+      + (n ? `<div class="hb-note">${n}</div>` : '') + renderHuDiffHtml(u.zfDiff) + zfMaxConvHtml(u) + zfCv2Slot(u) + '</div>';
+  }).join('');
+}
+// 건물 접기 하나. id·idx 가 있으면 이번 회차 목록(지도·강조·사진 칩과 이어지고 몸은 펼칠 때 그린다) · 없으면 「다른 회차 보기」 안(몸까지 그린다).
+function zfHuFoldHtml(g, id, idx, open){
+  const own = id != null;
+  return `<details class="hu-group hb-b"${open ? ' open' : ''}${own ? ` ontoggle="zfHuFoldToggle('${id}',${idx},this)"` : ''}>`
+    + `<summary class="hb-s"${own ? ` id="hu-group-head-${id}-${idx}"` : ''} onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onkeyup="event.stopPropagation()"><span class="hb-t">${escapeHtml(g.building_name || g.address || g.label)}</span>`
+    + `${own ? `<span class="hb-x">${zfRentLowHeadHtml(id, g)}${zfUnitChipSlot(g.label)}</span>` : ''}<span class="hb-n">${g.units.length}건</span>${zfHuFoldHeadHtml(g.units)}</summary>`
+    + `<div class="hu-group-body"${own ? ` id="hu-group-body-${id}-${idx}"` : ''}>${own && !open ? '' : zfHuFoldBodyHtml(g.units)}</div></details>`;
+}
+function zfHuFoldToggle(id, idx, d){
+  const g = (huGroupsCache[id] || [])[idx];
+  if(!g || !d.open) return;
+  const b = d.querySelector('.hu-group-body');
+  if(!b.firstElementChild){ b.innerHTML = zfHuFoldBodyHtml(g.units); zfFillUnitChips(id); }
+  if(huGroupsCache[id].length === 1) return;   // 건물 하나 — 지도는 목록을 그릴 때 이미 그 건물이다
+  setActiveHousingGroup(id, idx);
+  const addr = g.address || g.building_name;
+  if(addr) initMapForHouse({ addr, name: g.building_name || '', cid: zfGrpCid(g) }, huMapTargetId[id] || id);
+}
+// 「다른 회차 보기」 안의 세대 목록 — 매입임대면 같은 꼴로 접는다.
+function zfHuPastListHtml(units, fold){
+  return fold && zfHuFoldFits(units) ? `<div class="hb-list">${groupHousingUnits(units).map(g => zfHuFoldHtml(g)).join('')}</div>` : renderHousingUnitList(units);
+}
+
+function huRoundBadgeHtml(u){
+  return u.zfRoundLabel
+    ? `<span class="chip hu-round-badge${u.zfRoundCurrent ? '' : ' hu-round-old'}">${escapeHtml(u.zfRoundLabel)}</span>`
+    : '';
+}
+// 세대 행의 배지들(모집·예비자 · 대기 · 회차 · 이번 회차에 없음 · 평면도 칩 자리) — 세대 카드와 매입임대 접기가 함께 쓴다.
+function huRowBadgesHtml(u, skipRound){
+  const pick = zfReserveCommon([u], '모집예비자수');
+  const pickOnly = zfReserveOnly(pick, u.recruit_count);
+  // 금회 모집인원 — 경쟁률 가늠에 중요한 정보라 배지로 눈에 띄게 표시(기존 .chip 배지 스타일 재사용)
+  const recruitBadge = pickOnly ? `<span class="chip hu-recruit-badge">예비 ${escapeHtml(Number(pick.value).toLocaleString())}명 모집</span>`
+    : (pick && u.recruit_count != null ? zfCountPairHtml(zfMainWordOf([u], x => x.recruit_count), u.recruit_count, pick)   // 🔵 판 N A′ — 한 칩
+    : (u.recruit_count != null ? `<span class="chip hu-recruit-badge">모집 ${escapeHtml(String(u.recruit_count))}세대</span>` : '') + (pick ? zfPickReserveHtml(pick) : ''));
+  // 회차 배지 — 한 블록에 회차가 섞였을 때만 loadHousingUnits가 zfRoundLabel을 붙인다.
+  // 🔴 「2026-07-06 회차」라고만 쓰면 어느 쪽이 지금 것인지 모르므로 이번/지난을 함께 적고 색을 가른다.
+  const roundBadge = huRoundBadgeHtml(u);
+  // 지난 회차에만 있는 세대 — 이번 회차에서 빠진 것인지 값이 바뀐 것인지 사용자가 갈릴 수 있어 표로 밝힌다.
+  const pastOnlyBadge = u.zfPastOnly ? `<span class="chip hu-past-only">이번 회차에 같은 세대 없음</span>` : '';
+  return `${recruitBadge}${zfWaitReserveHtml([u])}${skipRound ? '' : roundBadge}${pastOnlyBadge}${u.unit_group ? '' : zfUnitChipSlot(zfUnitTypeKey(u))}`;
+}
 function renderHousingUnitRow(u){
   const addr = escapeHtml(u.address || '주소 정보 없음');
   const area = u.area_sqm != null ? huAreaText(u.area_sqm) : '-';   // 🔵 2026-12-02(판 Z 2 · 원칙 37) — 저장값 소수 둘째 자리까지(묶음 줄 huAreaText 와 같은 꼴 · 종전 toFixed(1) 26.21 → 26.2)
@@ -14848,24 +15003,12 @@ function renderHousingUnitRow(u){
   //    종전에는 여기만 종전 표시라 태백소도의 긴 조각이 알약 하나로 붙어 있었다.
   // 🔵 2026-11-09(예비자 두 말 ⓐ·ⓒ) — 모집 수가 곧 예비자 수면 배지 「예비 N명 모집」 하나 · 아니면 「모집 N세대」 + 「이번에 뽑는 예비자 N명」.
   const pick = zfReserveCommon([u], '모집예비자수');
-  const pickOnly = zfReserveOnly(pick, u.recruit_count);
   const noteHtml = u.extra_note ? renderExtraNoteHtml(u.extra_note, zfNoteCtxOf([u], [u.recruit_count], pick && pick.value)) : '';   // 🔵 2026-11-09 표기 1차
   const extraNote = noteHtml ? `<div class="hu-note-wrap"><span class="hu-label">비고</span><div class="hu-note-block">${noteHtml}</div></div>` : '';
-  // 금회 모집인원 — 경쟁률 가늠에 중요한 정보라 배지로 눈에 띄게 표시(기존 .chip 배지 스타일 재사용)
-  const recruitBadge = pickOnly ? `<span class="chip hu-recruit-badge">예비 ${escapeHtml(Number(pick.value).toLocaleString())}명 모집</span>`
-    : (pick && u.recruit_count != null ? zfCountPairHtml(zfMainWordOf([u], x => x.recruit_count), u.recruit_count, pick)   // 🔵 판 N A′ — 한 칩
-    : (u.recruit_count != null ? `<span class="chip hu-recruit-badge">모집 ${escapeHtml(String(u.recruit_count))}세대</span>` : '') + (pick ? zfPickReserveHtml(pick) : ''));
-  // 회차 배지 — 한 블록에 회차가 섞였을 때만 loadHousingUnits가 zfRoundLabel을 붙인다.
-  // 🔴 「2026-07-06 회차」라고만 쓰면 어느 쪽이 지금 것인지 모르므로 이번/지난을 함께 적고 색을 가른다.
-  const roundBadge = u.zfRoundLabel
-    ? `<span class="chip hu-round-badge${u.zfRoundCurrent ? '' : ' hu-round-old'}">${escapeHtml(u.zfRoundLabel)}</span>`
-    : '';
-  // 지난 회차에만 있는 세대 — 이번 회차에서 빠진 것인지 값이 바뀐 것인지 사용자가 갈릴 수 있어 표로 밝힌다.
-  const pastOnlyBadge = u.zfPastOnly ? `<span class="chip hu-past-only">이번 회차에 같은 세대 없음</span>` : '';
   // 변화 요약 — 이번 회차 행에만 붙는다(attachRoundDiffs가 채운다). 접지 않아도 보이도록 행 안에 둔다.
   const diffHtml = renderHuDiffHtml(u.zfDiff);
   return `<div class="hu-row">
-    <div class="hu-addr">${addr}${recruitBadge}${zfWaitReserveHtml([u])}${roundBadge}${pastOnlyBadge}${u.unit_group ? '' : zfUnitChipSlot(zfUnitTypeKey(u))}</div>
+    <div class="hu-addr">${addr}${huRowBadgesHtml(u)}</div>
     <div class="hu-fields">
       <div class="hu-item"><span class="hu-label">전용면적</span><span class="hu-value">${area}</span></div>
       ${depositRent}
