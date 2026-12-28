@@ -9,7 +9,7 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const [id, v, w, theme, out] = process.argv.slice(2)
 const V = Number(v), W = Number(w), dark = theme === 'dark'
 const b = await chromium.launch()
-const c = await b.newContext({ viewport: { width: W, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul', colorScheme: theme })
+const c = await b.newContext({ viewport: { width: W, height: W >= 1200 ? 3600 : 900 }, deviceScaleFactor: 2, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul', colorScheme: theme })
 const p = await c.newPage(), errs = []
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await routeKkokzip(p); await stubListRpc(p)
@@ -84,7 +84,7 @@ R.judge = await p.evaluate(({ id, rows, V }) => {
       c.querySelectorAll('.hu-item').forEach(x => { const l = N(x.querySelector('.hu-label').textContent), y = x.querySelector('.hu-value'); if(l === '임대조건') y.innerHTML.split('<br>').forEach((h, i) => { const d = document.createElement('i'); d.innerHTML = h; if(i) pc.push(['임대조건 안내', d.textContent]); else (d.textContent.match(/[\d,]+원|월세없음|확인 필요/g) || []).forEach(z => pc.push(['임대조건 금액', z])) }); else if(l === '보증금' || l === '월임대료') y.textContent.split(' · ').forEach(z => pc.push([l, z])); else pc.push([l, y.textContent]) })
       c.querySelectorAll('.hu-note-badge,.hu-note-long,.hu-note-price').forEach(x => pc.push(['비고', x.textContent])); c.querySelectorAll('.hu-diff-head,.hu-diff-item').forEach(x => pc.push(['다른 회차 대비', x.textContent])); c.querySelectorAll('.zf-maxconv').forEach(x => pc.push(['최대 전환', x.textContent]))
       pc.forEach(([l, t]) => { tally[l] = (tally[l] || 0) + 1; if(!tx.includes(N(t))) (lost[l] = lost[l] || []).push(N(t).slice(0, 60)) }) }) }
-    const cache = huUnitsCache[Object.keys(huUnitsCache).find(k => k.includes(id))]
+    const cache = huUnitsCache[Object.keys(huUnitsCache).find(k => k.includes(zfCardKey(id)))]
     check(cache, [...wrap.querySelectorAll('.hu-list > .hu-group')]); out.fields = tally; out.lost = lost
     wrap.querySelectorAll('.hb-list[data-past]').forEach(l => check(HB_PAST[l.dataset.past], [...l.querySelectorAll(':scope > .hu-group')])); out.lost_with_past = Object.keys(lost).length; out.past_rows = HB_PAST ? HB_PAST.reduce((a, x) => a + x.length, 0) : 0
     out.past_n = [...wrap.querySelectorAll('.hu-past [data-n]')].reduce((a, e) => a + Number(e.dataset.n), 0)
