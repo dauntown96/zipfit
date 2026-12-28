@@ -11095,7 +11095,7 @@ function zfBlkFallbackWord(sums, b){
 const zfAnnHasUg = new Set();   // 🔵 판 Y 3 — unit_group 행이 있는 원문 공고 id(블록 카드의 블록 목록 조회가 채운다 · zfHuAnnGrouped)
 function fetchBlockRecruitSums(ids, siteIds){
   if(!Array.isArray(ids) || ids.length === 0) return Promise.resolve(null);
-  return fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,building_name,unit_group,group_recruit_count,recruit_count,extracted_facts,extra_note&${idFilterFor(ids)}`, {   // 🔵 판 V 2 — extra_note(zfMainWordOf 재료)
+  return fetch(`${SUPABASE_URL}/rest/v1/housing_units?select=announcement_id,building_name,unit_type,unit_group,group_recruit_count,recruit_count,extracted_facts,extra_note&${idFilterFor(ids)}`, {   // 🔵 판 V 2 — extra_note(zfMainWordOf 재료)
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   }).then(r => r.ok ? r.json() : null).then(rows => {
     if(!Array.isArray(rows) || rows.length === 0) return null;
@@ -11166,7 +11166,14 @@ function fetchBlockRecruitSums(ids, siteIds){
         if(!zfReserveOnly(pick, tot)) return false;
         n += pick.value; return true;
       });
-      if(solo){ if(ok && n > 0){ sum[bk] = n; ro[bk] = n; } return; }   // 🔵 판 T — 행 합 = 예비자 합(행마다 같은 값을 확인함)
+      if(solo){
+        if(ok && n > 0){ sum[bk] = n; ro[bk] = n; }   // 🔵 판 T — 행 합 = 예비자 합(행마다 같은 값을 확인함)
+        else if(wn[bk] > 0){   // 🔵 2026-12-28 — 묶음 칸 없는 블록: 주택형 이름이 겹치지 않으면 세대 행 합(충주 …21229 — total_units 26 ↔ 원문 21)
+          const ty = Object.values(grp[bk]).map(G => String(G.units[0].unit_type || '').trim());
+          if(ty.every(Boolean) && new Set(ty).size === ty.length) sum[bk] = wn[bk];
+        }
+        return;
+      }
       if(ok && n > 0 && n === sum[bk]) ro[bk] = n;   // 🔴 합이 블록 수와 다르면 바꾸지 않는다(멈춤 기준 — 숫자를 짓지 않음)
     });
     if(!Object.keys(sum).length && !Object.keys(wd).length) return null;
