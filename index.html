@@ -17021,6 +17021,10 @@ async function saveSettings(){
   msgEl.textContent='저장 중...';
   // alertEmail 키는 넣지 않는다 — EF가 "키가 있을 때만" 반영하므로 기존 알림 주소가 보존된다.
   const payload=zfSettingsFormPayload();
+  // 🔴 2026-12-29(우편함 「1229 표시층 4」 일 3) — 「내 계정에도 저장」을 끈 사람의 화면 설정은 서버로 보내지 않는다(처리방침 1 · 3).
+  //    종전에는 이 단추가 스위치를 보지 않고 테마 · 글자 크기를 함께 보냈다.
+  const sync=document.getElementById('zfPrefSync');
+  if(sync && !sync.checked){ delete payload.theme; delete payload.fontSize; }
   const res=await zfPostProfile(payload);
   if(!res.ok){
     msgEl.style.color='var(--warn)';
@@ -17035,7 +17039,7 @@ async function saveSettings(){
     usage_log_consent:payload.usageLogConsent==='Y',
     max_deposit:payload.maxDeposit,
     birth_year:payload.birthYear,
-    theme:payload.theme, font_size:payload.fontSize};
+    theme:payload.theme ?? currentUser.theme, font_size:payload.fontSize ?? currentUser.font_size};
   zfRefillMatchFromProfile(currentUser);   // 🔴 G3-B — 추천 탭 진단 칸·결과를 새 저장값으로
   msgEl.style.color='var(--ink)';
   msgEl.textContent='✅ 조건이 저장됐어요.';
