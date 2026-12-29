@@ -41,6 +41,7 @@ import { BACKLOG_DB, MAILBOX_DB, DOC_PAGES, KIND_NAME, notionClient, judgeStale,
 import { BASE_DATE_SQL, judgeBaseDate } from './base-criteria-date.mjs'
 import { CITY_GAP_SQL, judgeCityGap } from './city-gap.mjs'
 import { FEEDBACK_LOG_SQL, feedbackLine } from './feedback-429.mjs'
+import { judgeLhPageFar } from './lh-page-far.mjs'
 
 const now = new Date()
 const hourUtc = now.getUTCHours()
@@ -2643,10 +2644,8 @@ try {
              + cos(radians(l.lat)) * cos(radians(g.lat)) * power(sin(radians(g.lng - l.lng) / 2), 2))))::int as m
       from l join public.complex_geo g on g.complex_id = l.complex_id and g.source <> 'lh_page' and g.lat is not null and g.lng is not null
      order by 2 desc`)
-  const far = rows.filter(r => r.m > 300)
-  add('lh_page_far', 'LH 공고 지도 좌표 ↔ juso 300m 넘음', far.length ? 'warn' : 'pass',
-    far.length ? `${far.length}단지 — ${far.slice(0, 10).map(r => `단지 ${r.id} ${r.m}m`).join(' · ')}(핀은 juso 그대로 · 대조 ${rows.length}단지)` : `0(대조 ${rows.length}단지 · 최대 ${rows[0]?.m ?? 0}m)`,
-    '같은 단지 juso 좌표와 LH 공고 페이지 탭 좌표가 둘 다 있을 때 거리 ≤ 300m — 넘으면 ⚠️(사람이 어느 쪽이 단지 자리인지 본다 · 안 멈춤)')
+  const j = judgeLhPageFar(rows)   // 🔵 2026-12-29 — 사람이 확인한 예외(까닭·거리와 함께)는 lh-page-far.mjs FAR_OK
+  add('lh_page_far', 'LH 공고 지도 좌표 ↔ juso 300m 넘음', j.status, j.value, j.rule)
 } catch (e) {
   addBlind('lh_page_far', 'LH 공고 지도 좌표 ↔ juso — 점검 불능', 'warn', String(e).slice(0, 200), 'complex_lh_coords · complex_geo 를 읽는다(못 읽으면 ⚠️)')
 }
