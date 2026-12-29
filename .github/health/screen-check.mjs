@@ -166,7 +166,7 @@ const browser = await chromium.launch()
 //    탐침 뜻이 「운영에서 받는가」인 자리(첫 열기 · 느린 망 8초 · 로그인 바퀴 · 퍼즈 · 페르소나)는 대역을 걸지 않는다.
 const LIST_DIR = mkdtempSync(pjoin(tmpdir(), 'screen-list-'))
 const listCount = { main: 0, seeded: 0, stubs: [] }
-const stubCtx = async c => { const info = await stubListRpc(c, { dir: LIST_DIR, maxAgeMin: 120 }); listCount.stubs.push(info); return info }
+const stubCtx = async c => { const info = await stubListRpc(c, { dir: LIST_DIR, maxAgeMin: 120, reads: false }); listCount.stubs.push(info); return info }
 // 🔵 2026-11-19(우편함 「코드·운영 — 16장」 · 순위표 9위) — 점검 전체 감시 시한. 2026-11-19 06:18 UTC push 실행(run 44468234254)은 첫 열기 90초 초과 →
 //    「20초 뒤 한 번 다시 연다」 뒤 아무 줄 없이 20분 멈췄다가 작업 한도(25분)에 취소돼 「결과 파일을 남기지 못했다」로만 남았다(#1141 · 어디서 멈췄는지 0).
 //    이제 SCREEN_DEADLINE_MIN(기본 18분)을 넘기면 마지막으로 들어선 자리(stage)를 실은 runner ❌ 로 결과 파일을 쓰고 끝낸다 — 판정 뜻은 종전 그대로(실패 · 이슈).

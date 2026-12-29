@@ -6,7 +6,7 @@
 //   Playwright route 로 가지 파일을 돌려주면 SDK 는 등록 도메인으로 보고 지도를 그린다.
 // 🔴 운영에 쓰지 않는다: 같은 출처 요청은 배포본으로 나가지 않는다(로컬에 없는 파일은 404 — 배포본과 가지가 섞이지 않게) ·
 //   이용 기록(usage_events) 송신은 201 로 받아 끝내고 · 의견 보내기(submit-feedback)·프로필 저장(save-user-profile)·계정 삭제(delete-account)는 막는다.
-//   Supabase 읽기(anon)는 그대로 운영으로 간다 — 목록 RPC 는 함께 stubListRpc(scripts/render-list-stub.mjs)를 걸어 렌더마다 부르지 않는다(원칙 26).
+//   Supabase 읽기(anon)는 함께 stubListRpc(scripts/render-list-stub.mjs)를 걸면 받아 둔 응답을 쓴다(2026-12-29 목록 밖 읽기까지 · 운영 값은 ZIPFIT_RENDER_LIVE=1 · 원칙 26).
 // 🔴 운영 화면을 재는 측정(health-screen · 배포본 점검)에는 쓰지 않는다 — 이건 가지 화면을 그려 보는 도구다.
 //
 // 쓰는 법(Playwright):
@@ -63,7 +63,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   let pw
   try { pw = await import('playwright') } catch { pw = (await import('node:module')).createRequire(import.meta.url)('playwright') }
   const { chromium } = pw
-  const { stubListRpc } = await import('./render-list-stub.mjs')
+  const { stubListRpc, stubSummary } = await import('./render-list-stub.mjs')
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul',
     colorScheme: argv.includes('--dark') ? 'dark' : 'light' })
@@ -72,7 +72,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   page.on('pageerror', e => errors.push(String(e).slice(0, 160)))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 160)) })
   const info = await routeKkokzip(page)
-  await stubListRpc(page)
+  const stub = await stubListRpc(page)
   await page.goto(`${info.origin}/?n=${encodeURIComponent(id)}`, { waitUntil: 'domcontentloaded', timeout: 90000 })
   await page.waitForFunction(i => !!document.getElementById('map-' + i) || !!document.querySelector(`[id^="map-"][id*="${i}"]`), id, { timeout: 60000 }).catch(() => {})
   await page.waitForTimeout(6000)
@@ -96,6 +96,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (bb) await page.screenshot({ path: shotMap, clip: { x: 0, y: Math.max(0, bb.y - 8), width, height: Math.min(900, bb.height + 64) } })
   }
   console.log(JSON.stringify({ id, width, map_box: r.box, map_tiles: r.tiles, juso_src_note: r.note, served: info.served, missing: info.missing.slice(0, 10),
-    blocked: info.blocked, console_errors: errors.length, errors: errors.slice(0, 3) }))
+    blocked: info.blocked, data: stubSummary(stub), console_errors: errors.length, errors: errors.slice(0, 3) }))
   await browser.close()
 }

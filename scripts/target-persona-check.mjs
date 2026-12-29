@@ -23,7 +23,7 @@
 // 🔵 2026-11-19(우편함 「코드·운영 — 14장」 ② · 💡 「페르소나 여정 점검기」) — --flow match --rules scripts/target-persona-rules.json:
 //   남은 카드에 「이 페르소나에게 이 제목만 가리키는 공고는 남지 않는다」 규칙을 대고 마지막 줄 PERSONA_WALK_JSON= 을 낸다(health-screen 하루 1회 · 판정 ℹ️/⚠️만).
 //   예: node scripts/target-persona-check.mjs --flow match --only P1,P2,P3,P4,P5 --rules scripts/target-persona-rules.json
-// 목록 RPC 는 scripts/render-list-stub.mjs 캐시(운영 anon 응답 그대로 · 원칙 26)를 쓴다. 키 행·소득 표는 화면이 부르는 운영 anon REST 그대로다.
+// 목록 RPC 는 scripts/render-list-stub.mjs 캐시(운영 anon 응답 그대로 · 원칙 26)를 쓴다. 키 행·소득 표도 2026-12-29 부터 받아 둔 운영 anon 응답(30분 · 받은 시각 = meta 캐시 reads) — 운영 값 그대로는 ZIPFIT_RENDER_LIVE=1 · 정기 점검은 ZIPFIT_RENDER_READS=0.
 // DB 쓰기 0 · 운영 화면을 재는 것이 아니다(배포본이 아니라 로컬 판을 띄운다).
 
 import { createServer } from 'node:http'
