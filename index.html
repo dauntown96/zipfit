@@ -9859,6 +9859,15 @@ async function zfEnsureTargetBirthVr(){
 }
 // 문구 — 다운님 승인 2026-10-08(우편함 「표시층 — 추천 매칭 2단계」 「## 승인」). 맞음 줄은 공급 대상만 본 판정이라
 //    「신청 자격 전체가 맞다」로 읽히지 않게 「대상 조건」이라고 쓴다.
+// 🔵 2026-12-29(다운님 결정 2026-12-28 22:58 「원문 구절 넣기」 · 우편함 「1229 표시층 — …」 일 2) — 다자녀 「확인 필요」 안내에 몇 명 이상인지가 없어
+//    자녀 1명인 사람이 왜 확인하라는지 알 수 없었다. 공급대상.원문(판정이 이미 받은 quotes)에서 「N명 이상의 직계비속…을 양육하는 ○○」 구절만 그대로 잘라 낸다.
+//    🔴 글자를 짓지 않는다 — 자르기와 「…」뿐(괄호 안 「태아를 포함하며」 뒤만 줄인다). 대상이 다자녀 하나가 아니거나 · 구절을 못 찾은 원문이 하나라도 있으면 빈 배열 = 종전 안내.
+const ZF_TARGET_KIDS_PHRASE = /(?:\d+|[두세네])\s*명\s*이상의\s*직계비속[^\n]*?양육하는\s*(?:가구|무주택세대구성원)/;
+function zfTargetKidsPhrases(v){
+  if((v.names || []).join() !== '다자녀' || !(v.quotes || []).length) return [];
+  const ps = v.quotes.map(q => (ZF_TARGET_KIDS_PHRASE.exec(String(q)) || [''])[0].replace(/(\([^()]*?태아를 포함하며 )[^()]+\)/, '$1…)'));
+  return ps.every(Boolean) ? [...new Set(ps)] : [];
+}
 function zfTargetNoteHtml(v){
   if(!v) return '';
   const nm = escapeHtml((v.names || []).join('·'));
@@ -9893,8 +9902,11 @@ function zfTargetNoteHtml(v){
     return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${nm ? `${nm} ` : ''}대상 조건은 맞지만 ${tail} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
   }
   if(v.state === 'check'){
-    const why = (v.checks || []).length ? ` (${escapeHtml(v.checks.join(' · '))})` : '';
-    if((v.targets || []).length) return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 이 공고의 모집 대상은 ${v.targets.map(t => `「${escapeHtml(t)}」`).join(' · ')}이에요${why} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
+    const kids = (v.targets || []).length ? [] : zfTargetKidsPhrases(v);
+    const checks = (v.checks || []).filter(c => !kids.length || !kids.every(p => p.includes(c)));   // 구절 안에 이미 있는 말(「태아를 포함」)은 괄호로 되풀이하지 않는다
+    const why = checks.length ? ` (${escapeHtml(checks.join(' · '))})` : '';
+    const quoted = kids.length ? kids : (v.targets || []);
+    if(quoted.length) return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 이 공고의 모집 대상은 ${quoted.map(t => `「${escapeHtml(t)}」`).join(' · ')}이에요${why} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
     return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${nm ? `이 공고는 ${nm} 대상 모집이에요` : '대상 조건이 있는 공고예요'}${why} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
   }
   return '';
