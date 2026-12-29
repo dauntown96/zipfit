@@ -68,8 +68,9 @@ export const listCacheFile = (dir, key) => join(dir, `list-rpc-${createHash('md5
 export function listKeyOf(req) {
   let key = req.method() === 'POST' ? argKey(req.postData()) : null
   if (key == null) return null
-  const off = new URL(req.url()).searchParams.get('offset')
-  return off ? key + ` offset=${off}` : key
+  const q = new URL(req.url()).searchParams, off = q.get('offset'), or = q.get('or')
+  // 🔵 2026-12-29 — 첫 화면은 열린 공고 먼저(?or=) 받는다. 전량과 같은 키로 담으면 뒤의 전량 요청이 덜 든 목록을 받는다.
+  return key + (or ? ` or=${or}` : '') + (off ? ` offset=${off}` : '')
 }
 // 🔵 2026-11-22(우편함 「표시층 — 화면 점검 가볍게」 1) — 운영에서 이미 받은 응답을 캐시에 심는다(화면 점검의 측정용 첫 열기가 받은 목록을
 //    같은 실행의 다른 문맥이 다시 받지 않게). 받은 바이트 그대로 — 손으로 옮기지 않는다.
