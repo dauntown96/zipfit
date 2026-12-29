@@ -70,4 +70,23 @@ with tempfile.TemporaryDirectory() as d:
     t("표지 없는 파일 → 종전 줄어듦", v["plain.sql"]["verdict"], "줄어듦")
     t("표지 있어도 값 바뀜은 그대로", v["open2.sql"]["verdict"], "값·결론이 바뀜")
 t("move-in-date 에 표지", rc.scope_of("move-in-date.sql"), "open_cards")
+# 🔵 2026-12-29(「1229 코드·운영 4」 일 3) — --years: 연도 거름만 바꾼다 · 거름 없는 파일은 건너뛴다 · 거름 밖 2026은 멈춘다
+t("--years 한 해", rc.parse_years("2027"), (2027, 2027))
+t("--years 두 해", rc.parse_years("2026-2027"), (2026, 2027))
+for bad in ("27", "2027-2026", "2027;drop"):
+    try:
+        rc.parse_years(bad); got = "받음"
+    except SystemExit:
+        got = "거절"
+    t(f"--years 「{bad}」", got, "거절")
+t("한 해로 바꿈(머리 주석 2026은 버림)", rc.with_years("-- 2026\nselect 1 where a.yr=2026 and yr = 2026", (2027, 2027)), "select 1 where a.yr=2027 and yr=2027")
+t("두 해로 바꿈", rc.with_years("select 1 where a.yr=2026 and x", (2026, 2027)), "select 1 where a.yr between 2026 and 2027 and x")
+t("연도 거름 없음 → 건너뜀", rc.with_years("select 1", (2027, 2027)), None)
+try:
+    rc.with_years("select '2026-03' where a.yr=2026", (2027, 2027)); got = "받음"
+except ValueError:
+    got = "멈춤"
+t("거름 밖 2026 → 멈춤", got, "멈춤")
+none = sorted(f.name for f in rc.SQL_DIR.glob("*.sql") if rc.with_years(f.read_text(encoding="utf-8"), (2027, 2027)) is None)
+t("거름 없는 파일 = 표 전체·열린 카드를 세는 다섯", none, ["common-forms.sql", "local-corp-period-trust.sql", "move-in-date.sql", "sh-recruiting-not-open.sql", "source-page-diff.sql"])
 print(f"dictionary-recheck {n}/{n}")
