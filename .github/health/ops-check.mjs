@@ -2193,13 +2193,14 @@ try {
 //    묶음 첨부 > 0 · 취소공고 뺌)로 문턱까지 채울 수 있는 묶음 수 · 그 묶음의 모자란 합. ℹ️ 셈만(판정 0 · HARD 밖) · 문턱을 index.html 에서 못 읽으면 ⚠️(점검 불능).
 //    SIMULATE=rent_verdict_gap 이면 가짜 묶음 하나(채울 수 있음)를 더한다.
 //    🔵 2026-12-03(우편함 「코드·운영 — 쉰다섯째」 1) — 매입임대 묶음은 뺀다: 화면이 매입에 ㎡당 판정어를 달지 않는다(B′ · #1425 · index.html `tk !== '매입임대'`) — 문턱을 채워도 판정어가 생기지 않는다.
+//    🔵 2026-12-29(우편함 「1229 코드·운영 4」 일 2) — 공공임대는 50년 / 6·10년 묶음으로 센다(스냅숏에 옛 통합 묶음 행이 함께 있어 두 번 세지 않게 옛 묶음은 뺀다).
 try {
   const m = /const\s+ZF_RENT_SMALL_N\s*=\s*(\d+)\s*;/.exec(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'))
   if (!m) throw new Error('index.html 에서 ZF_RENT_SMALL_N 을 못 읽음(이름·꼴이 바뀌면 이 점검도 고친다)')
   const N = Number(m[1])
   const rows = await sqlRead(`with d as (select (now() at time zone 'Asia/Seoul')::date as today),
-    g as (select housing_type_std t, sido_nm s, n from zipfit_ops.rent_sqm_quartiles where sido_nm is not null and n_open > 0 and n < ${N} and housing_type_std <> '매입임대'),
-    l as materialized (select x.announcement_id, x.source, x.housing_type, x.apply_end, x.sido_nm
+    g as (select housing_type_std t, sido_nm s, n from zipfit_ops.rent_sqm_quartiles where sido_nm is not null and n_open > 0 and n < ${N} and housing_type_std not in ('매입임대', '공공임대(6·10·50년)')),
+    l as materialized (select x.announcement_id, x.source, x.housing_type, x.title, x.apply_end, x.sido_nm
                          from public.get_announcements_deduped() x, d where x.apply_end >= d.today - 365 and x.apply_end < d.today),
     k as materialized (select a.announcement_id, public.announcement_dedup_key(a.title) dk, a.apply_end, a.attachment_urls
                          from public.announcements a, d
@@ -2208,7 +2209,7 @@ try {
                   sum(case when jsonb_typeof(k.attachment_urls) = 'array' then jsonb_array_length(k.attachment_urls) else 0 end) att,
                   bool_or(aa.status is not null and public.analysis_status_done(aa.status)) done
              from k left join public.announcement_analysis aa on aa.announcement_id = k.announcement_id group by 1, 2),
-    c as (select l.announcement_id, coalesce(m.std_type, nullif(l.housing_type, '')) t,
+    c as (select l.announcement_id, case when m.std_type = '공공임대(6·10·50년)' then zipfit_ops.rent_public_term_type(m.std_type, l.title) else coalesce(m.std_type, nullif(l.housing_type, '')) end t,
                  nullif(array_to_string(case when t.a[1] in ('광주광역시', '전라남도') then array['전남광주통합특별시'] || t.a[2:]
                                              when t.a[1] = '강원도' then array['강원특별자치도'] || t.a[2:]
                                              when t.a[1] = '전라북도' then array['전북특별자치도'] || t.a[2:] else t.a end, ' '), '') s

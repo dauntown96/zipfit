@@ -10,6 +10,8 @@
                                                              # 줄어든 줄을 그 덤프(기준선 무렵)와 가장 새 덤프로 로컬 대조 → 줄인 공고 ID
   python3 scripts/dictionary-recheck.py --run-on-dump ../zipfit-backup/dumps/zipfit_YYYYMMDD.dump --save-run old.json
                                                              # 관리 API 대신 지난 덤프로 실행 → 그날 기준선(--baseline old.json으로 비교)
+  python3 scripts/dictionary-recheck.py --years 2027         # 연도 거름(yr=2026)만 바꿔 센다 → 기준선 값과 나란히 놓은 표(판정·알림 없음)
+  python3 scripts/dictionary-recheck.py --years 2026-2027    # 두 해를 섞어 센다(같은 표)
   끝 상태: 오류·시간 초과가 하나라도 있으면 1.
 
 - 읽기만 한다: 파일마다 관리 API `POST /v1/projects/<ref>/database/query`에 파일 내용을 그대로 싣는다(SELECT 한 문장 —
@@ -163,10 +165,47 @@ def git_sha() -> str:
         return "?"
 
 
-def run_all(files: list[Path], wait: bool, timeout: float) -> dict:
+# 🔵 2026-12-29(우편함 「1229 코드·운영 4」 일 3) — 사전 SQL은 모두 「공고일이 2026년인 공고」만 센다(yr=2026). 해가 바뀌면 새 공고가 어느 파일에도 안 잡힌다.
+#   파일은 그대로 두고(2026 판 · 기준선 비교 그대로) 실행할 때 그 거름만 바꿔 다른 해를 센다. 사전 행을 섞을지 나눌지는 여기서 정하지 않는다.
+YEAR_RE = re.compile(r"\byr\s*=\s*2026\b")
+
+
+def parse_years(text: str) -> tuple[int, int]:
+    m = re.fullmatch(r"(20\d\d)(?:-(20\d\d))?", text.strip())
+    if not m or (m.group(2) and m.group(2) < m.group(1)):
+        raise SystemExit("--years 는 2027 또는 2026-2027 꼴")
+    return int(m.group(1)), int(m.group(2) or m.group(1))
+
+
+def with_years(sql: str, years: tuple[int, int]) -> str | None:
+    """연도 거름을 바꾼 SQL. 거름이 없는 파일(표 전체·열린 카드를 세는 파일)은 None. 거름 밖에 2026이 남으면 멈춘다(반쪽만 바뀐 셈을 막는다)."""
+    body = strip_comments(sql)
+    lo, hi = years
+    out, n = YEAR_RE.subn(f"yr={lo}" if lo == hi else f"yr between {lo} and {hi}", body)
+    if not n:
+        return None
+    if "2026" in YEAR_RE.sub("", body):
+        raise ValueError("연도 거름 밖에 2026이 있다 — 손으로 본다")
+    return out
+
+
+def years_report(now: dict, base: dict | None, skipped: list[str], label: str) -> str:
+    bfiles = (base or {}).get("files", {})
+    md = [f"### 📚 사전 — {label} 공고로 센 값(판정·알림 없음)", "", f"| SQL 파일 | 초 | 기준선(2026) | {label} |", "|---|---|---|---|"]
+    for name in sorted(now):
+        r, b = now[name], bfiles.get(name, {})
+        md.append(f"| {name} | {fmt(r.get('seconds'))} | {head_values(b['result']) if b.get('status') == 'ok' else '—'} | "
+                  + (head_values(r["result"]) if r["status"] == "ok" else f"{r['status']} {r.get('error', '')[:120]}") + " |")
+    md += ["", "연도 거름이 없어 돌리지 않음: " + (" · ".join(skipped) or "없음")]
+    return "\n".join(md)
+
+
+def run_all(files: list[Path], wait: bool, timeout: float, years: tuple[int, int] | None = None) -> dict:
     out = {}
     for f in files:
         sql = f.read_text(encoding="utf-8")
+        if years:
+            sql = with_years(sql, years)
         if WRITE_WORDS.search(strip_comments(sql)):
             out[f.name] = {"status": "error", "error": "쓰기 낱말 — 실행하지 않음", "sha256": sha(sql)}
             print(f"  {f.name}: 쓰기 낱말 — 건너뜀", file=sys.stderr)
@@ -591,6 +630,7 @@ def main():
     ap.add_argument("--dump-old", type=Path)
     ap.add_argument("--dump-new", type=Path, help="기본: --dump-old와 같은 폴더의 가장 새 덤프")
     ap.add_argument("--pg-port", type=int, default=55432)
+    ap.add_argument("--years", type=parse_years, help="연도 거름을 바꿔 센다(2027 · 2026-2027) — 기준선과 나란히 보기만")
     ap.add_argument("--json-out", type=Path, help="판정·덤프 대조 결과 JSON")
     a = ap.parse_args()
 
@@ -598,6 +638,18 @@ def main():
     if a.only:
         files = [f for f in files if any(f.name.startswith(o) for o in a.only)]
     texts = {f.name: f.read_text(encoding="utf-8") for f in files}
+
+    if a.years:
+        if a.write_baseline or a.from_run or a.run_on_dump or a.dump_old:
+            ap.error("--years 는 다른 실행·기준선 옵션과 함께 쓰지 않는다")
+        lo, hi = a.years
+        skipped = [f.name for f in files if with_years(texts[f.name], a.years) is None]
+        now = run_all([f for f in files if f.name not in skipped], wait=not a.no_wait, timeout=a.timeout, years=a.years)
+        base = json.loads(a.baseline.read_text(encoding="utf-8")) if a.baseline.exists() else None
+        print(years_report(now, base, skipped, f"{lo}년" if lo == hi else f"{lo}~{hi}년"))
+        if a.save_run:
+            a.save_run.write_text(json.dumps({"years": [lo, hi], "main_sha": git_sha(), "files": now}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        sys.exit(1 if any(v.get("status") != "ok" for v in now.values()) else 0)
 
     if a.run_on_dump:
         now = run_on_dump(a.pg_port, a.run_on_dump, texts)

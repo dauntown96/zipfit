@@ -51,7 +51,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45   # 해가 바뀌면 올해 판을 한 번 더 돈다(2026-12-29)
     steps:
       - uses: actions/checkout@v7
 
@@ -115,6 +115,21 @@ jobs:
             echo "알림 0 · 열린 이슈 없음"
           fi
 
+      # 🔵 2026-12-29(우편함 「1229 코드·운영 4」 일 3) — 사전 SQL은 2026년 공고만 센다. 2027년부터는 올해 공고로도 한 번 세어 나란히 보여 준다(표만 — 알림·이슈·기준선 없음).
+      #   위 판정(2026 판 ↔ 기준선)과 따로다 — 이 단계가 실패해도 실행은 실패로 치지 않는다.
+      - name: This year too (read only · table only)
+        if: always()
+        continue-on-error: true
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set +e
+          Y=$(TZ=Asia/Seoul date +%Y)
+          if [ "$Y" -le 2026 ]; then echo "올해 $Y — 2026 판과 같아 건너뜀"; exit 0; fi
+          python3 scripts/dictionary-recheck.py --years "$Y" --save-run run-year.json > report-year.md; rc=$?
+          { echo; cat report-year.md; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
       - name: Upload result
         if: always()
         uses: actions/upload-artifact@v7
@@ -124,4 +139,6 @@ jobs:
             report.md
             run.json
             verdict.json
+            report-year.md
+            run-year.json
           retention-days: 30
