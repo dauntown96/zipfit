@@ -308,6 +308,7 @@ body.theme-dark .pol-xref-btn{background:#1f2229;border-color:#3a3e48;color:var(
 .zf-site-pick-label{flex:0 0 auto;font-size:var(--t-xs);font-weight:600;color:#666}
 .zf-site-chip{flex:0 0 auto;border:1px solid #D6DEEF;background:#EEF2FA;color:#3D5A99;border-radius:var(--r-s);padding:3px 10px;font-size:var(--t-xs);font-weight:600;cursor:pointer;font-family:inherit}
 .zf-site-chip.on{background:#3D5A99;color:#fff;border-color:#3D5A99}
+body.theme-dark .zf-site-pick-label{color:var(--ink-3,#9aa0aa)}
 body.theme-dark .zf-site-chip{background:#26324a;color:#c3d2f2;border-color:#34425f}
 body.theme-dark .zf-site-chip.on{background:#5b78b8;color:#fff}
 /* 🔵 2026-10-02 — 검색어 강조(공고 탭 검색 · 정책 안내 검색). 글자 모양은 그대로 두고 바탕만 칠한다 */
@@ -931,6 +932,9 @@ html[data-ui="d3"] .zf3-card [data-sum-for]>div{background:var(--surface)!import
 html[data-ui="d3"] .zf3-card [data-sum-for] a{color:var(--ink)!important;text-decoration:underline;text-underline-offset:2px}
 html[data-ui="d3"] .zf3-card [data-sum-for]>div.zf-sum-stale{background:var(--warn-bg)!important;border-color:var(--warn)!important;color:var(--warn)!important}
 html[data-ui="d3"] .zf3-card>div[id^="ncard-"]{margin:0 -14px 0 -18px!important;padding:12px 14px 14px 18px!important;background:var(--surface)!important;border-top:1px solid var(--line-2)!important;border-radius:0!important}
+/* 🔴 2026-12-29(우편함 「1229 표시층 2」 일 1) — 맞춤 결과 카드 상세(mcard-)는 위 줄에서 빠져 인라인 바탕 #f8f8f8 이 어두운 화면에도 남았다(「이 공고의 특이점」 제목이 흰 바탕에 묻힘).
+   어두운 화면에서만 공고 탭 상세와 같은 바탕·선으로 — 밝은 화면은 종전 그대로 */
+html[data-ui="d3"] body.theme-dark .zf3-card>div[id^="mcard-"]{background:var(--surface)!important;border-top-color:var(--line-2)!important}
 /* 가로 노선 — 역 간격은 같게, 「오늘」 깃발만 경과에 비례 */
 .zf3-route{margin:2px 0 8px}
 .zf3-line{--n:4;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));padding-top:14px;margin:2px 0 0}
@@ -11409,11 +11413,13 @@ function loadAnnouncementExtras(annId, detailEl, id, useGroup){
   // 🔵 B28 — 세대 목록이 넘길 머리 키. loadHousingUnits 가 바로 앞에서 만든 약속을 **지금** 잡는다
   //    (나중에 잡으면 같은 자리에 다시 불린 다음 공고의 약속을 잡을 수 있다). 없으면 머리 없음으로 본다.
   const keysP = huKeysReady[id] ? huKeysReady[id].promise : Promise.resolve(null);
+  const blkSlot = /-blk\d+$/.test(id) ? document.getElementById('extras-slot-' + id) : null;   // 2026-12-29 — 블록을 다시 받으면 본문이 새로 선다. 앞 요청의 늦은 답이 새 자리에 한 번 더 붙지 않게
   resolveAnnouncementIds(annId, useGroup).then(ids => fetch(`${SUPABASE_URL}/rest/v1/announcement_extras?${idFilterFor(ids)}&order=extra_type,building_address`, {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   }).then(r => r.ok ? r.json() : null).then(rows => zfRoundsIfOrphan(rows, annId, ids, useGroup, id).then(roundMap => [rows, roundMap])))
   .then(([rows, roundMap]) => keysP.then(keys => [rows, keys, roundMap])).then(([rows, keys, roundMap]) => {
     if(!zfStillOurs(id, ownerAnn)) return;   // 그 사이 이 자리에 다른 공고가 왔다
+    if(blkSlot && !blkSlot.isConnected) return;
     // 🔵 2026-10-06(Z-1 PR-B ②) — 단지 모양 블록 본문은 그 단지 이미지만(site_label · unit_key 머리 — zfExtraInSite).
     if(zfSiteFilter[id] && Array.isArray(rows)) rows = rows.filter(r => zfExtraInSite(r, zfSiteFilter[id]));
     if(!Array.isArray(rows) || rows.length === 0){
@@ -12115,10 +12121,13 @@ function toggleBlockGroup(id, idx){
 
 // 블록 본문의 세대 자리 글 — loadHousingUnits 가 답을 받은 뒤에만 부른다(2026-12-29). failed = 요청 실패 — 「없어요」라고 말하지 않는다.
 // 🔴 2026-10-02 — 블록 밖(대표 ID)에 이 공고 세대가 있으면 「아직 없어요」는 거짓이다 — 아래 전체 세대로 보낸다.
-function zfBlkHuNote(subId, cardId, failed){
+// 🔵 2026-12-29(우편함 「1229 표시층 2」 일 2) — 실패면 본문의 「받았음」 표시(blkLoadedFor)를 걷어, 접었다 펴면 toggleBlockGroup 이 다시 받는다. 받는 중·성공은 표시가 남아 다시 받지 않는다.
+function zfBlkHuNote(subId, cardId, failed, annId){
   const slot = document.getElementById('hu-slot-' + subId);
   const note = slot && slot.parentElement && slot.parentElement.querySelector('[data-zf-blk-hu]');
   if(!note) return;
+  const body = note.parentElement;
+  if(failed && body.dataset.blkLoadedFor === zfBlockKey(annId, zfSiteFilter[subId] || '')) delete body.dataset.blkLoadedFor;
   note.textContent = failed ? '⚠️ 데이터를 불러오지 못했어요'
     : blockHuFallback[cardId] ? '이 단지만 따로 나눈 세대 정보는 없어요. 아래 「세대별 정보 — 단지 구분 전 전체」에 이 공고의 세대가 모두 있어요.'
     : '이 단지의 세대 정보는 아직 없어요.';
@@ -14072,7 +14081,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
         else if(fb && zfBlkMapOk(id)) initMapForHouse(fb, mid);
         else mapFail(mid, '위치 정보가 없어요', '세대정보도 폴백 주소도 없다(정밀주소·시군구 모두 비어 있음)');
       });
-      if(huIsBlock) zfBlkHuNote(id, huCardId, huFetchFailed);
+      if(huIsBlock) zfBlkHuNote(id, huCardId, huFetchFailed, annId);
       // 🔴 한 칸 카드 상세 경로에서만 안내를 넣는다 — 블록 본문의 글은 바로 위 zfBlkHuNote 가 맡는다.
       if(!huFetchFailed && !huIsBlock){
         const kind = zfCardEmptyKindFor(annId);
@@ -14196,7 +14205,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
   }).catch(err => {
     zfResolveHuKeys(huKeys, zfHuHeadKeys([], [], [], true));
     console.error('ZipFit 세대정보 로드 실패:', err);
-    if(huIsBlock && zfStillOurs(id, ownerAnn)) zfBlkHuNote(id, huCardId, true);
+    if(huIsBlock && zfStillOurs(id, ownerAnn)) zfBlkHuNote(id, huCardId, true, annId);
     const fb = huRegionFallback[id];
     const mid = huMapTargetId[id] || id;
     if(fb && zfBlkMapOk(id)) initMapForHouse(fb, mid);
