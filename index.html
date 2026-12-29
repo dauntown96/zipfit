@@ -1610,8 +1610,13 @@ html.zf12 .zf12-l2 > .zf3-route{display:none!important}
 html.zf12 .zf12-l2 > :empty{display:none}
 /* 🧪 재편 시안 상세 읽기(?read=a|b) — 위계 세 층: 절 18px/700 · 소절 16px/700 · 본문 14px(행 머리는 13px/600 이름표) · 행은 접지 않음 */
 .pol-sub-head{margin:14px 0 6px;font-size:calc(16px*var(--fs,1));font-weight:700;color:var(--ink);line-height:1.4}
-.pol-blk{padding:8px 0 10px;border-bottom:1px solid var(--line-2,#e2e3e6)}
+.pol-blk{padding:8px 12px 10px;border-bottom:1px solid var(--line-2,#e2e3e6)}
 .pol-blk:last-child{border-bottom:0}
+/* 🔵 2026-12-29(우편함 「1229 표시층 — …」 일 3) — 상자 테두리(.policy-item)는 남았는데 좌우 안쪽이 0이라 작은 제목이 왼쪽 테두리에 붙었다. 좌우 12px은 상자가 갖고(고정 행 summary와 같은 값)
+   요점·원문 접기가 따로 갖던 12px은 걷는다 — 본문 자리는 그대로 */
+.pol-blk .pol-pl{padding-left:0;padding-right:0}
+.pol-blk .pol-raw{margin-left:0;margin-right:0}
+.pol-plain-off .pol-blk .pol-raw>.policy-content{padding-left:0;padding-right:0}
 .pol-blk-h{font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--ink-2);margin:0 0 4px;line-height:1.4}
 .pol-blk .policy-content,.pol-blk .pol-pl{font-size:calc(14px*var(--fs,1));line-height:1.65;color:var(--ink)}
 .pol-nav-a button{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
