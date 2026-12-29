@@ -96,6 +96,8 @@ body.fs-large{font-size:17px;--fs:1.2}
 .zf-cls>legend{padding:0}
 .zf-cls-opts{display:flex;flex-wrap:wrap;gap:6px}
 .zf-cls-opts label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid #ddd;border-radius:var(--r-s);background:#fff;font-size:calc(14px*var(--fs,1));color:#333;cursor:pointer}
+.zf-home-row{grid-template-columns:1fr!important}
+.zf-cls-opts label:has(input:disabled){opacity:.45;cursor:default}
 .zf-cls-opts input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 .zf-cls-opts label:has(input:checked){border-color:var(--ink);background:var(--surface-2);color:var(--ink);font-weight:600}
 body.theme-dark .diag-hint{color:#9aa0aa}
@@ -1982,13 +1984,9 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
         <select id="marital">
           <option value="">혼인 상태를 선택하세요</option>
           <option value="single">결혼한 적 없음</option>
-          <option value="divorced_widowed">이혼·사별 (지금은 혼인 중이 아님)</option>
-          <option value="newborn">신생아 가구 (2년 내 출산)</option>
-          <option value="married_7">신혼부부 (혼인 7년 이내)</option>
-          <option value="pre">예비 신혼부부</option>
-          <option value="single_parent">한부모 가족</option>
-          <option value="married_child6">유자녀 혼인가구 (6세 이하)</option>
-          <option value="married">혼인가구 (기타)</option>
+          <option value="married">혼인 중</option>
+          <option value="divorced_widowed">이혼·사별</option>
+          <option value="pre">예비 신혼</option>
         </select>
       </div>
       <div class="field">
@@ -1999,6 +1997,20 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
           <option value="2">자녀 수: 2명</option>
           <option value="3">자녀 수: 3명 이상</option>
         </select>
+      </div>
+    </div>
+    <!-- 🔵 2026-12-29(우편함 「1229 표시층 4」 일 4) — 혼인 상태(하나)와 「해당하는 것 모두」(여럿)를 나눴다. 읽고 접는 규칙은 zfHomeFromOld · zfHomeToOld · zfHomeCands 한 곳. -->
+    <div class="row zf-home-row">
+      <div class="field">
+        <fieldset class="zf-cls" id="zfHomeSet">
+          <legend class="label">해당하는 것 모두</legend>
+          <div class="zf-cls-opts">
+            <label><input type="checkbox" id="zfHomeSet_m7" name="zfHome" value="m7" autocomplete="off"> 신혼 7년 이내</label>
+            <label><input type="checkbox" id="zfHomeSet_newborn" name="zfHome" value="newborn" autocomplete="off"> 신생아 가구(2년 내 출산)</label>
+            <label><input type="checkbox" id="zfHomeSet_child6" name="zfHome" value="child6" autocomplete="off"> 6세 이하 자녀</label>
+            <label><input type="checkbox" id="zfHomeSet_sp" name="zfHome" value="sp" autocomplete="off"> 한부모 가족</label>
+          </div>
+        </fieldset>
       </div>
     </div>
     <div class="row">
@@ -2127,7 +2139,6 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
             <label><input type="checkbox" name="zfClass" value="nearpoor" autocomplete="off"> 차상위계층</label>
             <label><input type="checkbox" name="zfClass" value="disabled" autocomplete="off"> 장애인</label>
             <label><input type="checkbox" name="zfClass" value="veteran" autocomplete="off"> 국가유공자</label>
-            <label><input type="checkbox" name="zfClass" value="singleparent" autocomplete="off"> 한부모가족</label>
           </div>
           <p class="diag-hint">🔒 이 칸은 저장되지 않아요. 새로 고치거나 화면을 닫으면 지워져요.</p>
         </fieldset>
@@ -2355,18 +2366,27 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
             <select id="set_marital">
               <option value="">선택하세요</option>
               <option value="single">결혼한 적 없음</option>
-              <option value="divorced_widowed">이혼·사별 (지금은 혼인 중이 아님)</option>
-              <option value="newborn">신생아 가구 (2년 내 출산)</option>
-              <option value="married_7">신혼부부 (혼인 7년 이내)</option>
-              <option value="pre">예비 신혼부부</option>
-              <option value="single_parent">한부모 가족</option>
-              <option value="married_child6">유자녀 혼인가구 (6세 이하)</option>
-              <option value="married">혼인가구 (기타)</option>
+              <option value="married">혼인 중</option>
+              <option value="divorced_widowed">이혼·사별</option>
+              <option value="pre">예비 신혼</option>
             </select>
           </div>
           <div class="field">
             <label class="label" for="set_children">자녀 수 (미성년)</label>
             <input type="number" id="set_children" min="0" max="10" placeholder="예: 1">
+          </div>
+        </div>
+        <div class="row zf-home-row">
+          <div class="field">
+            <fieldset class="zf-cls" id="setHomeSet">
+              <legend class="label">해당하는 것 모두</legend>
+              <div class="zf-cls-opts">
+                <label><input type="checkbox" id="setHomeSet_m7" name="setHome" value="m7" autocomplete="off"> 신혼 7년 이내</label>
+                <label><input type="checkbox" id="setHomeSet_newborn" name="setHome" value="newborn" autocomplete="off"> 신생아 가구(2년 내 출산)</label>
+                <label><input type="checkbox" id="setHomeSet_child6" name="setHome" value="child6" autocomplete="off"> 6세 이하 자녀</label>
+                <label><input type="checkbox" id="setHomeSet_sp" name="setHome" value="sp" autocomplete="off"> 한부모 가족</label>
+              </div>
+            </fieldset>
           </div>
         </div>
         <div class="row">
@@ -7647,6 +7667,10 @@ function zfPrefillMatchFromProfile(p){
     let v=p[col];
     if(v==null || String(v).trim()==='') return;
     v=String(v).trim();
+    if(id==='marital'){   // 상태와 칩을 함께 채운다. 상태가 빈 옛 값(신생아 · 한부모)도 칩은 채워진다
+      const x=zfHomeFromOld(v); if(!x.state && !x.tags.length) return;
+      zfHomeFill('marital','zfHome',x); zfMatchFilledVals[id]=x.state; n++; return;
+    }
     if(id==='children'){ const k=parseInt(v); if(!(k>=0)) return; v=String(Math.min(k,3)); }   // 선택지 「3명 이상」
     if(id==='members'){ const k=parseInt(v); if(!(k>=1)) return; v=String(Math.min(k,8)); }    // 선택지 「8인 이상」
     if(el.tagName==='SELECT' && ![...el.options].some(o=>o.value===v)) return;
@@ -7665,6 +7689,7 @@ function zfRefillMatchFromProfile(p){
     const el=document.getElementById(id);
     if(!el || zfMatchTouched.has(id) || el.value!==v) return;
     el.value = el.tagName==='SELECT' ? ([...el.options].find(o=>o.defaultSelected)||el.options[0]).value : '';
+    if(id==='marital') zfHomeFill('marital','zfHome',{ state:'', tags:[] });
   });
   zfMatchFilledVals={}; zfMatchPrefilled=false;
   zfPrefillMatchFromProfile(p);
@@ -7676,6 +7701,7 @@ function zfClearMatchPrefill(){
     const el=document.getElementById(id);
     if(!el || zfMatchTouched.has(id) || el.value!==v) return;
     el.value = el.tagName==='SELECT' ? ([...el.options].find(o=>o.defaultSelected)||el.options[0]).value : '';
+    if(id==='marital') zfHomeFill('marital','zfHome',{ state:'', tags:[] });
   });
   zfMatchFilledVals={}; zfMatchPrefilled=false; zfMatchTouched.clear();
   const note=document.getElementById('zfMatchPrefillNote');
@@ -8599,11 +8625,56 @@ async function loadEligibilityCriteria(){
 // 자격진단의 유형 목록(eligibility_criteria.housing_type)에는 「신혼신생아매입임대」 값이 없고
 // 「매입임대」가 그 상위 구간이므로, 유형(매입임대 포함)과 대상(신혼·신생아 계열) 두 축으로 좁힌다.
 const CHILD_SCORE_HOUSING_TYPES = ['매입임대'];
+// 🔵 2026-12-29(우편함 「1229 표시층 4」 일 4 · 다운님 승인 — 시안 · 한부모 안 나) — 혼인 상태(하나) + 「해당하는 것 모두」(여럿).
+//    화면 값 = { state: '' | single | married | divorced_widowed | pre , tags: m7(신혼 7년 이내) · newborn · child6(6세 이하 자녀) · sp(한부모) }.
+//    🔴 서버에 두는 값은 종전 marital 한 칸 · 종전 여덟 값 그대로다 — 새 항목은 보내지 않는다(처리방침 30일 전 알림 뒤의 일).
+const ZF_HOME_OLD = { m7: 'married_7', newborn: 'newborn', child6: 'married_child6', sp: 'single_parent' };
+// 저장된 옛 값 → 화면 값. 신생아 가구 · 한부모 가족은 혼인 여부를 말하지 않으므로 상태를 비워 둔다(지어내지 않는다).
+function zfHomeFromOld(v){
+  v = String(v || '').trim();
+  if(v === 'married_7') return { state: 'married', tags: ['m7'] };
+  if(v === 'married_child6') return { state: 'married', tags: ['child6'] };
+  if(v === 'newborn') return { state: '', tags: ['newborn'] };
+  if(v === 'single_parent') return { state: '', tags: ['sp'] };
+  return { state: ['single', 'married', 'divorced_widowed', 'pre'].includes(v) ? v : '', tags: [] };
+}
+// 화면 값 → 저장하는 옛 값 하나. 여럿을 골라도 하나로 접는다.
+function zfHomeToOld(state, tags){
+  const t = new Set(tags || []);
+  if(state === 'married') return t.has('m7') ? 'married_7' : t.has('child6') ? 'married_child6' : t.has('newborn') ? 'newborn' : 'married';
+  if(state === 'pre') return 'pre';
+  return t.has('sp') ? 'single_parent' : t.has('newborn') ? 'newborn' : (state || '');
+}
+function zfHomeTags(name){ return [...document.querySelectorAll(`input[name="${name}"]:checked`)].filter(i => !i.disabled).map(i => i.value); }
+// 「신혼 7년 이내」는 혼인 중일 때만 고를 수 있다.
+function zfHomeSync(selId, name){
+  const on = document.getElementById(selId)?.value === 'married';
+  document.querySelectorAll(`input[name="${name}"][value="m7"]`).forEach(i => { i.disabled = !on; if(!on) i.checked = false; });
+}
+function zfHomeFill(selId, name, home){
+  const m = document.getElementById(selId); if(!m) return;
+  m.value = home.state; zfHomeSync(selId, name);
+  document.querySelectorAll(`input[name="${name}"]`).forEach(i => { i.checked = home.tags.includes(i.value) && !i.disabled; });
+}
+// 판정이 읽는 옛 값 목록 — 고른 칩마다 하나 + 혼인 상태. 신혼 7년 · 6세 이하 자녀는 혼인 중일 때만(옛 값 「신혼부부」·「유자녀 혼인가구」의 뜻 그대로).
+//    f.tags 가 없는 facts(점검 표본 등 — marital 에 옛 값)는 그 값 하나를 그대로 돌려준다.
+function zfHomeCands(f){
+  const s = f.marital || '';
+  const out = (f.tags || []).filter(x => (x !== 'm7' && x !== 'child6') || s === 'married').map(x => ZF_HOME_OLD[x]);
+  if(s || !out.length) out.push(s);
+  return out;
+}
+[['marital', 'zfHome'], ['set_marital', 'setHome']].forEach(([sel, name]) => {
+  document.getElementById(sel)?.addEventListener('change', () => zfHomeSync(sel, name));
+  zfHomeSync(sel, name);
+});
+document.getElementById('zfHomeSet')?.addEventListener('change', () => zfMatchTouched.add('marital'));   // 칩도 혼인 칸과 한 벌 — 만졌으면 저장값으로 덮지 않는다
+
 const CHILD_SCORE_MARITALS = ['newborn','pre','married_7','married_child6'];
 function isChildScoreApplicable(eligibleTypes, marital){
   const types = eligibleTypes || [];
   const typeOk = types.some(t => CHILD_SCORE_HOUSING_TYPES.some(h => (t||'').includes(h)));
-  return typeOk && CHILD_SCORE_MARITALS.includes(marital);
+  return typeOk && [].concat(marital).some(m => CHILD_SCORE_MARITALS.includes(m));
 }
 
 // 나이 축 판정 — 🔴 기준값(19·39 등)을 여기 두지 않는다. 정본은 DB `eligibility_criteria.age_min/age_max`다.
@@ -8740,7 +8811,7 @@ function zfDiagStepNeed(step){
   return null;
 }
 async function diagnose(){
-  const marital=document.getElementById('marital').value;
+  const marital=document.getElementById('marital').value, homeTags=zfHomeTags('zfHome'), homeCands=zfHomeCands({ marital, tags: homeTags });
   const { children, members, dualInput, dualApplied, birthInput, birthTierApplied, income } = zfDiagMoneyInputs();
   const assets=(parseFloat(document.getElementById('assets').value)||0)*10000;
   const assetsBlank=String(document.getElementById('assets').value||'').trim()==='';
@@ -8839,7 +8910,7 @@ async function diagnose(){
     const list = (c && c.verification_requirements && c.verification_requirements['공급대상_한정_소득가산']) || [];
     for(const b of list){
       if((b['조건']||'') !== '맞벌이') continue;
-      const hit = (b['대상']||[]).some(t => (ZF_DUAL_MARITALS[t]||[]).includes(marital));
+      const hit = (b['대상']||[]).some(t => (ZF_DUAL_MARITALS[t]||[]).some(m => homeCands.includes(m)));
       if(hit && Number(b['가산_pct_p']) > 0) return Number(b['가산_pct_p']);
     }
     return null;
@@ -8869,7 +8940,7 @@ async function diagnose(){
     '한부모가족': ['single_parent'],
   };
   const maritalReqOf = c => (c && c.verification_requirements && c.verification_requirements['혼인요건']) || null;
-  const maritalGroupIn = names => (names||[]).find(g => (ZF_MARITAL_GROUPS[g]||[]).includes(marital)) || null;
+  const maritalGroupIn = names => (names||[]).find(g => (ZF_MARITAL_GROUPS[g]||[]).some(m => marital ? m === marital : homeCands.includes(m))) || null;   // 상태를 골랐으면 그 상태로만 · 비었으면 칩으로
   function maritalStateOf(c){
     const req = maritalReqOf(c);
     if(!req) return 'ok';
@@ -9244,7 +9315,7 @@ async function diagnose(){
     // 🔴 안내 문구에 「가점 항목 구성이 지역본부별로 갈린다」를 적지 않는다(2026-09-11) —
     // ⑧ 판례집 「기각된 가설 3건」②가 2026-07-02 원본 PDF 재대조로 기각한 전제다.
     // 대신 코드가 계산하지 않는다는 사실만 말한다. 새 제도 주장으로 바꾸지 않는다.
-    if(isChildScoreApplicable(window.eligibleTypes, marital)){
+    if(isChildScoreApplicable(window.eligibleTypes, homeCands)){
       let gp=0;
       if(children>=3)gp+=4;else if(children===2)gp+=3;else if(children===1)gp+=2;
       if(gp) html+=`<div class="rbox warn" style="margin-top:6px"><p class="rtitle">📊 예상 가점: ${gp}점 (자녀 항목 · 신혼신생아매입임대 기준)</p><p class="rdesc">청약저축 납입횟수·거주기간·장애인 항목 등은 꼭집이 계산하지 않아요. 공고문에서 확인하세요.</p></div>`;
@@ -9255,7 +9326,7 @@ async function diagnose(){
   // 🔵 2026-12-09(판 C ③ F9 · 덧 4 다운님 판정 09:24) — 비로그인 화면에만 결과 아래 한 줄. 저장되는 칸(user_profiles — 혼인·가구·소득 …)만 말한다
   //    (「2023.3.28 이후 출산」 답은 저장하지 않아 「이 조건」이라 하지 않음 · 처리방침 §3 — 비로그인 저장 0 그대로).
   // 🔵 2026-12-14(사이트 점검 높음 4) — 한부모 가족이면 「한부모가족」 공급 갈래가 있는 유형을 따로 알린다(재료 = 공고별 자격 행 supply_form 원문 · 아래 zfFillSpTypes).
-  const spOn = marital === 'single_parent' || zfDiagClasses().has('singleparent');
+  const spOn = homeTags.includes('sp');
   if(spOn) html+=`<div id="zfSpTypes" class="rbox ok" style="margin-top:6px" hidden></div>`;
   if(!zfSession) html+=`<p class="zf-diag-login">로그인하면 혼인·가구·소득 조건을 기억해 둘게요</p>`;
   r.innerHTML=html;
@@ -9337,8 +9408,8 @@ async function zfGoTypeChip(t, rg){
 //    표지 글자는 제목에서 찾은 글자 그대로 쓴다. facts = { marital, children, birthYear } — 매칭은 진단 입력, 추천은 저장 조건.
 const ZF_SUPPLY_DEMO = [
   { re: /다자녀/, ok: f => f.children >= 2 },
-  { re: /신혼|신생아/, ok: f => ['married_7','newborn','pre','married_child6'].includes(f.marital) },
-  { re: /한부모/, ok: f => f.marital === 'single_parent' },
+  { re: /신혼|신생아/, ok: f => zfHomeCands(f).some(m => ['married_7','newborn','pre','married_child6'].includes(m)) },
+  { re: /한부모/, ok: f => zfHomeCands(f).includes('single_parent') },
   { re: /고령자|어르신/, ok: f => f.birthYear > 0 && (new Date().getFullYear() - f.birthYear) >= 65 },
   { re: /청년/, ok: f => { const a = new Date().getFullYear() - f.birthYear; return f.birthYear > 0 && a >= 19 && a <= 39; } },
 ];
@@ -9370,11 +9441,11 @@ function zfCheckNoteHtml(labels, typeNote){
 }
 function zfDiagFacts(){
   const by = parseInt(document.getElementById('birthYear')?.value) || 0;
-  return { marital: diagMarital || document.getElementById('marital')?.value || '', children: parseInt(document.getElementById('children')?.value) || 0, birthYear: by };
+  return { marital: diagMarital || document.getElementById('marital')?.value || '', tags: zfHomeTags('zfHome'), children: parseInt(document.getElementById('children')?.value) || 0, birthYear: by };
 }
 function zfProfileFacts(){
   const u = currentUser || {};
-  return { marital: u.marital || '', children: parseInt(u.children) || 0, birthYear: parseInt(u.birth_year || u.birthYear) || 0 };
+  return { marital: zfHomeFromOld(u.marital).state, tags: zfHomeFromOld(u.marital).tags, children: parseInt(u.children) || 0, birthYear: parseInt(u.birth_year || u.birthYear) || 0 };
 }
 
 // 🔵 2026-10-08(매칭 2단계 · 시안) — 자격 행 verification_requirements.공급대상 키로 공급 대상을 ok/no/check 로 가른다.
@@ -9431,6 +9502,8 @@ function zfTargetCondState(k, v, f){
     const want = (Array.isArray(v) ? v : []).flatMap(x => ZF_TARGET_CLASS_OF[String(x).replace(/\s/g, '')] || []);
     if(!want.length) return 'check';
     if(f.classes && f.classes.size && want.some(c => f.classes.has(c))) return 'ok';
+    // 🔵 2026-12-29(다운님 승인 — 한부모 안 나) — 「한부모 가족」 칩은 공급 대상만 말한다. 한부모가족 계층(지원대상 고시)에 드는지는 묻지 않았으므로 「없음」이 아니라 「모름」.
+    if(want.includes('singleparent') && zfHomeCands(f).includes('single_parent')) return 'check';
     return f.classesKnown ? 'no' : 'check';
   }
   if(k === '가구원수_최대'){
@@ -9497,7 +9570,12 @@ function zfTargetNewlywed(t, f){
   const ok = m === 'married_7' ? N >= 7 : m === 'married_child6' ? M >= 6 : m === 'newborn' ? M >= 2 : m === 'pre' ? pieces.some(isPre) : false;
   return (ok && !extra) ? 'ok' : 'check';
 }
+// 🔵 2026-12-29 — 혼인 상태와 「해당하는 것 모두」가 나뉘어, 고른 값마다 종전 판정을 하고 가장 나은 쪽을 쓴다(하나라도 ok → ok · 하나라도 check → check).
 function zfTargetBranchBase(b, f){
+  const st = zfHomeCands(f || {}).map(m => zfTargetBranchBaseOne(b, Object.assign({}, f, { marital: m })));
+  return st.includes('ok') ? 'ok' : st.includes('check') ? 'check' : 'no';
+}
+function zfTargetBranchBaseOne(b, f){
   if(zfTargetClassHit(b, f)) return 'ok';
   if(!b || typeof b !== 'object') return 'check';
   const s = zfTargetBranchCore(b, f);
@@ -9659,13 +9737,13 @@ function zfTargetDiagFacts(){
   const mbEl = document.getElementById('members');
   const mbKnown = !!mbEl && (zfMatchTouched.has('members') || (zfMatchFilledVals.members != null && mbEl.value === zfMatchFilledVals.members));
   const mb = mbKnown ? (parseInt(mbEl.value) || 0) : 0;
-  return { marital: diagMarital || document.getElementById('marital')?.value || '', children: (ch == null || ch === '') ? null : (parseInt(ch) || 0), birthYear: by, classes: zfDiagClasses(), classesKnown: zfMatchTouched.has('zfClass'), members: mb };
+  return { marital: diagMarital || document.getElementById('marital')?.value || '', tags: zfHomeTags('zfHome'), children: (ch == null || ch === '') ? null : (parseInt(ch) || 0), birthYear: by, classes: zfDiagClasses(), classesKnown: zfMatchTouched.has('zfClass'), members: mb };
 }
 // 🔵 2026-11-18(R3) — 저장 조건에는 계층 칸이 없다(저장하지 않는 칸 — N7 ⓐ) → classesKnown 없음 = 늘 「모름」(계층_중_하나 check 그대로).
 function zfTargetProfileFacts(){
   const u = currentUser || {};
   const ch = u.children;
-  return { marital: u.marital || '', children: (ch == null || ch === '') ? null : (parseInt(ch) || 0), birthYear: parseInt(u.birth_year || u.birthYear) || 0, members: parseInt(u.members) || 0 };
+  return { marital: zfHomeFromOld(u.marital).state, tags: zfHomeFromOld(u.marital).tags, children: (ch == null || ch === '') ? null : (parseInt(ch) || 0), birthYear: parseInt(u.birth_year || u.birthYear) || 0, members: parseInt(u.members) || 0 };
 }
 // 공급대상 키를 가진 공고의 자격 행(공급대상 칸만)을 한 번 받아 둔다 — 키 있는 공고는 수십 장이라 목록 전체를 부르지 않는다.
 // 🔵 키 행은 대표 카드 ID 자신에 있다(2026-10-08 실측 19공고 전부). 그래서 카드 ID 하나로 먼저 찾는다.
@@ -15866,7 +15944,7 @@ async function saveUserProfile(lvl){
   const newNoticeOn=document.getElementById('newNoticeOptIn')?.checked?'Y':'N';
 
   const payload={
-    marital: diagMarital||'',
+    marital: zfHomeToOld(diagMarital, zfHomeTags('zfHome')),
     children: document.getElementById('children').value||'',
     members: document.getElementById('members').value||'',
     income: document.getElementById('income').value||'',
@@ -16050,7 +16128,7 @@ function buildChecklist(){
     // divorced_widowed(이혼·사별)도 single과 같이 추가 서류가 없다 — 혼인 축의 차이는 진단이 다룬다.
     married_7:[],married:[],single:[],divorced_widowed:[]
   };
-  const conds = condMap[diagMarital]||[];
+  const conds = [...new Set(zfHomeCands({ marital: diagMarital, tags: zfHomeTags('zfHome') }).flatMap(m => condMap[m] || []))];   // 고른 칩마다 서류를 모은다
   // 🔴 2026-10-07(표시층 긴급 3) — 해당 자격 서류가 없을 때 「추가 서류 없음」이라 단정하지 않는다(혼인 상태만 보고 정한 목록이다).
   //    그때는 이 절을 통째로 숨긴다.
   document.getElementById('checklist-cond').innerHTML = conds.map(t=>`<li><span class="cicon ccond">!</span><span>${t}</span></li>`).join('');
@@ -16944,7 +17022,7 @@ function applySettingsToUI(p){
   const savedRegions=Array.isArray(p.regions)?p.regions:(typeof p.regions==='string'?p.regions.split(',').filter(Boolean):[]);
   const savedTypes=Array.isArray(p.types)?p.types:(typeof p.types==='string'?p.types.split(',').filter(Boolean):[]);
   if(!zfSettingsFormApplied){
-    sv('set_marital', p.marital||'');
+    zfHomeFill('set_marital', 'setHome', zfHomeFromOld(p.marital));
     sv('set_children', p.children!=null?p.children:'');
     sv('set_members', p.members!=null?p.members:'');
     sv('set_income', p.income||'');
@@ -17010,7 +17088,7 @@ async function saveSettings(){
 // 설정 폼의 현재 값을 EF payload 형태로 만든다(saveSettings·onSettingChange 공용).
 function zfSettingsFormPayload(){
   return {
-    marital: document.getElementById('set_marital').value||'',
+    marital: zfHomeToOld(document.getElementById('set_marital').value, zfHomeTags('setHome')),
     children: document.getElementById('set_children').value||'',
     members: document.getElementById('set_members').value||'',
     income: document.getElementById('set_income').value||'',
@@ -18707,7 +18785,7 @@ function zf3StatChips(rows, chips){
 //       (2026-10-13 취향 ① — 단추는 할 일을 그대로 말한다 · 노선 그림은 진행 표시로 남긴다. 「다음 역」 은유는 고령 사용자에게 한 번 더 풀어 읽게 했다)
 //    ② 저장 조건으로 칸이 채워진 사람: 결과부터(진단을 한 번 돌려 보여 주고 「조건 고치기」로 노선 스텝) — D-2 4차 검증 ③ ⑶
 //    ③ 1200px 이상: 한 장(입력 | 결과 두 단).  근거 — GOV.UK 「한 화면에 한 가지」 · 390 한 장 입력 약 1,700px(D-2 4차 실측).
-const ZF3_REC_ST = [['나이', ['birthYear']], ['혼인', ['marital']], ['자녀·가구', ['children', 'members', 'birthAfterBase']], ['소득', ['income', 'dualIncome']], ['자산·차', ['assets', 'carValue']], ['집·통장', ['owned', 'hasSavings', 'wantsGroundFloor', 'zfClsLive']]];
+const ZF3_REC_ST = [['나이', ['birthYear']], ['혼인', ['marital', 'zfHomeSet_m7']], ['자녀·가구', ['children', 'members', 'birthAfterBase']], ['소득', ['income', 'dualIncome']], ['자산·차', ['assets', 'carValue']], ['집·통장', ['owned', 'hasSavings', 'wantsGroundFloor', 'zfClsLive']]];
 let zf3RecI = 0, zf3RecMode = '', zf3RecSavedRan = false;
 function zf3RecWide(){ try{ return matchMedia('(min-width:1200px)').matches; }catch(e){ return false; } }
 function zf3RecInit(){

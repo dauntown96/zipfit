@@ -174,7 +174,8 @@ export async function applyPersona(page, persona) {
   const birthYear = p.birthYear ?? (p.age != null ? new Date().getFullYear() - p.age : null)
   await page.evaluate(() => goMain(5))
   await page.waitForSelector('#settingsBody:not(.hidden) #set_marital', { timeout: 15000 })
-  if (p.marital) await page.selectOption('#set_marital', p.marital)
+  // 2026-12-29 — 혼인 상태 + 「해당하는 것 모두」로 나뉜 판은 화면 규칙으로 옛 값을 넣는다(그 전 판은 종전대로 고른다)
+  if (p.marital && !(await page.evaluate(v => typeof zfHomeFill === 'function' && (zfHomeFill('set_marital', 'setHome', zfHomeFromOld(v)), true), p.marital))) await page.selectOption('#set_marital', p.marital)
   const fill = async (id, v) => { if (v != null) await page.fill(id, String(v)) }
   await fill('#set_children', p.children)
   await fill('#set_members', p.members)
