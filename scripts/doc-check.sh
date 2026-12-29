@@ -13,6 +13,8 @@
 #      겹치면 ⚠️ 경고만(실패 아님 · 종료 코드에 안 넣음) — scripts/ops-name-overlap.mjs · BASE_SHA 가 비거나 node 가 없으면 건너뜀
 #   ⑥ 🔵 2026-12-09(우편함 「코드·운영 — 12-09 다섯째 묶음」 6) 좌표 꼴 — 추적 중인 *.json · *.json.gz(geo/ 뺌)에 lat·lng·ent_x·ent_y 꼴 칸의 수가
 #      남았으면 실패(가짜 점 표지 `_geo_fake` 아래는 셈 밖 · juso 좌표는 파일에 적지 않는다) — scripts/coord-shape-check.py · 값은 찍지 않는다
+#   ⑦ 🔵 2026-12-29(우편함 「1229 코드·운영」 일 2) index.html 전역 함수 이름 겹침 — 같은 이름의 전역 함수가 둘이면 실패(뒤의 것이 앞의 것을 조용히 덮는다 ·
+#      #1716) — scripts/dup-fn-check.mjs · node 가 없으면 건너뜀(끝 줄에 「건너뜀」)
 # 쓰는 법: BASE_SHA=<기준 sha> bash scripts/doc-check.sh [HEAD 참조 — 기본 HEAD]
 #   BASE_SHA 가 비면 ①과 ②의 base 대조를 건너뛰고 ③은 CLAUDE.md 만 본다(훅이 기준점을 못 찾을 때 — 얕은 클론 등). 파일 내용은 작업 트리를 본다.
 #   DOC_CHECK_GH=1 이면 실패 줄을 GitHub Actions ::error:: 꼴로도 낸다(워크플로).
@@ -75,6 +77,17 @@ if ! out=$(python3 scripts/coord-shape-check.py 2>&1); then
   fail=1
 fi
 
+# ⑦ index.html 전역 함수 이름 겹침(뒤의 선언이 앞을 조용히 덮는다 — zfPolTableHtml · #1716)
+dup=건너뜀
+if command -v node >/dev/null 2>&1; then
+  dup=0
+  if ! out=$(node scripts/dup-fn-check.mjs index.html 2>&1); then
+    [ -n "$out" ] || out='검사가 결과 없이 끝남'
+    printf '%s\n' "$out" | sed 's/^✗ //' | while IFS= read -r l; do say "전역 함수 이름 겹침 — $l"; done
+    fail=1
+  fi
+fi
+
 # ⑤ 운영 점검 같은 물음(경고만)
 ovl=건너뜀
 if [ -n "${BASE_SHA:-}" ] && command -v node >/dev/null 2>&1 && git cat-file -e "$BASE_SHA:.github/health/ops-check.mjs" 2>/dev/null; then
@@ -87,5 +100,5 @@ if [ -n "${BASE_SHA:-}" ] && command -v node >/dev/null 2>&1 && git cat-file -e 
 fi
 
 liq=봄; [ -n "${BASE_SHA:-}" ] || liq=건너뜀
-if [ "$fail" = 0 ]; then echo "문서 검사 — 통과(Liquid $liq · 이력 새 꼴 · 표 칸 · 고지 「{{」 · 좌표 꼴 · 점검 같은 물음 $ovl)"; fi
+if [ "$fail" = 0 ]; then echo "문서 검사 — 통과(Liquid $liq · 이력 새 꼴 · 표 칸 · 고지 「{{」 · 좌표 꼴 · 점검 같은 물음 $ovl · 전역 함수 이름 겹침 $dup)"; fi
 exit "$fail"

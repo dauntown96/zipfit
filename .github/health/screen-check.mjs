@@ -685,6 +685,45 @@ try {
       objRender.err ? `보이는 ${objVisible} · 자격 행 렌더 못 잼(${objRender.err})` : `보이는 ${objVisible} · 자격 행 ${objRender.n}개 중 ${bad.length}${bad.length ? ': ' + [...new Set(bad)].slice(0, 5).join(', ') : ''}`,
       '0 — body.innerText · 자격 행 verification_requirements 전부를 화면 함수로 그린 글자')
   }
+  // ④-3 원문 표 칸이 제목만 있고 비었나(2026-12-29 · 우편함 「1229 코드·운영」 일 2) — 정책 안내·제출서류의 원문 칸은 둘 다 zfPolRawHtml 한 함수가 그린다.
+  //    계기: 그 안에서 부르는 zfPolTableHtml 이 같은 이름의 다른 함수에 덮여 표가 있는 칸이 13일 동안 비었는데(#1620 → #1716) 카드 겉만 보는 점검은 못 봤다.
+  //    표 격자(table_cells)가 있는 정책 행 전부를 화면과 같은 함수로 그려, 원문 글이 있는데 그린 글자가 0 인 행을 센다. 카드를 펼치지 않는다.
+  //    늘어나는 것(2026-12-29 실측): anon REST 1번(795행 · 풀린 크기 2.5MB · 1.4초) + 그리기 0.1초. SIMULATE=pol_blank 이면 표 그리는 함수를 빈 글로 바꿔 잰다(실패해야 맞다).
+  {
+    let r
+    try {
+      r = await withTimeout(page.evaluate(async sim => {
+        if (typeof zfPolRawHtml !== 'function') return { err: '화면 함수 없음' }
+        const rows = [], bad = []
+        for (let off = 0; ; off += 1000) {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?select=id,announcement_id,category,content_raw,table_cells&table_cells=not.is.null&order=id&limit=1000&offset=${off}`,
+            { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } })
+          if (!res.ok) return { err: `REST ${res.status}` }
+          const j = await res.json()
+          if (!Array.isArray(j)) return { err: 'REST 응답 꼴' }
+          rows.push(...j)
+          if (j.length < 1000) break
+        }
+        const keep = window.zfPolTableHtml
+        if (sim) window.zfPolTableHtml = () => ''
+        try {
+          for (const x of rows) {
+            if (!String(x.content_raw || '').trim()) continue
+            const d = document.createElement('div')
+            d.innerHTML = zfPolRawHtml(x)
+            if (!d.textContent.trim()) bad.push({ aid: x.announcement_id, doc: /서류/.test(x.category || '') })
+          }
+        } finally { window.zfPolTableHtml = keep }
+        return { n: rows.length, bad }
+      }, process.env.SIMULATE === 'pol_blank'), 60000, '원문 표 칸 그리기')
+    } catch (e) { r = { err: String(e.message || e).slice(0, 120) } }
+    const bad = r.bad || []
+    // 못 재면(REST 실패·시한) ⚠️ — 빈칸을 본 것이 아니다. 0행이면 잰 것이 없으므로 통과로 세지 않는다.
+    add('pol_blank', '정책 안내·제출서류 원문 표 칸 — 제목만 있고 비었나', r.err || !r.n ? 'warn' : bad.length ? 'fail' : 'pass',
+      r.err ? `못 잼(${r.err})` : !r.n ? '표가 있는 정책 행 0 — 잰 것 없음'
+        : `표 ${r.n}칸 중 빈칸 ${bad.length}${bad.length ? `(제출서류 ${bad.filter(b => b.doc).length}): ${[...new Set(bad.map(b => b.aid))].slice(0, 5).join(', ')}` : ''}`,
+      '0 — 표 격자가 있는 정책 행 전부를 화면 함수(zfPolRawHtml)로 그린 글자 · 못 재면 경고만')
+  }
   // ⑤ 고정 글자 속 지난 날짜(2026-10-07 · 우편함 「코드 — Z-2 …」 ③ 6 · 첫 화면 히어로에 석 달 지난 「경기북부 2차 공고 · 신청기간 6.30~7.2」가 하드코딩된 채 보였다).
   //    히어로·메인 탭·푸터(데이터가 아니라 손으로 적는 글자)의 줄마다 날짜를 찾아 가장 늦은 날짜가 오늘(KST)보다 과거면 실패.
   //    날짜 꼴: 2026-07-02 · 2026.7.2 · 7월 2일 · 6.30 · 7/2(연도가 없으면 그 줄의 「YYYY년」 · 없으면 올해). 카드 안 날짜는 보지 않는다(마감 공고는 과거가 정상).
