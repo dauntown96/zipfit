@@ -18,6 +18,8 @@ import { waveNoticeSql, judgeWaveNotice } from './wave-notice.mjs'
 import { LH_LEASE_MATCH_SQL, judgeLhLeaseMatch } from './lh-lease-match.mjs'
 import { chainMatchSql, judgeChainMatch } from './chain-match.mjs'
 import { judgeCronNames } from './cron-names.mjs'
+import { judgeHostProbe } from './host-probe.mjs'
+import { judgeLhEndEarly } from './lh-end-early.mjs'
 import { RENT_BOTH_SQL, ratesByAnn, rentArith, rentArithValue, rentWarnMissingSql } from './rent-arith.mjs'
 import { judgeApiExpiry } from './api-expiry.mjs'
 import { screenRunSql, judgeScreenRun } from './screen-run.mjs'
@@ -550,14 +552,18 @@ try {
         where not exists (select 1 from analysis_dispatch_queue q where q.announcement_id = x.announcement_id and q.state in ('waiting', 'sent', 'claimed'))),
       -- 🔵 2026-11-21(우편함 「코드·운영 — 둘째 묶음」 B · 운영 점검 후보 묶음 13위) — 지방공사 호스트 매일 관측의 가장 최근 회차.
       --    zipfit_ops.host_probe_log(host_probe_tick · cron zipfit-host-probe KST 10:07 쏘기 · 10:37 거두기) — 관측 대상 밖(out_of_scope)은 셈 밖.
-      'host_probe', (with d as (select max(run_date) d from zipfit_ops.host_probe_log)
-         select json_build_object('run_date', (select d from d),
-           'rows', coalesce(json_agg(json_build_object('host', l.host, 'http', l.http_status, 'harvested', l.harvested_at is not null,
+      --    🔵 2026-12-29 — 직전 회차(prev_*)도 함께 준다: 안 열린 목록이 직전과 같은지 host-probe.mjs 가 견준다.
+      'host_probe', (with dd as (select distinct run_date from zipfit_ops.host_probe_log order by run_date desc limit 2),
+           d as (select max(run_date) d, case when count(*) > 1 then min(run_date) end p from dd),
+           r as (select l.run_date, json_build_object('host', l.host, 'http', l.http_status, 'harvested', l.harvested_at is not null,
                      'lost', coalesce((l.result ->> 'lost')::boolean, false), 'timed_out', coalesce((l.result ->> 'timed_out')::boolean, false),
                      'detail_status', l.result -> 'detail_status', 'detail_error', l.result ->> 'detail_error', 'file_status', l.result -> 'file_status',
                      'file_error', l.result ->> 'file_error', 'region', l.result ->> 'region', 'robots', l.robots,
-                     'file_exec', coalesce((l.result ->> 'file_exec_blocked')::boolean, false)) order by l.host), '[]'::json))
-           from zipfit_ops.host_probe_log l where l.run_date = (select d from d) and l.out_of_scope is not true),
+                     'file_exec', coalesce((l.result ->> 'file_exec_blocked')::boolean, false)) j, l.host
+                   from zipfit_ops.host_probe_log l where l.run_date in (select run_date from dd) and l.out_of_scope is not true)
+         select json_build_object('run_date', d.d, 'prev_date', d.p,
+           'rows', (select coalesce(json_agg(r.j order by r.host), '[]'::json) from r where r.run_date = d.d),
+           'prev_rows', (select coalesce(json_agg(r.j order by r.host), '[]'::json) from r where r.run_date = d.p)) from d),
       'attach0_unanalyzed', (with lm as (select distinct on (l.linked_announcement_id) l.linked_announcement_id aid, announcement_dedup_key(lh.title) lh_key
              from announcement_post_links l join announcements lh on lh.announcement_id = l.lh_announcement_id
             where lh.title is not null and lh.hidden_from_listing is not true order by l.linked_announcement_id, l.lh_announcement_id),
@@ -815,21 +821,10 @@ try {
   // ⑧-2a‴ 지방공사 호스트 매일 관측(2026-11-21 · 우편함 「코드·운영 — 둘째 묶음」 B · 13위).
   //    🔴 ⚠️ 경고만이다(이슈를 열지 않는다 · gate.mjs HARD 밖) — 바깥 기관 서버 축이라 고치는 길이 우리 코드가 아니다(받기 길 · 서울 전용 표를 고칠 신호).
   {
-    const hp = d.host_probe || { rows: [] }
-    const rows = hp.rows || []
-    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
-    const ageDays = hp.run_date ? Math.round((Date.parse(today) - Date.parse(hp.run_date)) / 864e5) : null
-    // 🔵 2026-12-09(다섯째 1) — robots 「막힘」은 길 요청 0 으로 끝난 정상(셈 밖 · 따로 센다) · 「미측정」은 아무것도 못 쟀으니 안 열림.
-    const blocked = rows.filter(r => r.harvested && r.robots === '막힘')
-    const bad = rows.filter(r => r.harvested && r.robots !== '막힘' && (r.robots === '미측정' || r.lost || r.timed_out || r.http !== 200 || r.detail_error || (r.detail_status ?? 0) >= 400 || r.file_error || (r.file_status ?? 0) >= 400 || r.file_exec))
-    const pending = rows.filter(r => !r.harvested)
-    const why = r => r.robots === '미측정' ? 'robots 미측정' : r.file_exec ? '첨부가 실행 파일' : r.lost ? '응답 없음' : r.timed_out ? '시간 초과' : r.http !== 200 ? `EF ${r.http}` : r.detail_error ? r.detail_error : (r.detail_status ?? 0) >= 400 ? `상세 ${r.detail_status}` : r.file_error ? `첨부 ${r.file_error}` : `첨부 ${r.file_status}`
-    const stale = ageDays !== null && ageDays > 1
-    const st = !hp.run_date ? 'info' : (bad.length || stale) ? 'warn' : 'pass'
-    add('host_probe', '지방공사 호스트 매일 관측(서울 · 읽기만)', st,
-      !hp.run_date ? '기록 없음(첫 회차 전)'
-        : `${hp.run_date} · 관측 ${rows.length} · 열림 ${rows.length - bad.length - pending.length - blocked.length} · 안 열림 ${bad.length}${blocked.length ? ` · robots 막힘(길 요청 0) ${blocked.length}: ${blocked.map(r => r.host).join(', ')}` : ''}${bad.length ? ': ' + bad.slice(0, 6).map(r => `${r.host}(${why(r)})`).join(', ') : ''}${pending.length ? ` · 거두기 전 ${pending.length}` : ''}${stale ? ` · ⚠️ 최근 회차 ${ageDays}일 전` : ''}`,
-      '0 — zipfit_ops.host_probe_log 가장 최근 회차(KST 10:07 쏘기 · 10:37 거두기)의 관측 대상 호스트 중 robots 막힘(길 요청 0 · 따로 셈)을 뺀 나머지에서 robots 미측정 ∨ EF 200 ∧ 상세 < 400 ∧ 첨부 < 400 ∧ 오류 없음 ∧ 첨부가 실행 파일 아님이 아닌 것 · 최근 회차가 1일 넘게 앞이면 ⚠️ · 넘으면 ⚠️ 경고만(이슈를 열지 않는다 — 바깥 기관 축)')
+    // 🔵 2026-12-29 — 판정은 host-probe.mjs(직전 회차와 안 열린 목록이 같으면 ℹ️ · 달라지면 ⚠️).
+    const hp = judgeHostProbe(d.host_probe, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10))
+    add('host_probe', '지방공사 호스트 매일 관측(서울 · 읽기만)', hp.status, hp.value,
+      '0 — zipfit_ops.host_probe_log 가장 최근 회차(KST 10:07 쏘기 · 10:37 거두기)의 관측 대상 호스트 중 robots 막힘(길 요청 0 · 따로 셈)을 뺀 나머지에서 robots 미측정 ∨ EF 200 ∧ 상세 < 400 ∧ 첨부 < 400 ∧ 오류 없음 ∧ 첨부가 실행 파일 아님이 아닌 것 · 그 호스트와 까닭이 직전 회차와 같으면 ℹ️ · 달라지면 ⚠️ · 최근 회차가 1일 넘게 앞이면 ⚠️ · ⚠️ 경고만(이슈를 열지 않는다 — 바깥 기관 축)')
   }
   // ⑧-2a′ 첨부 0 · 미분석 열린 대표(2026-10-28 · 우편함 「코드·운영 — 런칭 뒤 첫 주 DB 쪽 묶음」 2) — 발송기·dispatch_orphan 이 둘 다 「묶음 첨부 > 0」을 보아
   //    첨부를 못 받는 호스트(나라키움 kohom · 제천 cbdc — 그 기관의 DB 첫 행)의 공고는 조용히 미분석으로 남았다(화면은 「꼭집 미분석」 표지).
@@ -1577,9 +1572,9 @@ try {
       from public.announcements where source = 'LH' and apply_end >= (now() at time zone 'Asia/Seoul')::date
        and apply_end_list is not null and apply_end_detail is not null and apply_end_detail > apply_end_list
      order by announcement_id desc limit 20`)
-  add('lh_list_end_early', 'LH 목록 마감 < 상세 청약 마감 — 열린 LH 행', rows.length ? 'warn' : 'pass',
-    rows.length ? rows.map(r => `…${String(r.id).slice(-5)} 목록 ${String(r.l).slice(5)} · 상세 ${String(r.d).slice(5)} → 카드 ${String(r.e).slice(5)}${r.c ? '(확정)' : ''}`).join(' / ') : '0',
-    '0 — 넘으면 ⚠️(안 멈춤) · 보호 트리거가 상세 값을 카드 마감으로 세운다 · apply_end_list = 목록 CLSG_DT · apply_end_detail = 상세 SBSC_ACP_CLSG_DT 중 가장 늦은 날')
+  const v = judgeLhEndEarly(rows)
+  add('lh_list_end_early', 'LH 목록 마감 < 상세 청약 마감 — 열린 LH 행', v.status, v.value,
+    '0 — 넘으면 ⚠️(안 멈춤) · 원문으로 확인한 공고(lh-end-early.mjs CONFIRMED)는 세 날짜가 그대로일 때만 ℹ️ · 보호 트리거가 상세 값을 카드 마감으로 세운다 · apply_end_list = 목록 CLSG_DT · apply_end_detail = 상세 SBSC_ACP_CLSG_DT 중 가장 늦은 날')
 } catch (e) {
   add('lh_list_end_early', 'LH 목록 마감 < 상세 청약 마감 — 열린 LH 행', 'info', String(e).slice(0, 200), '칸이 없으면(적용 전) ℹ️')
 }
