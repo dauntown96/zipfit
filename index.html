@@ -12084,17 +12084,25 @@ function toggleBlockGroup(id, idx){
   }
   if(!annIdForBlock) return;
   bodyEl.dataset.blkLoadedFor = blkKey;
-  // 🔵 세대정보가 아직 없는 블록은 본문이 통째로 비었다(원주 09-15 회차 3블록이 그렇다).
-  //    빈 상자를 남기지 않고 문구를 먼저 깔아 둔다 — 세대정보가 도착하면 그 위에 얹힌다.
-  // 🔴 2026-10-02 — 블록 밖(대표 ID)에 이 공고 세대가 있으면 「아직 없어요」는 거짓이다 — 아래 전체 세대로 보낸다.
-  bodyEl.innerHTML = (blockHuFallback[id]
-      ? `<p class="blk-empty">이 단지만 따로 나눈 세대 정보는 없어요. 아래 「세대별 정보 — 단지 구분 전 전체」에 이 공고의 세대가 모두 있어요.</p>`
-      : `<p class="blk-empty">이 단지의 세대 정보는 아직 없어요.</p>`)
+  // 🔴 2026-12-29(우편함 「1229 표시층 — 블록을 누르면 「세대 정보는 아직 없어요」가 잠깐 나옴 …」 일 1) — 종전에는 받기 전에 「아직 없어요」를 먼저 깔아,
+  //    받는 동안(느린 연결이면 몇 초)과 받기에 실패했을 때도 「없음」이라고 말했다. 받는 동안은 「불러오는 중…」 · 0행·실패 글은 답이 온 뒤 zfBlkHuNote 가 정한다.
+  bodyEl.innerHTML = `<p class="blk-empty" data-zf-blk-hu role="status">불러오는 중…</p>`
     + `<div id="hu-slot-${subId}"></div><div id="extras-slot-${subId}"></div>`;
   // 🔵 2026-10-06 — 단지 모양 블록은 원문 ID 의 행 중 이 단지 것만(세대 building_name · 이미지 site_label/unit_key 머리).
   if(siteForBlock) zfSiteFilter[subId] = siteForBlock; else delete zfSiteFilter[subId];
   loadHousingUnits(annIdForBlock, null, subId, false, id);
   loadAnnouncementExtras(annIdForBlock, null, subId);
+}
+
+// 블록 본문의 세대 자리 글 — loadHousingUnits 가 답을 받은 뒤에만 부른다(2026-12-29). failed = 요청 실패 — 「없어요」라고 말하지 않는다.
+// 🔴 2026-10-02 — 블록 밖(대표 ID)에 이 공고 세대가 있으면 「아직 없어요」는 거짓이다 — 아래 전체 세대로 보낸다.
+function zfBlkHuNote(subId, cardId, failed){
+  const slot = document.getElementById('hu-slot-' + subId);
+  const note = slot && slot.parentElement && slot.parentElement.querySelector('[data-zf-blk-hu]');
+  if(!note) return;
+  note.textContent = failed ? '⚠️ 데이터를 불러오지 못했어요'
+    : blockHuFallback[cardId] ? '이 단지만 따로 나눈 세대 정보는 없어요. 아래 「세대별 정보 — 단지 구분 전 전체」에 이 공고의 세대가 모두 있어요.'
+    : '이 단지의 세대 정보는 아직 없어요.';
 }
 
 // 🔴 분석 전 섹션의 빈 상태 안내 (2026-09-17 신설).
@@ -14045,7 +14053,8 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
         else if(fb && zfBlkMapOk(id)) initMapForHouse(fb, mid);
         else mapFail(mid, '위치 정보가 없어요', '세대정보도 폴백 주소도 없다(정밀주소·시군구 모두 비어 있음)');
       });
-      // 🔴 한 칸 카드 상세 경로에서만 안내를 넣는다 — 블록 본문에는 이미 .blk-empty가 있다(중복 방지).
+      if(huIsBlock) zfBlkHuNote(id, huCardId, huFetchFailed);
+      // 🔴 한 칸 카드 상세 경로에서만 안내를 넣는다 — 블록 본문의 글은 바로 위 zfBlkHuNote 가 맡는다.
       if(!huFetchFailed && !huIsBlock){
         const kind = zfCardEmptyKindFor(annId);
         zfEmptySectionNote('hu-slot-'+id, kind === 'no_units' ? ZF_SEC_NO_UNITS : kind === 'link_only' ? ZF_SEC_LINK_ONLY : '이 공고의 세대 정보는 아직 정리하지 못했어요. 공고 원문에서 확인해 주세요.');
@@ -14150,7 +14159,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     const slot = document.getElementById('hu-slot-'+id);
     if(slot){
       slot.appendChild(wrap);
-      // 🔵 블록 본문에 미리 깔아 둔 「아직 없어요」를 걷는다 — 실제로 왔으므로 더는 참이 아니다.
+      // 🔵 블록 본문에 미리 깔아 둔 「불러오는 중…」을 걷는다 — 실제로 왔으므로 더는 참이 아니다.
       const emptyNote = slot.parentElement && slot.parentElement.querySelector('.blk-empty');
       if(emptyNote) emptyNote.remove();
     }
@@ -14168,6 +14177,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
   }).catch(err => {
     zfResolveHuKeys(huKeys, zfHuHeadKeys([], [], [], true));
     console.error('ZipFit 세대정보 로드 실패:', err);
+    if(huIsBlock && zfStillOurs(id, ownerAnn)) zfBlkHuNote(id, huCardId, true);
     const fb = huRegionFallback[id];
     const mid = huMapTargetId[id] || id;
     if(fb && zfBlkMapOk(id)) initMapForHouse(fb, mid);
