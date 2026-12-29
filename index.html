@@ -14353,7 +14353,7 @@ function renderHousingGroupRows(id, visibleCount, mapOnly){
         <span class="hu-group-name">${escapeHtml(label)}</span>
         ${zfRentLowHeadHtml(id, g)}
         ${zfUnitChipSlot(g.label)}
-        <span class="hu-group-count">${g.units.length}건 ▾</span>
+        <span class="hu-group-count">${zfHuCountText(g.units, g.units.length)} ▾</span>
       </div>
       <div class="hu-group-body" id="hu-group-body-${id}-${idx}" style="display:none"></div>
     </div>`;
@@ -14656,8 +14656,9 @@ function zfHuHomeCount(units){
   return homes.size;
 }
 // 「세대별 정보 (…)」 괄호 안 — 줄이 집보다 많을 때만 「700호 · 임대조건 1400건」. ⚠️ 전환 계산기(ZF_CV2_MANY)가 이 글에서 「N건」을 읽는다.
-function zfHuCountText(units){
-  const lines = countHousingUnitLines(units), homes = zfHuHomeCount(units);
+//    건물 접힘 줄도 같은 셈 · 같은 글(2026-12-29 우편함 「1229 표시층 5」 일 2) — 그 줄은 행 수(lines = units.length)를 넘긴다.
+function zfHuCountText(units, lines = countHousingUnitLines(units)){
+  const homes = zfHuHomeCount(units);
   return homes && lines > homes ? `${homes}호 · 임대조건 ${lines}건` : `${lines}건`;
 }
 function renderHousingUnitList(units, annGrouped){
@@ -15009,7 +15010,7 @@ function zfHuFoldHtml(g, id, idx, open){
   const own = id != null;
   return `<details class="hu-group hb-b"${open ? ' open' : ''}${own ? ` ontoggle="zfHuFoldToggle('${id}',${idx},this)"` : ''}>`
     + `<summary class="hb-s"${own ? ` id="hu-group-head-${id}-${idx}"` : ''} onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onkeyup="event.stopPropagation()"><span class="hb-t">${escapeHtml(g.building_name || g.address || g.label)}</span>`
-    + `${own ? `<span class="hb-x">${zfRentLowHeadHtml(id, g)}${zfUnitChipSlot(g.label)}</span>` : ''}<span class="hb-n">${g.units.length}건</span>${zfHuFoldHeadHtml(g.units)}</summary>`
+    + `${own ? `<span class="hb-x">${zfRentLowHeadHtml(id, g)}${zfUnitChipSlot(g.label)}</span>` : ''}<span class="hb-n">${zfHuCountText(g.units, g.units.length)}</span>${zfHuFoldHeadHtml(g.units)}</summary>`
     + `<div class="hu-group-body"${own ? ` id="hu-group-body-${id}-${idx}"` : ''}>${own && !open ? '' : zfHuFoldBodyHtml(g.units)}</div></details>`;
 }
 function zfHuFoldToggle(id, idx, d){
