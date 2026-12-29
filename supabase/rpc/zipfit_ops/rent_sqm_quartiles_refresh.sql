@@ -13,8 +13,8 @@ AS $function$
 --     닫힘 = 그 밖 ∧ 같은 회차 분석 완료(가격 요약 analysis_done — 완료 계열 · 같은 apply_end 구성원).
 --   값 = get_announcement_price_summary() 의 rent_per_sqm_med(이번 회차 round_state 'current' 만 — 화면 zfLoadRentStats 와 같은 거름) · 정의를 다시 짜지 않는다.
 --   유형 = housing_type_map(announcements · source · housing_type) std_type, 없으면 원값(화면 zfRentTypeKey) · basis = rent_basis('na' = 영구임대 나군).
---   🔵 2026-12-29(우편함 「1229 코드·운영 4」 일 2) — 「공공임대(6·10·50년)」은 제목의 연수로 「공공임대(50년)」·「공공임대(6·10년)」 묶음을 더 센다(zipfit_ops.rent_public_term_type).
---      옛 묶음 행은 그대로 둔다 — 새 키를 읽는 화면이 나가기 전의 화면이 읽는다. 제목으로 못 가르는 공고는 새 묶음 어디에도 넣지 않는다.
+--   🔵 2026-12-29(우편함 「1229 코드·운영 4」 일 2 · 「1229 코드·운영 6」) — 「공공임대(6·10·50년)」은 제목의 연수로 「공공임대(50년)」·「공공임대(6·10년)」 묶음으로만 센다(zipfit_ops.rent_public_term_type).
+--      합친 묶음 행은 쓰지 않는다(화면은 2026-12-29 #1726 부터 가른 묶음만 읽는다). 제목으로 못 가르는 공고는 어느 묶음에도 넣지 않는다.
 --   시·도 = 대표 sido_nm 첫 마디의 옛 이름을 지금 이름으로(화면 ZF_SIDO_ALIASES · zfCanonSido 거울 — 그 표를 바꾸면 여기도) · NULL 행 = 전국(유형 전체).
 --   사분위 = percentile_cont(선형 보간 — 화면 zfQuantile 과 같은 식) · 표본 문턱(5곳)은 화면이 n 으로 건다.
 declare
@@ -56,7 +56,7 @@ begin
          percentile_cont(0.5) within group (order by v.val),
          percentile_cont(0.75) within group (order by v.val)
   from v
-  cross join lateral (values (v.type_std), (zipfit_ops.rent_public_term_type(v.type_std, v.title))) k(type_std)
+  cross join lateral (select case when v.type_std = '공공임대(6·10·50년)' then zipfit_ops.rent_public_term_type(v.type_std, v.title) else v.type_std end) k(type_std)
   where k.type_std is not null
   group by grouping sets ((k.type_std, v.basis, v.sido), (k.type_std, v.basis));
   get diagnostics v_n = row_count;
