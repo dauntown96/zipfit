@@ -1390,6 +1390,7 @@ html.zf3-mapview[data-ui="d3"] #notice-list{display:none}
 .zf3-snav > .btn-primary[onclick="diagnose()"]{flex:1;margin-top:0;min-height:48px;width:auto}
 .zf-req{display:inline-block;margin-left:4px;padding:0 6px;border-radius:var(--r-pill);font-size:var(--t-xs);font-weight:600;line-height:1.6;color:var(--warn,#B3261E);border:1px solid currentColor;vertical-align:1px}
 #panel1.zf3-stepping .zf3-hintf .label{display:none}
+#panel1.panel .row.hidden{display:none}   /* 배우자가 없으면 묻지 않는 줄(맞벌이) — 한 질문씩 보기의 .row{display:grid} 를 이긴다 */
 #panel1.zf3-stepping .zf3-hintf p{margin-top:-6px!important}
 #panel1.zf3-resulting #zfMatchPrefillNote,#panel1.zf3-resulting .row,#panel1.zf3-resulting > .btn-primary[onclick="diagnose()"],#panel1.zf3-resulting .zf3-snav{display:none}
 .zf3-rsaved{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:8px 12px;border-radius:var(--r-2);background:var(--surface-2)}
@@ -8668,7 +8669,11 @@ function zfHomeTags(name){ return [...document.querySelectorAll(`input[name="${n
 function zfHomeSync(selId, name){
   const on = document.getElementById(selId)?.value === 'married';
   document.querySelectorAll(`input[name="${name}"][value="m7"]`).forEach(i => { i.disabled = !on; if(!on) i.checked = false; });
+  if(selId === 'marital') document.getElementById('dualIncome')?.closest('.row')?.classList.toggle('hidden', !zfDualAsked());
 }
+// 🔵 2026-12-29(우편함 「1229 표시층 7」 일 1) — 「본인과 배우자 모두 소득」은 배우자(예정 포함)가 있을 때만 묻고 센다: 혼인 중 · 예비 신혼.
+//    칸을 숨기는 것(zfHomeSync)과 답을 읽는 것(zfDiagMoneyInputs)이 이 한 곳을 부른다 — 진단 · 매칭 · 카드 ✓ 가 모두 같은 규칙.
+function zfDualAsked(){ return ['married', 'pre'].includes(document.getElementById('marital')?.value || ''); }
 function zfHomeFill(selId, name, home){
   const m = document.getElementById(selId); if(!m) return;
   m.value = home.state; zfHomeSync(selId, name);
@@ -8770,7 +8775,8 @@ function zfDiagMoneyInputs(){
   const members=Math.min(parseInt(document.getElementById('members').value)||0,8);
   // 🔴 사용자 입력이다 — 2026-09-11 이전에는 문구 문자열에서 되짚어 추정했다.
   // 'yes'일 때만 맞벌이 기준을 쓴다. 'unknown'·'no'는 단독 기준이고, 'unknown'이면 갈리는 유형만 안내한다.
-  const dualInput=document.getElementById('dualIncome')?.value||'unknown';
+  // 🔵 2026-12-29(우편함 「1229 표시층 7」 일 1) — 배우자가 없는 혼인 상태면 앞서 고른 답이 남아 있어도 「아니오」로 읽는다(👫 완화 안내도 안 뜬다).
+  const dualInput=zfDualAsked() ? (document.getElementById('dualIncome')?.value||'unknown') : 'no';
   const dualApplied = dualInput === 'yes';
   // 🔴 출산자녀 가산(2026-09-23 B19) — 원문 정의: 「출산자녀수는 '23.03.28 이후 출산한 자녀(입양자녀 및 공고일 기준
   //    태아 포함)수를 의미하며, 기준일 이후 출산 자녀가 있는 경우에는 기준일 이전 출생한 기존 미성년자녀도 포함하여
