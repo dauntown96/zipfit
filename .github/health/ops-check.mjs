@@ -18,6 +18,7 @@ import { waveNoticeSql, judgeWaveNotice } from './wave-notice.mjs'
 import { LH_LEASE_MATCH_SQL, judgeLhLeaseMatch } from './lh-lease-match.mjs'
 import { chainMatchSql, judgeChainMatch } from './chain-match.mjs'
 import { judgeCronNames } from './cron-names.mjs'
+import { USER_TEXT_IDENT_SQL } from './user-text-ident.mjs'
 import { judgeHostProbe } from './host-probe.mjs'
 import { judgeLhEndEarly } from './lh-end-early.mjs'
 import { RENT_BOTH_SQL, ratesByAnn, rentArith, rentArithValue, rentWarnMissingSql } from './rent-arith.mjs'
@@ -1604,21 +1605,15 @@ try {
 //    칸 = housing_units.extra_note · announcement_policies.content_raw · eligibility_criteria.manual_check_note · age_exception_note(화면이 그대로 보여 주는 글).
 //    셈 = 낱말 [a-z]+_[a-z_0-9]+(DB 칸 이름 꼴 — area_sqm · revision_note 등) 이 든 행 · 단독 낱말 null 이 든 행. 첫 값 2026-11-12 세대 비고 27(null 11 · 모두 식별자 행과 겹침) · 정책 1 · 자격 0.
 //    2026-11-12 역전파 11회차가 0으로 만든 뒤 ⚠️로 올렸다(claude.ai 판정 · 우편함 「코드·운영 — 단지 키 3차 + …」 3).
+//    🔵 2026-12-29 — 세기 전에 웹 주소를 걷는다(SH_315686 링크 속 m_134). 질의는 user-text-ident.mjs.
 try {
-  const [x] = await sqlRead(`with t(src, txt) as (
-      select 'unit', extra_note from public.housing_units where extra_note is not null
-      union all select 'policy', content_raw from public.announcement_policies where content_raw is not null
-      union all select 'elig', manual_check_note from public.eligibility_criteria where manual_check_note is not null
-      union all select 'elig', age_exception_note from public.eligibility_criteria where age_exception_note is not null)
-    select json_object_agg(src, json_build_object('ident', ni, 'nul', nn)) j from (
-      select src, count(*) filter (where txt ~ '\\m[a-z]+_[a-z_0-9]+\\M') ni,
-                  count(*) filter (where txt ~* '(^|[^a-z_])null($|[^a-z_])') nn from t group by src) y`)
+  const [x] = await sqlRead(USER_TEXT_IDENT_SQL)
   const c = x.j || {}, f = k => `${(c[k] || {}).ident ?? 0}${(c[k] || {}).nul ? '(null ' + c[k].nul + ')' : ''}`
   const bad = Object.values(c).some(v => (v.ident || 0) + (v.nul || 0) > 0)
   // 🔵 2026-11-12(우편함 「코드·운영 — 단지 키 3차 + …」 3 · claude.ai 판정) — 역전파 11회차가 0으로 만든 뒤 ⚠️ 승격(안 멈춤 · gate.mjs HARD 밖).
   add('user_text_ident', '사용자 글 칸 속 영문 식별자(DB 칸 이름 꼴 · 단독 null)', bad ? 'warn' : 'pass',
     `세대 비고 ${f('unit')} · 정책 ${f('policy')} · 자격 메모 ${f('elig')}`,
-    '0 — 넘으면 ⚠️(안 멈춤) · 낱말 [a-z]+_[a-z_0-9]+ 이 든 행 수(괄호 = 단독 null 든 행) · 첫 값 2026-11-12 27(11) · 1 · 0 → 같은 날 역전파 11회차 뒤 0')
+    '0 — 넘으면 ⚠️(안 멈춤) · 웹 주소(https?://…)를 걷고 낱말 [a-z]+_[a-z_0-9]+ 이 든 행 수(괄호 = 단독 null 든 행) · 첫 값 2026-11-12 27(11) · 1 · 0 → 같은 날 역전파 11회차 뒤 0')
 } catch (e) {
   add('user_text_ident', '사용자 글 칸 속 영문 식별자(DB 칸 이름 꼴 · 단독 null)', 'warn', String(e).slice(0, 200), '세대·정책·자격 표를 읽는다(못 읽으면 ⚠️ 점검 불능)')
 }
