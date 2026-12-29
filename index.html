@@ -13058,7 +13058,7 @@ function zfCv2Deco(){
     el.dataset.cv2Done = '1';
     let u; try{ u = JSON.parse(el.dataset.cv2); }catch(e){ return; }
     // 카드 세대 수 = 「🏠 세대별 정보 (N건)」(건물 묶음은 펼칠 때 그려서 그려진 칸 수로는 모른다)
-    const scope = slot || card, tm = scope && /\((\d[\d,]*)건\)/.exec((scope.querySelector('.hu-title') || {}).textContent || '');
+    const scope = slot || card, tm = scope && /\((?:\d+호 · 임대조건 )?(\d[\d,]*)건\)/.exec((scope.querySelector('.hu-title') || {}).textContent || '');
     const total = tm ? Number(tm[1].replace(/,/g, '')) : (scope ? scope.querySelectorAll('.zf-cv2[data-cv2]').length : 0);
     const ug = el.closest('.hu-ug') || el.closest('.hu-group-body');
     if(ug && total > ZF_CV2_MANY){
@@ -14169,7 +14169,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     const huAllBlocks = !huIsBlock && blockHuFallback[id] === true;
     const huTitle = pastOnly
       ? `🏠 세대별 정보${huAllBlocks ? ' — 단지 구분 전 전체' : ''} (다른 회차 ${pastLineCount}건)`
-      : `🏠 세대별 정보${huAllBlocks ? ' — 단지 구분 전 전체' : ''} (${countHousingUnitLines(units)}건)${huFold && zfHuFoldFits(units) && groups.length > 1 ? ` <span class="hb-bn">· 건물 ${groups.length}곳</span>` : ''}`;
+      : `🏠 세대별 정보${huAllBlocks ? ' — 단지 구분 전 전체' : ''} (${zfHuCountText(units)})${huFold && zfHuFoldFits(units) && groups.length > 1 ? ` <span class="hb-bn">· 건물 ${groups.length}곳</span>` : ''}`;
     const huAllNote = huAllBlocks ? `<p class="blk-round-note">이 공고의 세대 정보는 단지별로 나뉘어 있지 않아 공고 전체를 한 번에 보여 드려요.</p>` : '';
     wrap.innerHTML = `<summary class="hu-title">${huTitle}</summary>` + huAllNote + bannerHtml + `<div class="hu-list" id="hu-list-${id}"></div>` + pastHtml;
     // 🔴 2026-09-30(표시층·필터) — 종전에는 건물이 하나이거나 다른 회차만 있으면 펼쳐 두었다. 이제 처음엔 늘 접힌다
@@ -14630,6 +14630,26 @@ function zfHuAnnGrouped(id, groups){
 function countHousingUnitLines(units){
   const b = buildHousingUnitList(units);
   return b.groups.reduce((n, g) => n + g.lines.length, 0) + b.plain.length;
+}
+// 🔵 2026-12-29(우편함 「1229 표시층 3」 · 다운님 승인) — 한 집에 임대조건이 공급대상별로 여러 줄인 공고(SH 2차 청년 매입임대 700호 × 2)는
+//    줄 수가 집 수로 읽힌다 → 머리에 집 수(건물 · 주소 · 호의 고유 수)를 먼저 둔다.
+//    🔴 하나라도 집 하나로 못 가리면(호가 비거나 범위 · 주소 없음 · 같은 주소·호에 건물 이름이나 면적이 다름 · 같은 집에 같은 공급대상 두 번) 0 — 세지 않고 종전 글 그대로.
+function zfHuHomeCount(units){
+  const homes = new Map();
+  for(const u of units || []){
+    const ho = String(u.floor_info || '').trim(), addr = String(u.address || '').trim(), tier = u.supply_target || u.unit_type || '';
+    if(!addr || !tier || !/^(?:[^\s~]+동\s*)?(?:지하\s*|B)?\d+호$/.test(ho)) return 0;
+    const same = String(u.building_name || '').trim() + '|' + (u.area_sqm == null ? '' : Number(u.area_sqm)), key = addr + '|' + ho, h = homes.get(key);
+    if(!h){ homes.set(key, { same, tiers: new Set([tier]) }); continue; }
+    if(h.same !== same || h.tiers.has(tier)) return 0;
+    h.tiers.add(tier);
+  }
+  return homes.size;
+}
+// 「세대별 정보 (…)」 괄호 안 — 줄이 집보다 많을 때만 「700호 · 임대조건 1400건」. ⚠️ 전환 계산기(ZF_CV2_MANY)가 이 글에서 「N건」을 읽는다.
+function zfHuCountText(units){
+  const lines = countHousingUnitLines(units), homes = zfHuHomeCount(units);
+  return homes && lines > homes ? `${homes}호 · 임대조건 ${lines}건` : `${lines}건`;
 }
 function renderHousingUnitList(units, annGrouped){
   if(!Array.isArray(units) || units.length === 0) return '';
