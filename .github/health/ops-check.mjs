@@ -42,6 +42,8 @@ import { BASE_DATE_SQL, judgeBaseDate } from './base-criteria-date.mjs'
 import { CITY_GAP_SQL, judgeCityGap } from './city-gap.mjs'
 import { FEEDBACK_LOG_SQL, feedbackLine } from './feedback-429.mjs'
 import { judgeLhPageFar } from './lh-page-far.mjs'
+import { DAILY, dailyOpen, dailySql, dailyDecide } from './daily-once.mjs'
+import { SCRIPT_RE, USER_FAIL_SQL, judgeUserFail } from './user-fail.mjs'
 
 const now = new Date()
 const hourUtc = now.getUTCHours()
@@ -1216,27 +1218,22 @@ try {
 // ⑰ 목록 RPC 사용자 실패(2026-10-17 · 우편함 「코드·운영 — 목록 RPC 안정화 …」 2) — 관리 API 로그(PostgREST 접근 기록 postgrest_logs)에서 지난 24시간
 //    /rpc/get_announcements_deduped 의 5xx(거의 전부 57014 — anon 3초 한도)를 센다. 점검·위 list_rpc_time 은 자기 호출만 보아 사용자가 겪은 500 을 못 셌다(2026-10-17 조사 G).
 //    사람 브라우저와 자동 브라우저(UA HeadlessChrome — 우리 health-screen·로컬 렌더·Playwright)를 가른다 — 2026-10-17 24시간 12건 중 11건이 자동 브라우저였다.
+//    🔵 2026-12-29 — 도구(curl·python·Deno·node 등)와 봇도 사람에서 뺀다(종전엔 사람으로 셌다 — 12-22 「사람 6」이 전부 도구) · 갈래 규칙은 user-fail.mjs 머리 주석.
 //    🔴 ⚠️만(❌ 없음 — 안정화 안이 선 뒤 문턱을 다시 본다) · 사람 실패 1건 이상 = ⚠️ · gate.mjs HARD 밖(루틴을 막지 않는다) · 관리자 상태판 health.list_user_fail 이
 //    ops_health_findings 기록을 읽는다. 로그 조회가 실패하면 ⚠️(판정 못 함).
 try {
   const token = process.env.SUPABASE_ACCESS_TOKEN
   if (!token) throw new Error('SUPABASE_ACCESS_TOKEN 이 없다')
-  const sql = `select countIf(event_message not like '%HeadlessChrome%') human, countIf(event_message like '%HeadlessChrome%') headless,
-    toString(maxIf(timestamp, event_message not like '%HeadlessChrome%')) last_human
-    from logs where source = 'postgrest_logs' and event_message like '%/rpc/get_announcements_deduped%' and match(event_message, '" 5[0-9][0-9] ')`
+  const sql = USER_FAIL_SQL
   const q = new URLSearchParams({ sql, iso_timestamp_start: new Date(now.getTime() - 24 * 3600 * 1000).toISOString(), iso_timestamp_end: now.toISOString() })
   const res = await fetch(`https://api.supabase.com/v1/projects/${PROJECT_REF}/analytics/endpoints/logs?${q}`, { headers: { Authorization: `Bearer ${token}` } })
   const text = await res.text()
   if (!res.ok) throw new Error(`관리 API ${res.status}: ${text.slice(0, 200)}`)
   const body = JSON.parse(text)
   if (body.error) throw new Error(`로그 조회: ${String(body.error).slice(0, 200)}`)
-  const r = (body.result || [])[0] || {}
-  const human = Number(r.human ?? 0), headless = Number(r.headless ?? 0)
-  const last = human > 0 && r.last_human ? new Date(String(r.last_human).replace(' ', 'T').slice(0, 23) + 'Z') : null
-  const lastKst = last ? new Date(last.getTime() + 9 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ') + ' KST' : null
-  add('list_user_fail', '목록 RPC 사용자 실패(5xx · 57014) 24시간', human > 0 ? 'warn' : 'pass',
-    `사람 브라우저 ${human}${lastKst ? `(마지막 ${lastKst})` : ''} · 자동 브라우저 ${headless} · 합 ${human + headless}`,
-    '사람 브라우저 0 — 1건 이상이면 ⚠️(❌ 없음 · 기준선이 있어 안정화 안이 선 뒤 문턱을 다시 본다) · 자동 브라우저(HeadlessChrome)는 세기만 한다')
+  const j = judgeUserFail((body.result || [])[0])
+  add('list_user_fail', '목록 RPC 사용자 실패(5xx · 57014) 24시간', j.status, j.value,
+    '사람 브라우저 0 — 1건 이상이면 ⚠️(❌ 없음 · 기준선이 있어 안정화 안이 선 뒤 문턱을 다시 본다) · 자동 브라우저(HeadlessChrome)·도구(curl·python·Deno·node 등)·봇은 세기만 한다(user-fail.mjs)')
 } catch (e) {
   // 🔵 2026-10-20 — 로그 조회 실패(2026-10-19 22:25 「관리 API 500: Failed to get project's logs」)는 사람 실패가 아니라 점검 불능 — ⚠️ 그대로 · blind.
   addBlind('list_user_fail', '목록 RPC 사용자 실패(5xx · 57014) 24시간 — 점검 불능(로그 조회 실패)', 'warn', String(e).slice(0, 200), '관리 API 로그(postgrest_logs)를 읽는다(경고만)')
@@ -1248,7 +1245,7 @@ try {
 //    언제: KST 01시 뒤 실행마다 「지난 7일 중 아직 못 센 날」을 새 날부터 최대 2개 — 셌으면 그날은 다시 안 센다(하루 평시 로그 조회 1회).
 //    로그 끝점 429·오류는 ok=false(개수 NULL · 0 으로 적지 않음)로 남기고 다음 실행이 다시 센다 · 429 면 그 실행은 더 묻지 않는다.
 //    ℹ️만(판정 없음 · gate.mjs HARD 밖).
-const EDGE_SCRIPT_RE = '(?i)(curl/|python|aiohttp|node-fetch|undici|axios/|go-http-client|deno|wget/|okhttp|java/|libwww|postmanruntime|pg_net|[^a-z0-9_-]node[^a-z0-9_-])'
+const EDGE_SCRIPT_RE = SCRIPT_RE   // 갈래 글자 한 자리 — user-fail.mjs
 try {
   const token = process.env.SUPABASE_ACCESS_TOKEN
   if (!token) throw new Error('SUPABASE_ACCESS_TOKEN 이 없다')
@@ -2774,18 +2771,29 @@ try {
 
 if (process.env.SIMULATE === 'fail') add('simulate', '실패 흉내(수동 입력 simulate=fail) — 안 멈추는 실패', 'fail', '시험', '알림 경로 확인용 — 평소에는 없다 · 라벨 health-ops-soft')
 // 🔵 2026-10-15(관문 항목별 4) — 멈추는 실패 흉내: gate.mjs HARD 의 simulate_hard → 라벨 health-ops.
+// 하루 한 번 항목(stale_trigger · notion_doc_dates · card_city_gap)의 오늘 기록 — daily-once.mjs 머리 주석(2026-12-29 · 우편함 「1229 코드·운영 3」 일 1).
+const dailyCtx = { now, ref: process.env.GITHUB_REF_NAME, simulate: process.env.SIMULATE, done: [] }
+if (dailyOpen(dailyCtx)) try {
+  dailyCtx.done = (await sqlRead(dailySql(now)))[0].j
+} catch (e) {
+  dailyCtx.done = null
+  const wait = Object.keys(DAILY).filter(i => dailyDecide(i, dailyCtx) === 'unread')
+  add('daily_once', '하루 한 번 항목의 오늘 기록 읽기', 'info', `못 읽음 — ${wait.join('·')} 는 이번에 세지 않고 다음 실행에 맡김: ${String(e).slice(0, 120)}`, 'ops_health_findings·ops_health_runs 를 읽는다(실패면 ℹ️ · 읽힐 때는 이 항목이 없다)')
+}
+const dailyRun = (item, force) => dailyDecide(item, { ...dailyCtx, force }) === 'run'
+
 // [stale_trigger · notion_doc_dates] 낡은 트리거 · 현행 문서 날짜 절(2026-12-08 · 우편함 「코드·운영 — 12-08 셋째 묶음」 2·3) — notion-stale.mjs.
-//    ℹ️ 셈만(판정 0 · HARD 밖) · Notion 은 읽기만 · 하루 한 번(KST 09:2x 실행 — UTC 0시 30분 전) · 문서 날짜 절은 그중 월요일만(블록 약 260번 · 약 100초).
+//    ℹ️ 셈만(판정 0 · HARD 밖) · Notion 은 읽기만 · 하루 한 번(main · KST 9시 뒤 오늘 기록이 없는 첫 실행 — daily-once.mjs) · 문서 날짜 절은 월요일만(블록 약 260번 · 약 100초).
 //    NOTION_FORCE=1 이면 시각과 무관하게 둘 다(가지 시험). 토큰 NOTION_TOKEN(Actions Secret)이 없으면 「못 셈」 ℹ️ 한 줄.
 //    전체 목록은 실행 요약(GITHUB_STEP_SUMMARY)에만 — 값에는 수와 앞 10개.
 {
   const force = process.env.NOTION_FORCE === '1'
-  const daily = force || (hourUtc === 0 && minuteUtc < 30)
-  const weekly = force || (daily && now.getUTCDay() === 1)
+  const daily = dailyRun('stale_trigger', force)
+  const weekly = dailyRun('notion_doc_dates', force)
   const tok = process.env.NOTION_TOKEN
   const today = new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 10)
   const summary = lines => { if (process.env.GITHUB_STEP_SUMMARY) try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n') } catch {} }
-  if (daily && !tok) add('stale_trigger', '낡은 트리거(백로그 — 우편 검증 완료 · PR 병합 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만)', 'info', '못 셈 — NOTION_TOKEN 없음(Actions Secret 추가는 다운님 손)', 'ℹ️ 셈만 — 토큰이 생기면 다음 날 09:2x 실행부터')
+  if (daily && !tok) add('stale_trigger', '낡은 트리거(백로그 — 우편 검증 완료 · PR 병합 · 날짜 지남 · 미룬 까닭 빈 · 런칭 뒤만)', 'info', '못 셈 — NOTION_TOKEN 없음(Actions Secret 추가는 다운님 손)', 'ℹ️ 셈만 — 토큰이 생기면 다음 날 첫 실행부터')
   else if (daily) {
     const nc = notionClient(tok)
     try {
@@ -2818,7 +2826,7 @@ if (process.env.SIMULATE === 'fail') add('simulate', '실패 흉내(수동 입�
       const dated = res.filter(r => r.dated.length), rev = res.filter(r => r.rev.length), jump = res.filter(r => r.jump)
       add('notion_doc_dates', '현행 문서 날짜 절(L0·L1·매뉴얼 ②~⑦⑨⑩⑪ — 「YYYY-MM-DD」 제목 · 개정 이력 · 글자 수 급증)', 'info',
         `날짜 제목 ${dated.reduce((a, r) => a + r.dated.length, 0)}(${dated.map(r => r.name).join('·') || '없음'}) · 개정 이력 ${rev.length}(${rev.map(r => r.name).join('·') || '없음'}) · 급증 ${jump.length}(${jump.map(r => `${r.name} ${r.base}→${r.chars}`).join('·') || '없음'}) · 읽은 문서 ${res.length}${unread.length ? ` · 못 읽음 ${unread.join('·')}(통합 연결 밖)` : ''}`,
-        'ℹ️ 셈만(판정 0 · Notion 쓰기 0 · 월요일 09:2x만) — 제목 블록이 날짜로 시작 · 제목에 「개정 이력」 · 글자 수 > 기준(.github/health/notion-doc-size.json) × 1.3 · 백로그 3f38aaa7e15581979f5d · 첫 값 2026-12-08')
+        'ℹ️ 셈만(판정 0 · Notion 쓰기 0 · 월요일 하루 한 번) — 제목 블록이 날짜로 시작 · 제목에 「개정 이력」 · 글자 수 > 기준(.github/health/notion-doc-size.json) × 1.3 · 백로그 3f38aaa7e15581979f5d · 첫 값 2026-12-08')
       summary(['### 현행 문서 날짜 절', '', '| 문서 | 글자 | 기준 | 날짜 제목 | 개정 이력 |', '|---|---|---|---|---|',
         ...res.map(r => `| ${r.name} | ${r.chars} | ${r.base ?? '-'} | ${r.dated.join(' / ').replace(/\|/g, '/') || 0} | ${r.rev.length} |`), ''])
     } catch (e) {
@@ -2837,8 +2845,8 @@ try {
 }
 
 // (카드 지역 시 빠짐) 세대 주소의 시·군이 카드 지역에 없는 열린 카드(2026-12-28 · 우편함 「1228 코드·운영 2」 일 2 · ℹ️ 셈만 · HARD 밖) — city-gap.mjs.
-//    하루 한 번(KST 09:2x — UTC 0시 30분 전 · stale_trigger 와 같은 자리)만 묻는다: 목록·가격 요약 RPC 를 전 열린 카드로 한 번씩 불러 약 5초다. CITY_GAP_FORCE=1 이면 시각과 무관(가지 시험).
-if (process.env.CITY_GAP_FORCE === '1' || (hourUtc === 0 && minuteUtc < 30)) try {
+//    하루 한 번(main · KST 9시 뒤 오늘 기록이 없는 첫 실행 — daily-once.mjs)만 묻는다: 목록·가격 요약 RPC 를 전 열린 카드로 한 번씩 불러 약 5초다. CITY_GAP_FORCE=1 이면 시각과 무관(가지 시험).
+if (dailyRun('card_city_gap', process.env.CITY_GAP_FORCE === '1')) try {
   const [x] = await sqlRead(CITY_GAP_SQL)
   const j = judgeCityGap({ rows: x.j, aliases: sidoAliasesOf(readFileSync(new URL('../../index.html', import.meta.url), 'utf8')) })
   add('card_city_gap', '세대 주소의 시·군이 카드 지역에 없는 열린 카드(하루 한 번)', j.status, j.value, j.rule)

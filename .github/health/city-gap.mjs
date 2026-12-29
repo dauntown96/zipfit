@@ -1,4 +1,4 @@
-// 세대 주소의 시·군이 카드 지역에 없는 열린 카드 — health-ops `card_city_gap`(ℹ️ 셈만 · 안 멈춤 · HARD 밖 · 하루 한 번 KST 09:2x)
+// 세대 주소의 시·군이 카드 지역에 없는 열린 카드 — health-ops `card_city_gap`(ℹ️ 셈만 · 안 멈춤 · HARD 밖 · 하루 한 번 · KST 9시 뒤 첫 실행)
 //    2026-12-28(우편함 「1228 코드·운영 2」 일 2 · 백로그 3ec8aaa7e1558193bd46d93fa11ebdbf). 시·도만 적힌 MYHOME 행이 오면 카드 지역(region_names)에서 시가 빠진다.
 //    두 수를 가른다:
 //      ① 화면에도 없음 — 검색·표지·상세가 쓰는 재료 전부(목록 RPC 지역 칸 · region_names · 가격 요약 RPC unit_places)에 없는 시·군. 사용자가 그 시로 못 찾는다(제52차 장기전세 의정부 꼴).
@@ -52,6 +52,6 @@ export function judgeCityGap({ rows, aliases = {} }) {
   return {
     status: 'info', missing, filled, noUnits,
     value: `화면에도 없음 ${missing.length}${list(missing)} · 세대 주소가 메움 ${filled.length}${list(filled)} · 열린 카드 ${(rows || []).length}(세대 행 없음 ${noUnits})`,
-    rule: 'ℹ️ 셈만(하루 한 번 KST 09:2x) — 「화면에도 없음」 기대값 0: 세대 주소의 시·군이 카드 지역 · region_names · unit_places 어디에도 없다(검색에 안 걸림) · 「메움」 = 수집 지역에는 없지만 세대 주소로 화면에 보임 · 세대 행 없는 카드는 셈 밖',
+    rule: 'ℹ️ 셈만(하루 한 번 · KST 9시 뒤 첫 실행) — 「화면에도 없음」 기대값 0: 세대 주소의 시·군이 카드 지역 · region_names · unit_places 어디에도 없다(검색에 안 걸림) · 「메움」 = 수집 지역에는 없지만 세대 주소로 화면에 보임 · 세대 행 없는 카드는 셈 밖',
   }
 }
