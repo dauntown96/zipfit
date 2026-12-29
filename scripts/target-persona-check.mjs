@@ -105,8 +105,9 @@ async function run(browser, ref, personas) {
     const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = String(v) }
     const fill = p => {
       zfMatchTouched.clear(); zfMatchFilledVals = {}
-      diagMarital = p.marital || ''
-      set('marital', p.marital || '')
+      // 2026-12-29 — 혼인 상태 + 「해당하는 것 모두」로 나뉜 판은 옛 값을 화면 규칙(zfHomeFromOld)으로 넣는다 · 그 전 판(--base)은 종전대로
+      if (typeof zfHomeFill === 'function') { const x = zfHomeFromOld(p.marital); diagMarital = x.state; zfHomeFill('marital', 'zfHome', x) }
+      else { diagMarital = p.marital || ''; set('marital', p.marital || '') }
       const by = p.birthYear != null ? p.birthYear : (p.age != null ? year - p.age : '')
       document.getElementById('birthYear').value = String(by)
       set('children', p.children != null ? p.children : 0)
@@ -226,8 +227,9 @@ async function runMatch(browser, ref, personas) {
       per[p.id] = await page.evaluate(async ({ p, year, touched }) => {
         const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = String(v) }
         zfMatchTouched.clear(); zfMatchFilledVals = {}
-        diagMarital = p.marital || ''
-        set('marital', p.marital || '')
+        // 2026-12-29 — 혼인 상태 + 「해당하는 것 모두」로 나뉜 판은 옛 값을 화면 규칙(zfHomeFromOld)으로 넣는다 · 그 전 판(--base)은 종전대로
+        if (typeof zfHomeFill === 'function') { const x = zfHomeFromOld(p.marital); diagMarital = x.state; zfHomeFill('marital', 'zfHome', x) }
+        else { diagMarital = p.marital || ''; set('marital', p.marital || '') }
         const by = p.birthYear != null ? p.birthYear : (p.age != null ? year - p.age : '')
         document.getElementById('birthYear').value = String(by)
         set('children', p.children != null ? p.children : 0)
