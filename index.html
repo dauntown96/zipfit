@@ -6752,9 +6752,21 @@ function zfClosedLiteApply(card, on){
 //    이 요청은 캐시(zfPriceCache)를 채우지 않는다 — 카드 요약의 두 임대조건·군 이름표 재료는 카드가 보일 때 따로 받는다(그 흐름 그대로).
 const zfRentStats = new Map();   // 유형 키 → { n, med, q1, q3 }
 let zfRentStatsState = 0;        // 0 아직 · 1 받는 중 · 2 끝
+// 🔵 2026-12-29(우편함 「1229 코드·운영 4」 일 2 · 다운님 승인 2026-12-29 14:08) — ㎡당을 견줄 때 공공임대는 제목의 연수로 50년 / 6·10년을 가른다.
+//    종전엔 월세가 두 배쯤 다른 두 상품이 한 묶음이었다(전국 중앙값 50년 4,261원 ↔ 6·10년 8,311원) — 50년 공고가 늘 「낮은 편」이 됐다.
+//    둘 다 적혔거나 연수가 없으면 '' → 견주는 줄을 내지 않는다. 규칙은 DB zipfit_ops.rent_public_term_type 과 같다(scripts/rent-public-term.test.mjs).
+//    🔴 견주는 묶음만 가른다 — 유형 칩·검색·매칭은 원값을 읽어 그대로다.
+const ZF_RENT_PUBLIC_STD = '공공임대(6·10·50년)';
+const ZF_RENT_PEER = { '공공임대(50년)': '50년 공공임대', '공공임대(6·10년)': '6·10년 공공임대' };   // 줄에 쓰는 이름 · 그 밖은 「같은 유형」
+function zfRentPublicTerm(title){
+  const t = String(title || '');
+  const y50 = /(^|[^0-9])50\s*년/.test(t), y10 = /(^|[^0-9])(6|10)\s*년/.test(t);
+  return y50 === y10 ? '' : (y50 ? '공공임대(50년)' : '공공임대(6·10년)');
+}
 function zfRentTypeKey(row, basis){
   const raw = (row && row['공급유형']) || '';
-  const std = zfTypeStd.get(String((row && row['source']) || '') + '\u0001' + raw) || raw;
+  let std = zfTypeStd.get(String((row && row['source']) || '') + '\u0001' + raw) || raw;
+  if(std === ZF_RENT_PUBLIC_STD) std = zfRentPublicTerm(row && row['공고명']);
   // 🔵 2026-11-26(우편함 「표시층 — 판 L」 2) — 영구 'perm'(나군 글자 없는 영구 · 가격 요약 스물여섯째 덧 1)도 영구 na 묶음에 센다(스냅숏 rent_sqm_quartiles_refresh 와 같은 묶음).
   //    종전엔 'perm' 이 따로 세져 표본 5곳 미만 → ㎡당 줄이 사라졌다(SH_313610 「일반 등」).
   return std ? std + (basis === 'na' || basis === 'perm' ? '\u0001na' : '') : '';
@@ -6922,9 +6934,10 @@ function zfRentLineHtml(id, s){
   const rg = zfRentRange.get(String(id));
   // 🔵 2026-11-26(판 L 2) — 영구 이름표 = 가격 요약 rent_basis_label(원문 글자 그대로 — 「나군」 · supply_target 원문 「일반 등」) · 없으면(한 등급 영구 'all') 붙이지 않는다.
   const bl = (s.rent_basis === 'na' || s.rent_basis === 'perm') ? String(s.rent_basis_label || (s.rent_basis === 'na' ? '나군' : '')).trim() : '';
+  const peer = ZF_RENT_PEER[tk] || '같은 유형';
   const cmp = snap
-    ? `${escapeHtml(where)} 같은 유형 공고 중앙값 ${won(st.med)}(${st.n}곳${st.n_closed ? ' · 마감 ' + st.n_closed + ' 포함' : ''})`
-    : `${escapeHtml(where)} 같은 유형 열린 공고 중앙값 ${won(st.med)}(${st.n}곳)`;
+    ? `${escapeHtml(where)} ${peer} 공고 중앙값 ${won(st.med)}(${st.n}곳${st.n_closed ? ' · 마감 ' + st.n_closed + ' 포함' : ''})`
+    : `${escapeHtml(where)} ${peer} 열린 공고 중앙값 ${won(st.med)}(${st.n}곳)`;
   return `<div class="zf-rent-line" data-zf-rent="${zfAttr(pos || 'none')}" data-zf-rent-src="${snap ? 'snap' : 'open'}">㎡당 월 ${won(v)}${bl ? '(' + escapeHtml(bl) + ')' : ''}<span class="zf-rent-basis"> · 기본 임대조건 중앙값</span>${rg ? zfRentRangeHtml(rg) : ''} · ${cmp}${pos ? ` — <b>${pos}</b>` : ''}${snap ? '<span class="zf-rent-note">AI 정리 · 지난 1년 공고 기준</span>' : ''}</div>`;
 }
 // 🔵 2026-12-28(우편함 「1228 표시층 6」 4) — 상세 표의 보증금·월임대료 = 세대 행 최저(카드 머리 가격 줄과 같은 재료 · 가격 요약 RPC).
