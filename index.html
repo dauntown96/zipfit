@@ -9355,7 +9355,9 @@ function zfCheckNoteHtml(labels, typeNote){
   const lines = [];
   if(labels && labels.length) lines.push(`이 공고는 ${escapeHtml(labels.join('·'))} 대상 모집이에요 — 신청할 수 있는지 공고문에서 확인해 주세요`);
   if(typeNote) lines.push(`자격 진단에 이 유형(${escapeHtml(typeNote)}) 기준이 없어요 — 신청할 수 있는지 공고문에서 확인해 주세요`);
-  return lines.map(l => `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${l}</p>`).join('');
+  // 🔴 2026-12-29(우편함 「1229 표시층 — …」 일 2) — 유형 줄은 클래스를 하나 더 단다. 대상 안내와 클래스가 같으면 카드 정리(zf12Sweep)가 「같은 꼴 줄」로 보고
+  //    2층의 대상 안내를 이 줄로 바꿔 끼워, 두 줄이 함께 서는 카드(…19546 다자녀 전세임대)에서 대상 안내가 사라졌다.
+  return lines.map((l, i) => `<p class="zf-check-note${typeNote && i === lines.length - 1 ? ' zf-check-type' : ''}" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${l}</p>`).join('');
 }
 function zfDiagFacts(){
   const by = parseInt(document.getElementById('birthYear')?.value) || 0;
