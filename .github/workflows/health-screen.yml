@@ -229,7 +229,7 @@ jobs:
         run: |
           set +e
           set -uo pipefail
-          out=$(timeout 240 node scripts/target-persona-check.mjs --flow match --only P1,P2,P3,P4,P5 --rules scripts/target-persona-rules.json 2>/dev/null | sed -n 's/^PERSONA_WALK_JSON=//p' | tail -1)
+          out=$(ZIPFIT_RENDER_READS=0 timeout 240 node scripts/target-persona-check.mjs --flow match --only P1,P2,P3,P4,P5 --rules scripts/target-persona-rules.json 2>/dev/null | sed -n 's/^PERSONA_WALK_JSON=//p' | tail -1)
           printf '%s' "$out" > persona-walk.json
           echo "ran=1" >> "$GITHUB_OUTPUT"
           echo "페르소나 여정: ${out:0:300}"

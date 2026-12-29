@@ -75,7 +75,7 @@ try {
     const body = await res.body(); stats.side++
     await route.fulfill({ status: res.status(), headers: res.headers(), body: res.status() === 200 ? poisonBuf(body) : body })
   })
-  const info = await stubListRpc(page, { mutate: buf => { stats.list++; return poisonBuf(buf) } })
+  const info = await stubListRpc(page, { reads: false, mutate: buf => { stats.list++; return poisonBuf(buf) } })
   await page.goto(site, { waitUntil: 'domcontentloaded', timeout: 90000 })
   await page.waitForTimeout(4000)
   const step = async (name, fn) => { try { await fn(); out.views.push(name) } catch (e) { out.errors.push(`${name}: ${String(e).slice(0, 120)}`) } await page.waitForTimeout(800) }
