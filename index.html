@@ -526,6 +526,8 @@ body.theme-dark .hu-past-title{color:#cfcfcf}
 .hu-group-count{color:#888;white-space:nowrap;font-size:var(--t-xs)}
 /* 🔵 B28 — 세대 머리의 「📷 N」 칩. 이름이 줄고(말줄임) 칩·건수는 줄지 않는다 — 360px에서도 한 줄. */
 .hu-group-head .hu-group-name{flex:1 1 auto;min-width:0}
+/* 🔵 2026-12-29(우편함 「1229 표시층 5」 일 2 · 안 나) — 「48호 · 임대조건 96건」을 단 건물 줄만: 긴 이름은 자르지 않고 줄을 넘긴다. 다른 공고의 줄은 그대로다. */
+.hu-group-head.hu-g-homes .hu-group-name{white-space:normal;overflow-wrap:anywhere}
 .hu-x-slot{flex:0 0 auto;display:inline-flex}
 .hu-x-slot:empty{display:none}
 .hu-x-chip{padding:2px 8px;font-size:var(--t-xs);line-height:1.4;white-space:nowrap;background:#fff;border-color:#cfd8d3;color:var(--ink-2);text-decoration:underline;font-weight:600}
@@ -14360,13 +14362,13 @@ function renderHousingGroupRows(id, visibleCount, mapOnly){
   const shown = groups.slice(0, visibleCount);
   let html = shown.map((g, idx) => {
     if(fold) return zfHuFoldHtml(g, id, idx);
-    const label = g.building_name || g.address || g.label;
+    const label = g.building_name || g.address || g.label, cnt = zfHuCountText(g.units, g.units.length);
     return `<div class="hu-group">
-      <div class="hu-group-head" id="hu-group-head-${id}-${idx}" onclick="event.stopPropagation();toggleHousingGroup('${id}',${idx})">
+      <div class="hu-group-head${cnt === g.units.length + '건' ? '' : ' hu-g-homes'}" id="hu-group-head-${id}-${idx}" onclick="event.stopPropagation();toggleHousingGroup('${id}',${idx})">
         <span class="hu-group-name">${escapeHtml(label)}</span>
         ${zfRentLowHeadHtml(id, g)}
         ${zfUnitChipSlot(g.label)}
-        <span class="hu-group-count">${g.units.length}건 ▾</span>
+        <span class="hu-group-count">${cnt} ▾</span>
       </div>
       <div class="hu-group-body" id="hu-group-body-${id}-${idx}" style="display:none"></div>
     </div>`;
@@ -14669,8 +14671,9 @@ function zfHuHomeCount(units){
   return homes.size;
 }
 // 「세대별 정보 (…)」 괄호 안 — 줄이 집보다 많을 때만 「700호 · 임대조건 1400건」. ⚠️ 전환 계산기(ZF_CV2_MANY)가 이 글에서 「N건」을 읽는다.
-function zfHuCountText(units){
-  const lines = countHousingUnitLines(units), homes = zfHuHomeCount(units);
+//    건물 접힘 줄도 같은 셈 · 같은 글(2026-12-29 우편함 「1229 표시층 5」 일 2) — 그 줄은 행 수(lines = units.length)를 넘긴다.
+function zfHuCountText(units, lines = countHousingUnitLines(units)){
+  const homes = zfHuHomeCount(units);
   return homes && lines > homes ? `${homes}호 · 임대조건 ${lines}건` : `${lines}건`;
 }
 function renderHousingUnitList(units, annGrouped){
@@ -15022,7 +15025,7 @@ function zfHuFoldHtml(g, id, idx, open){
   const own = id != null;
   return `<details class="hu-group hb-b"${open ? ' open' : ''}${own ? ` ontoggle="zfHuFoldToggle('${id}',${idx},this)"` : ''}>`
     + `<summary class="hb-s"${own ? ` id="hu-group-head-${id}-${idx}"` : ''} onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onkeyup="event.stopPropagation()"><span class="hb-t">${escapeHtml(g.building_name || g.address || g.label)}</span>`
-    + `${own ? `<span class="hb-x">${zfRentLowHeadHtml(id, g)}${zfUnitChipSlot(g.label)}</span>` : ''}<span class="hb-n">${g.units.length}건</span>${zfHuFoldHeadHtml(g.units)}</summary>`
+    + `${own ? `<span class="hb-x">${zfRentLowHeadHtml(id, g)}${zfUnitChipSlot(g.label)}</span>` : ''}<span class="hb-n">${zfHuCountText(g.units, g.units.length)}</span>${zfHuFoldHeadHtml(g.units)}</summary>`
     + `<div class="hu-group-body"${own ? ` id="hu-group-body-${id}-${idx}"` : ''}>${own && !open ? '' : zfHuFoldBodyHtml(g.units)}</div></details>`;
 }
 function zfHuFoldToggle(id, idx, d){
