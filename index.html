@@ -2003,7 +2003,7 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
     <div class="row zf-home-row">
       <div class="field">
         <fieldset class="zf-cls" id="zfHomeSet">
-          <legend class="label">해당하는 것 모두</legend>
+          <legend class="label">해당하는 것 모두 (없으면 비워 두세요)</legend>
           <div class="zf-cls-opts">
             <label><input type="checkbox" id="zfHomeSet_m7" name="zfHome" value="m7" autocomplete="off"> 신혼 7년 이내</label>
             <label><input type="checkbox" id="zfHomeSet_newborn" name="zfHome" value="newborn" autocomplete="off"> 신생아 가구(2년 내 출산)</label>
@@ -2379,13 +2379,14 @@ html.zf12 .zf13-mok-s{margin:0 0 10px;font-size:var(--t-sub);color:var(--ink-2);
         <div class="row zf-home-row">
           <div class="field">
             <fieldset class="zf-cls" id="setHomeSet">
-              <legend class="label">해당하는 것 모두</legend>
+              <legend class="label">해당하는 것 모두 (없으면 비워 두세요)</legend>
               <div class="zf-cls-opts">
                 <label><input type="checkbox" id="setHomeSet_m7" name="setHome" value="m7" autocomplete="off"> 신혼 7년 이내</label>
                 <label><input type="checkbox" id="setHomeSet_newborn" name="setHome" value="newborn" autocomplete="off"> 신생아 가구(2년 내 출산)</label>
                 <label><input type="checkbox" id="setHomeSet_child6" name="setHome" value="child6" autocomplete="off"> 6세 이하 자녀</label>
                 <label><input type="checkbox" id="setHomeSet_sp" name="setHome" value="sp" autocomplete="off"> 한부모 가족</label>
               </div>
+              <p class="diag-hint">여러 개를 골라도 지금은 하나만 저장돼요</p>
             </fieldset>
           </div>
         </div>
@@ -6772,9 +6773,21 @@ function zfClosedLiteApply(card, on){
 //    이 요청은 캐시(zfPriceCache)를 채우지 않는다 — 카드 요약의 두 임대조건·군 이름표 재료는 카드가 보일 때 따로 받는다(그 흐름 그대로).
 const zfRentStats = new Map();   // 유형 키 → { n, med, q1, q3 }
 let zfRentStatsState = 0;        // 0 아직 · 1 받는 중 · 2 끝
+// 🔵 2026-12-29(우편함 「1229 코드·운영 4」 일 2 · 다운님 승인 2026-12-29 14:08) — ㎡당을 견줄 때 공공임대는 제목의 연수로 50년 / 6·10년을 가른다.
+//    종전엔 월세가 두 배쯤 다른 두 상품이 한 묶음이었다(전국 중앙값 50년 4,261원 ↔ 6·10년 8,311원) — 50년 공고가 늘 「낮은 편」이 됐다.
+//    둘 다 적혔거나 연수가 없으면 '' → 견주는 줄을 내지 않는다. 규칙은 DB zipfit_ops.rent_public_term_type 과 같다(scripts/rent-public-term.test.mjs).
+//    🔴 견주는 묶음만 가른다 — 유형 칩·검색·매칭은 원값을 읽어 그대로다.
+const ZF_RENT_PUBLIC_STD = '공공임대(6·10·50년)';
+const ZF_RENT_PEER = { '공공임대(50년)': '50년 공공임대', '공공임대(6·10년)': '6·10년 공공임대' };   // 줄에 쓰는 이름 · 그 밖은 「같은 유형」
+function zfRentPublicTerm(title){
+  const t = String(title || '');
+  const y50 = /(^|[^0-9])50\s*년/.test(t), y10 = /(^|[^0-9])(6|10)\s*년/.test(t);
+  return y50 === y10 ? '' : (y50 ? '공공임대(50년)' : '공공임대(6·10년)');
+}
 function zfRentTypeKey(row, basis){
   const raw = (row && row['공급유형']) || '';
-  const std = zfTypeStd.get(String((row && row['source']) || '') + '\u0001' + raw) || raw;
+  let std = zfTypeStd.get(String((row && row['source']) || '') + '\u0001' + raw) || raw;
+  if(std === ZF_RENT_PUBLIC_STD) std = zfRentPublicTerm(row && row['공고명']);
   // 🔵 2026-11-26(우편함 「표시층 — 판 L」 2) — 영구 'perm'(나군 글자 없는 영구 · 가격 요약 스물여섯째 덧 1)도 영구 na 묶음에 센다(스냅숏 rent_sqm_quartiles_refresh 와 같은 묶음).
   //    종전엔 'perm' 이 따로 세져 표본 5곳 미만 → ㎡당 줄이 사라졌다(SH_313610 「일반 등」).
   return std ? std + (basis === 'na' || basis === 'perm' ? '\u0001na' : '') : '';
@@ -6942,9 +6955,10 @@ function zfRentLineHtml(id, s){
   const rg = zfRentRange.get(String(id));
   // 🔵 2026-11-26(판 L 2) — 영구 이름표 = 가격 요약 rent_basis_label(원문 글자 그대로 — 「나군」 · supply_target 원문 「일반 등」) · 없으면(한 등급 영구 'all') 붙이지 않는다.
   const bl = (s.rent_basis === 'na' || s.rent_basis === 'perm') ? String(s.rent_basis_label || (s.rent_basis === 'na' ? '나군' : '')).trim() : '';
+  const peer = ZF_RENT_PEER[tk] || '같은 유형';
   const cmp = snap
-    ? `${escapeHtml(where)} 같은 유형 공고 중앙값 ${won(st.med)}(${st.n}곳${st.n_closed ? ' · 마감 ' + st.n_closed + ' 포함' : ''})`
-    : `${escapeHtml(where)} 같은 유형 열린 공고 중앙값 ${won(st.med)}(${st.n}곳)`;
+    ? `${escapeHtml(where)} ${peer} 공고 중앙값 ${won(st.med)}(${st.n}곳${st.n_closed ? ' · 마감 ' + st.n_closed + ' 포함' : ''})`
+    : `${escapeHtml(where)} ${peer} 열린 공고 중앙값 ${won(st.med)}(${st.n}곳)`;
   return `<div class="zf-rent-line" data-zf-rent="${zfAttr(pos || 'none')}" data-zf-rent-src="${snap ? 'snap' : 'open'}">㎡당 월 ${won(v)}${bl ? '(' + escapeHtml(bl) + ')' : ''}<span class="zf-rent-basis"> · 기본 임대조건 중앙값</span>${rg ? zfRentRangeHtml(rg) : ''} · ${cmp}${pos ? ` — <b>${pos}</b>` : ''}${snap ? '<span class="zf-rent-note">AI 정리 · 지난 1년 공고 기준</span>' : ''}</div>`;
 }
 // 🔵 2026-12-28(우편함 「1228 표시층 6」 4) — 상세 표의 보증금·월임대료 = 세대 행 최저(카드 머리 가격 줄과 같은 재료 · 가격 요약 RPC).
@@ -13145,7 +13159,7 @@ function zfCv2Deco(){
     el.dataset.cv2Done = '1';
     let u; try{ u = JSON.parse(el.dataset.cv2); }catch(e){ return; }
     // 카드 세대 수 = 「🏠 세대별 정보 (N건)」(건물 묶음은 펼칠 때 그려서 그려진 칸 수로는 모른다)
-    const scope = slot || card, tm = scope && /\((\d[\d,]*)건\)/.exec((scope.querySelector('.hu-title') || {}).textContent || '');
+    const scope = slot || card, tm = scope && /\((?:\d+호 · 임대조건 )?(\d[\d,]*)건\)/.exec((scope.querySelector('.hu-title') || {}).textContent || '');
     const total = tm ? Number(tm[1].replace(/,/g, '')) : (scope ? scope.querySelectorAll('.zf-cv2[data-cv2]').length : 0);
     const ug = el.closest('.hu-ug') || el.closest('.hu-group-body');
     if(ug && total > ZF_CV2_MANY){
@@ -14256,7 +14270,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     const huAllBlocks = !huIsBlock && blockHuFallback[id] === true;
     const huTitle = pastOnly
       ? `🏠 세대별 정보${huAllBlocks ? ' — 단지 구분 전 전체' : ''} (다른 회차 ${pastLineCount}건)`
-      : `🏠 세대별 정보${huAllBlocks ? ' — 단지 구분 전 전체' : ''} (${countHousingUnitLines(units)}건)${huFold && zfHuFoldFits(units) && groups.length > 1 ? ` <span class="hb-bn">· 건물 ${groups.length}곳</span>` : ''}`;
+      : `🏠 세대별 정보${huAllBlocks ? ' — 단지 구분 전 전체' : ''} (${zfHuCountText(units)})${huFold && zfHuFoldFits(units) && groups.length > 1 ? ` <span class="hb-bn">· 건물 ${groups.length}곳</span>` : ''}`;
     const huAllNote = huAllBlocks ? `<p class="blk-round-note">이 공고의 세대 정보는 단지별로 나뉘어 있지 않아 공고 전체를 한 번에 보여 드려요.</p>` : '';
     wrap.innerHTML = `<summary class="hu-title">${huTitle}</summary>` + huAllNote + bannerHtml + `<div class="hu-list" id="hu-list-${id}"></div>` + pastHtml;
     // 🔴 2026-09-30(표시층·필터) — 종전에는 건물이 하나이거나 다른 회차만 있으면 펼쳐 두었다. 이제 처음엔 늘 접힌다
@@ -14717,6 +14731,26 @@ function zfHuAnnGrouped(id, groups){
 function countHousingUnitLines(units){
   const b = buildHousingUnitList(units);
   return b.groups.reduce((n, g) => n + g.lines.length, 0) + b.plain.length;
+}
+// 🔵 2026-12-29(우편함 「1229 표시층 3」 · 다운님 승인) — 한 집에 임대조건이 공급대상별로 여러 줄인 공고(SH 2차 청년 매입임대 700호 × 2)는
+//    줄 수가 집 수로 읽힌다 → 머리에 집 수(건물 · 주소 · 호의 고유 수)를 먼저 둔다.
+//    🔴 하나라도 집 하나로 못 가리면(호가 비거나 범위 · 주소 없음 · 같은 주소·호에 건물 이름이나 면적이 다름 · 같은 집에 같은 공급대상 두 번) 0 — 세지 않고 종전 글 그대로.
+function zfHuHomeCount(units){
+  const homes = new Map();
+  for(const u of units || []){
+    const ho = String(u.floor_info || '').trim(), addr = String(u.address || '').trim(), tier = u.supply_target || u.unit_type || '';
+    if(!addr || !tier || !/^(?:[^\s~]+동\s*)?(?:지하\s*|B)?\d+호$/.test(ho)) return 0;
+    const same = String(u.building_name || '').trim() + '|' + (u.area_sqm == null ? '' : Number(u.area_sqm)), key = addr + '|' + ho, h = homes.get(key);
+    if(!h){ homes.set(key, { same, tiers: new Set([tier]) }); continue; }
+    if(h.same !== same || h.tiers.has(tier)) return 0;
+    h.tiers.add(tier);
+  }
+  return homes.size;
+}
+// 「세대별 정보 (…)」 괄호 안 — 줄이 집보다 많을 때만 「700호 · 임대조건 1400건」. ⚠️ 전환 계산기(ZF_CV2_MANY)가 이 글에서 「N건」을 읽는다.
+function zfHuCountText(units){
+  const lines = countHousingUnitLines(units), homes = zfHuHomeCount(units);
+  return homes && lines > homes ? `${homes}호 · 임대조건 ${lines}건` : `${lines}건`;
 }
 function renderHousingUnitList(units, annGrouped){
   if(!Array.isArray(units) || units.length === 0) return '';
@@ -17065,6 +17099,10 @@ async function saveSettings(){
   msgEl.textContent='저장 중...';
   // alertEmail 키는 넣지 않는다 — EF가 "키가 있을 때만" 반영하므로 기존 알림 주소가 보존된다.
   const payload=zfSettingsFormPayload();
+  // 🔴 2026-12-29(우편함 「1229 표시층 4」 일 3) — 「내 계정에도 저장」을 끈 사람의 화면 설정은 서버로 보내지 않는다(처리방침 1 · 3).
+  //    종전에는 이 단추가 스위치를 보지 않고 테마 · 글자 크기를 함께 보냈다.
+  const sync=document.getElementById('zfPrefSync');
+  if(sync && !sync.checked){ delete payload.theme; delete payload.fontSize; }
   const res=await zfPostProfile(payload);
   if(!res.ok){
     msgEl.style.color='var(--warn)';
@@ -17079,7 +17117,7 @@ async function saveSettings(){
     usage_log_consent:payload.usageLogConsent==='Y',
     max_deposit:payload.maxDeposit,
     birth_year:payload.birthYear,
-    theme:payload.theme, font_size:payload.fontSize};
+    theme:payload.theme ?? currentUser.theme, font_size:payload.fontSize ?? currentUser.font_size};
   zfRefillMatchFromProfile(currentUser);   // 🔴 G3-B — 추천 탭 진단 칸·결과를 새 저장값으로
   msgEl.style.color='var(--ink)';
   msgEl.textContent='✅ 조건이 저장됐어요.';
@@ -18773,7 +18811,7 @@ function zf3StatChips(rows, chips){
     const end = zf3Real(zfDeadline(n)), sta = applyWindowState(n), start = zf3Real(n['신청시작일'] || n['apply_start']), ann = zf3Real(zfNoticeDate(n) || n['announcement_date']);
     if(sta === 'open' && end === today) d0++;
     if(isClosingSoon(zfWithSoonestEnd(n))) d3++;
-    if(sta === 'before' && start && zf3Days(today, start) <= 6) st++;
+    if(sta === 'before' && start && zf3Days(today, start) <= 7) st++;   // 7일 뒤(D-7)까지 — 카드 「D-n」· 「3일 안 마감」과 같은 셈(2026-12-29 · 다운님 승인)
     if(ann && zf3Days(ann, today) >= 0 && zf3Days(ann, today) <= 3) nw++;
   });
   const cur = (document.getElementById('noticeSortSel') || {}).value || 'date-desc';
