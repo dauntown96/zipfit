@@ -1,0 +1,40 @@
+# 화면 판 번호 겹침 막기(2026-12-29 신설 · 우편함 「1229 코드·운영 7」 일 1).
+# main 에 화면 파일이 들어오면(= 판이 오르면) 판이 낡아진 열린 PR 의 필수 검사 check 를 다시 돌린다 — 하는 일·못 막는 것은 scripts/cache-recheck.sh 머리.
+# PR 에서는 판 검사 스크립트를 고친 것만 시험을 돈다(다시 돌리기 0). 비밀값 0 · DB 호출 0.
+name: 화면 판 다시 보기
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'sw.js']
+  pull_request:
+    paths: ['scripts/cache-*.sh', '.github/workflows/cache-recheck.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  recheck:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write   # 열린 PR 의 check 실행을 다시 돌린다
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: bash scripts/cache-recheck.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/cache-bump-check.test.sh
