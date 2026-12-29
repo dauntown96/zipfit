@@ -154,6 +154,7 @@ const STALE_DATE_FN = () => {
 const consoleErrors = []
 // 🔵 2026-12-16(우편함 「1216 코드·운영 — 건강 화면 점검: 카카오맵 SDK 요청 응답을 결과 파일에 한 줄 …(Ⓑ)」 · 이슈 #1637 · #1646) — 화면의
 //    「카카오맵 SDK 로드 실패 (10초 초과)」는 느림(200ms×50 기다림)에도 요청 실패(onerror)에도 같은 글자라 결과 파일로 가를 수 없었다.
+//    (2026-12-29부터 화면이 「(10초 초과)」 · 「(요청 실패)」로 갈라 남긴다 — 아래 정규식은 앞부분만 보아 둘 다 잡는다.)
 //    dapi.kakao.com sdk.js 요청마다 응답(상태 코드) 또는 실패 사유와 걸린 시간을 extra.kakao_sdk 에 남긴다(주소는 경로까지 — 쿼리 뺌 · 처음 10건).
 const kakaoSdk = []
 const KAKAO_SDK_RE = /^https?:\/\/dapi\.kakao\.com\/v2\/maps\/sdk\.js/
