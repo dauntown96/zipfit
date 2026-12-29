@@ -266,7 +266,7 @@
   },
   "conversion-rate-sh.sql": {
    "status": "ok",
-   "seconds": 6.9,
+   "seconds": 6.6,
    "result": {
     "anns": {
      "광명도시공사": 2,
@@ -351,8 +351,8 @@
     ],
     "dict_n": 7
    },
-   "sha256": "e6ce2acd9b95d87b",
-   "ran_at": "2026-12-29 10:34:04 KST"
+   "sha256": "60340ea3c613a79a",
+   "ran_at": "2026-12-29 14:19:51 KST"
   },
   "ddeun-usable-area.sql": {
    "status": "ok",
@@ -975,6 +975,20 @@
    },
    "sha256": "4d73b6b8dd226909",
    "ran_at": "2026-12-29 10:36:58 KST"
+  },
+  "medical-need-assessment.sql": {
+   "status": "ok",
+   "seconds": 2.4,
+   "result": {
+    "이름": 1,
+    "만성질환관리제도": 1,
+    "dict_n": 1,
+    "ex": [
+     "SH_314144"
+    ]
+   },
+   "sha256": "38ec6b12f68b2055",
+   "ran_at": "2026-12-29 14:19:54 KST"
   },
   "move-in-date.sql": {
    "status": "ok",
@@ -2604,6 +2618,21 @@
    },
    "sha256": "beac2f81ddd44d39",
    "ran_at": "2026-12-29 10:39:44 KST"
+  },
+  "self-reliance-youth.sql": {
+   "status": "ok",
+   "seconds": 2.6,
+   "result": {
+    "이름": 2,
+    "넓은말": 206,
+    "dict_n": 2,
+    "ex": [
+     "SH_314150",
+     "2015122300019376"
+    ]
+   },
+   "sha256": "9ef7729e254f28e6",
+   "ran_at": "2026-12-29 14:19:56 KST"
   },
   "sh-recruiting-not-open.sql": {
    "status": "ok",
