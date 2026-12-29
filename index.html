@@ -18715,7 +18715,7 @@ function zf3StatChips(rows, chips){
     const end = zf3Real(zfDeadline(n)), sta = applyWindowState(n), start = zf3Real(n['신청시작일'] || n['apply_start']), ann = zf3Real(zfNoticeDate(n) || n['announcement_date']);
     if(sta === 'open' && end === today) d0++;
     if(isClosingSoon(zfWithSoonestEnd(n))) d3++;
-    if(sta === 'before' && start && zf3Days(today, start) <= 6) st++;
+    if(sta === 'before' && start && zf3Days(today, start) <= 7) st++;   // 7일 뒤(D-7)까지 — 카드 「D-n」· 「3일 안 마감」과 같은 셈(2026-12-29 · 다운님 승인)
     if(ann && zf3Days(ann, today) >= 0 && zf3Days(ann, today) <= 3) nw++;
   });
   const cur = (document.getElementById('noticeSortSel') || {}).value || 'date-desc';
