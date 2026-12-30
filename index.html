@@ -4367,7 +4367,8 @@ async function zfOpenNoticeByKey(key){
   goMain(2);
   const find = () => noticeData.find(n => zfDedupKey(n['공고명']) === key);
   let row = noticeLoaded ? find() : null;
-  if(!row && noticeLoaded && zfNoticePart && await zfNeedAll()) row = find();   // 마감된 LH 공고
+  // 마감 공고는 전량을 받은 뒤 연다. 먼저 받은 목록에도 마감이 섞여 있다(마감일 없음 · 어제 마감) — 그대로 가면 아래 거르기가 전량을 기다리느라 비어 카드를 못 연다(2026-12-30).
+  if(noticeLoaded && zfNoticePart && (!row || isHiddenAsClosed(row)) && await zfNeedAll()) row = find();
   // 지역·유형 칩은 서버 인자라 noticeData 자체가 좁다 — 걷고 다시 받는다.
   if(!row && noticeLoaded && (activeNoticeRegion || activeNoticeType)){
     activeNoticeRegion = null; activeNoticeType = null;
@@ -17807,7 +17808,7 @@ async function zf3GoCard(aid){
   for(let i = 0; i < 60 && !noticeLoaded; i++) await new Promise(r => setTimeout(r, 100));
   const find = () => noticeData.find(n => String(n['announcement_id'] || '') === String(aid));
   let row = noticeLoaded ? find() : null;
-  if(!row && noticeLoaded && zfNoticePart && await zfNeedAll()) row = find();   // 마감된 공고(2026-12-29)
+  if(noticeLoaded && zfNoticePart && (!row || isHiddenAsClosed(row)) && await zfNeedAll()) row = find();   // 마감 공고는 전량을 받은 뒤(zfOpenNoticeByKey 와 같은 까닭)
   if(!row && noticeLoaded && (activeNoticeRegion || activeNoticeType)){
     activeNoticeRegion = null; activeNoticeType = null;
     refreshChipSel('noticeRegionChips', null);
