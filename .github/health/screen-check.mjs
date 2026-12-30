@@ -1681,6 +1681,47 @@ try {
       `카드 ${cards}장 펼침 · 2층 ${l2s} · 같은 줄 ${dups.length}${dups.length ? ': ' + dups.slice(0, 3).join(' / ') : ''}`,
       '열린 카드 앞 12장 2층(.zf12-l2) 안 보이는 글자 줄(태그·클래스·글자가 같은 가장 안쪽 요소) 두 번 0 · 「꼭 볼 것」 접힌 머리 「…」 잘림 0 · 펼친 뒤 머리 = 본문 첫머리 0 · 2층 하나 이상 잼')
   }
+  // ⑦-1e 정책 안내 검색 강조(2026-12-30 · 우편함 「1230 표시층 3」 3) — 검색칸을 지우기 단추 감싸개로 두른 PR #824(11-02)부터 약 두 달 동안
+  //    강조가 0개였는데 재는 항목이 없어 초록이었다. 검색칸이 있는 열린 카드 앞 3장을 펼쳐 목록에 실제로 있는 낱말을 넣는다 — 강조 1개 이상 · 지우기 단추 뒤 0.
+  //    SIMULATE=pol_search 이면 종전 꼴(강조할 칸을 못 찾음)로 잰다(실패해야 맞다).
+  {
+    let err = null
+    const got = [], bad = []
+    try {
+      await page.evaluate(() => { goMain(2); if (typeof zf3SetView === 'function') zf3SetView('list'); document.getElementById('noticeFilterPanel')?.classList.add('hidden') })
+      const ids = await page.evaluate(() => zfOpenNotices(noticeData).slice(0, 12).map(r => String(r.announcement_id)))
+      for (const aid of ids) {
+        if (got.length >= 3) break
+        const cid = await page.evaluate(aid => {
+          const rows = noticeData.filter(n => String(n.announcement_id) === aid); renderNoticeList(rows, rows.length, 0)
+          const c = document.querySelector(`#notice-list .hcard[data-announcement-id="${CSS.escape(aid)}"]`); if (c) c.click(); return c ? c.dataset.cardId : null
+        }, aid)
+        if (!cid) continue
+        await page.waitForFunction(cid => !!document.querySelector(`#${CSS.escape(cid)} .policy-wrap [data-pol-list]`), cid, { timeout: 8000 }).catch(() => {})
+        const r = await page.evaluate(async ([cid, sim]) => {
+          const root = document.getElementById(cid), input = root && root.querySelector('.pol-search'), list = root && root.querySelector('[data-pol-list]')
+          if (!input || !list) return null   // 정책 행이 10개 아래인 카드는 검색칸이 없다
+          const word = (list.textContent.match(/[가-힣]{3,6}/) || [])[0]
+          if (!word) return null
+          if (sim) input.closest('.zf-clr-wrap').parentElement.querySelectorAll('[data-pol-list],.pol-pinned').forEach(e => { e.removeAttribute('data-pol-list'); e.classList.remove('pol-pinned') })
+          const n = () => root.querySelectorAll('mark.zf-hl').length
+          input.value = word; input.dispatchEvent(new Event('input', { bubbles: true }))
+          await new Promise(r => setTimeout(r, 300))
+          const on = n()
+          input.parentElement.querySelector('.zf-clr').click()
+          await new Promise(r => setTimeout(r, 300))
+          return { word, on, off: n() }
+        }, [cid, process.env.SIMULATE === 'pol_search'])
+        if (!r) continue
+        got.push(`${aid} 「${r.word}」 ${r.on} → ${r.off}`)
+        if (r.on < 1 || r.off !== 0) bad.push(aid)
+      }
+      await page.evaluate(() => { try { applyNoticeFiltersAndRender() } catch (e) {} })
+    } catch (e) { err = String(e.message || e).slice(0, 120) }
+    add('pol_search', '정책 안내 검색 — 넣은 말이 강조되고 지우면 사라진다', err || !got.length ? 'warn' : bad.length ? 'fail' : 'pass',
+      err ? `못 잼(${err})` : !got.length ? '검색칸 있는 열린 카드 없음(앞 12장)' : got.join(' · '),
+      '검색칸 있는 열린 카드 앞 3장 — 목록에 있는 낱말을 넣으면 강조 1개 이상 · 지우기 단추 뒤 0')
+  }
   // ⑦-2 한글 조합 입력(2026-10-13 · 우편함 「코드 — 한글 중복 입력 …」 1 · 원칙 33) — 공고 검색 칸에 실제 조합 이벤트(CDP Input.imeSetComposition →
   //    insertText)로 「부산」을 친다. 두 꼴을 본다:
   //    ⓐ 단어 조합(모바일 입력기처럼 ㅂ → 부 → 붓 → 부사 → 부산을 한 조합으로 · 확정 전) — 확정하기 전에 공고 탭 머리 「조건에 맞는 N건」과 시트 머리줄 수가
