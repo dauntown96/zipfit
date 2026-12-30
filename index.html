@@ -2889,7 +2889,7 @@ function zfClosingEnd(row){
   if(row['apply_period_check'] === true) return null;
   if(zfRouteGap(row)) return null;   // 🔴 2026-10-15 — 차수 사이(다음 창을 기다리는 카드)는 마감 임박이 아니다(zfRouteGap)
   // 🔵 2026-10-16 — 창 안 차수 카드는 지금 창 끝까지 잰다(zfRouteCurEnd · 알약 「이번 차수 마감 D-n」과 같은 축).
-  const own = row['신청마감일']||row['apply_end']||'', cur = zfRouteCurEnd(row);
+  const own = zfOpenEndOf(row) ? '' : row['신청마감일']||row['apply_end']||'', cur = zfRouteCurEnd(row);
   return parseNoticeDate(cur && (!own || cur < String(own).slice(0, 10)) ? cur : own) || null;
 }
 function isClosingSoon(row){
@@ -3073,6 +3073,9 @@ function zfRouteDefaultSched(row){
 }
 // 검은 상자 「접수기간」 — 기본 창 시작~끝 · 그 창 대상 글자 + 아래 한 줄에 다른 창(끝남 / 시작 전). 창이 셋 넘게 같은 쪽이면 묶어 센다(…19241 매달 창).
 function zfWinBoxHTML(row, pick){
+  // 🔴 2026-12-30 — 끝 날짜 없는 모집은 적어 둔 창 대신 원문의 말로(경로 행이 온 뒤 채운다)
+  const oeSpan = zfOpenEndSpan(row, zfShownApplySpan(row).s);
+  if(oeSpan) return escapeHtml(oeSpan);
   const D = zfRouteDefaultWin(row);
   if(!D) return null;
   const M = D.W.merged, t = D.W.today, md = d => String(d).slice(5, 10).replace('-', '/');
@@ -3121,7 +3124,7 @@ function zfRouteGap(row){
     nxt = W.merged[1];
   } else {
     nxt = W.merged.find(m => m.x > W.today);
-    if(!nxt) return { state: 'closed' };
+    if(!nxt) return zfOpenEndOf(row) ? null : { state: 'closed' };   // 🔴 2026-12-30 — 끝 날짜 없는 모집은 적어 둔 창이 끝나도 닫지 않는다
   }
   const phase = [...new Set(nxt.ph.map(zfPhaseShort).filter(Boolean))].join('·');
   const route = W.routes > 1 ? [...new Set(nxt.rt)].join('·') : '';
@@ -3149,10 +3152,43 @@ function zfWithDeadline(row){
   const e = zfDeadline(row), own = (row && (row['신청마감일'] || row['apply_end'])) || '';
   return e === own ? row : Object.assign({}, row, { '신청마감일': e, 'apply_end': e });
 }
+// 🔴 2026-12-30(우편함 「1230 표시층 2」 · 다운님 승인 10:10) — 원문이 끝 날짜를 적지 않은 공고(「모집 완료시까지」 · 「모집 마감 시까지」).
+//    그 공고의 apply_end 는 LH 가 접수기간 칸을 채우려고 넣은 날이다(김제검산1 …19412 · 전주평화1·4 …19241 · 완주삼례 …21128 = 12-31 · 군산 …20453 = 2027-07-31).
+//    그 날을 마감으로 보이고 그 날이 지나면 닫아, 받고 있는 공고가 목록에서 빠졌다. 마감일·D-day 자리에는 「모집 완료 시까지」만 적고
+//    공급기관 상태가 「…마감」이 되기 전에는 날짜로 닫지 않는다. 새 날짜는 짓지 않는다 · DB 값은 그대로다.
+//    가르는 식은 점검 .github/health/deadline-hm.mjs OPEN_END_RE 와 뜻이 같다 — 「접수마감시까지」는 넣지 않는다(태백궁전 …19307 은 끝 날짜가 원문에 있다).
+//    재료는 경로 표와 일정 표 「접수」 행의 period_text · 같은 회차(출처 공고 마감 = 카드 마감) 행만 본다 — 지난 회차의 말이 새 회차에 붙지 않게.
+const ZF_OPEN_END = '모집 완료 시까지';
+const ZF_OPEN_END_RE = /(모집\s*(완료|마감|종료)|소진)\s*(시|될?\s*때)\s*까지/;
+const zfOpenEndMemo = new Map();   // 제목 키 + 카드 마감 → 결과(곁 데이터가 붙을 때 비운다)
+// { month: { text: 원문 「매월 1일 ~ 10일」, a, b } | null } · 끝 날짜가 원문에 있거나 곁 데이터가 아직이면 null
+function zfOpenEndOf(row){
+  if(!row || !zfSide.routesReady || row['apply_period_check'] === true) return null;
+  const key = zfDedupKey(row['공고명'] ?? row.title), end = String(row['신청마감일'] || row['apply_end'] || '').slice(0, 10);
+  if(!key) return null;
+  const mk = key + '\u0000' + end;
+  if(zfOpenEndMemo.has(mk)) return zfOpenEndMemo.get(mk);
+  const t = (zfSide.routesByKey.get(key) || []).concat(zfSide.schedByKey.get(key) || [])
+    .filter(r => !end || !r._srcEnd || String(r._srcEnd).slice(0, 10) === end)
+    .map(r => String(r.period_text || '')).filter(x => ZF_OPEN_END_RE.test(x));
+  let v = null;
+  if(t.length){
+    const m = t.map(x => /매월\s*(\d{1,2})\s*일\s*[~∼〜]\s*(\d{1,2})\s*일/.exec(x)).find(Boolean);
+    v = { month: m ? { text: `매월 ${+m[1]}일 ~ ${+m[2]}일`, a: +m[1], b: +m[2] } : null };
+  }
+  zfOpenEndMemo.set(mk, v);
+  return v;
+}
+// 접수기간 한 줄 — 「2026-01-01 ~ 모집 완료 시까지」 · 달마다 받는 공고는 원문의 날수로 「매월 1일 ~ 10일 · 모집 완료 시까지」
+function zfOpenEndSpan(row, start){
+  const o = zfOpenEndOf(row);
+  return !o ? '' : o.month ? `${o.month.text} · ${ZF_OPEN_END}` : `${start || '-'} ~ ${ZF_OPEN_END}`;
+}
 function applyWindowState(row){
   const gap = zfRouteGap(row);
   if(gap) return gap.state;
   const st = zfWindowStateOne(row);
+  if(zfOpenEndOf(row)) return st;   // 🔴 2026-12-30 — 붙은 공고문(마이홈)도 같은 LH 자리값 날짜를 갖는다(김제검산1) — 그 날짜로 닫거나(12-31 뒤) 열지(매월 창 밖) 않는다
   const pn = zfPostNoticeFor(row);
   if(!pn || zfLhPostClosed(row) || zfEarlyClosed(row)) return st;
   // 당첨발표가 지났거나 기간 확인 대상이면(zfWindowStateOne 의 날짜 앞 판정) LH 행 판정을 그대로 센다 — 날짜로 연 「open」만 공고문에 맡긴다.
@@ -3201,7 +3237,7 @@ function zfWindowStateOne(row, hmKey){
   //    이 울산 건이다. 즉 「발표 뒤에도 접수가 이어지는」 공고는 전수에 없어 규칙을 좁힐 조건이 없었다.
   //    상시·수시모집은 애초에 winner_announce_date 가 NULL 이라(875건 중 408건) 이 가지를 타지 않는다.
   const w = parseNoticeDate(row['winner_announce_date']||'');
-  if(w && startOfLocalDay(w) < today) return 'closed';
+  if(w && startOfLocalDay(w) < today && !zfOpenEndOf(row)) return 'closed';   // 🔴 2026-12-30 — 끝 날짜 없는 모집의 발표 칸은 LH 자리값(= 마감 칸)이라 보지 않는다
   // 🔴 2026-10-13 — 공급기관이 조기 접수마감을 알렸으면 마감이다(zfEarlyClosed 주석).
   if(zfEarlyClosed(row)) return 'closed';
   // 🔴 2026-09-30 — LH 가 대표인 카드는 LH 「…마감」을 날짜보다 먼저 믿는다(조기 마감 · 표시층·필터 회차).
@@ -3218,6 +3254,14 @@ function zfWindowStateOne(row, hmKey){
   if(row['apply_period_check'] === true) return 'unknown';
   const s = parseNoticeDate(row['신청시작일']||row['apply_start']||'');
   const e = parseNoticeDate(row['신청마감일']||row['apply_end']||'');
+  // 🔴 2026-12-30 — 원문에 끝 날짜가 없는 모집은 날짜로 닫지 않는다(zfOpenEndOf). 달마다 받는 공고는 원문의 날수 안에서만 접수 중 · 밖이면 접수 예정.
+  const oe = zfOpenEndOf(row);
+  if(oe){
+    if(statusSaysClosed(row)) return 'closed';
+    if(s && startOfLocalDay(s) > today) return 'before';
+    if(oe.month) return today.getDate() >= oe.month.a && today.getDate() <= oe.month.b ? 'open' : 'before';
+    return 'open';
+  }
   if(!s || !e) return 'unknown';
   const dS = Math.round((startOfLocalDay(s) - today) / (1000*60*60*24));
   const dE = Math.round((startOfLocalDay(e) - today) / (1000*60*60*24));
@@ -3531,6 +3575,8 @@ function applyDateLine(row, annDate, applyStart, applyEnd, url){
     return `${head}<b style="color:#6B6B63">${APPLY_UNKNOWN_LABEL}</b> —${link}${variesTag}`;
   }
   // 한쪽만 결측이면 빈 자리를 '-'가 아니라 '미상'으로 적는다. '-'는 「없다」로도 읽힌다.
+  const oeSpan = zfOpenEndSpan(row, applyStart);   // 🔴 2026-12-30 — 끝 날짜 없는 모집
+  if(oeSpan) return `${annLabel ? `모집공고: ${annLabel} / ` : ''}접수기간: ${escapeHtml(oeSpan)}${confirmedTag}${variesTag}`;
   const S = escapeHtml(applyStart || (unknown ? '미상' : '-'));
   const E = escapeHtml(applyEnd   || (unknown ? '미상' : '-'));
   const sameAsStart = annBase && applyStart && annBase === applyStart;
@@ -3632,6 +3678,7 @@ function zfLoadCardSide(){
     sched.forEach(r => {
       const a = annById.get(r.announcement_id);
       if(!a) return;
+      r._srcEnd = a.apply_end || null;   // 2026-12-30 — 경로 행과 같은 회차 표지(zfOpenEndOf)
       const k = zfDedupKey(a.title);
       if(!zfSide.schedByKey.has(k)) zfSide.schedByKey.set(k, []);
       zfSide.schedByKey.get(k).push(r);
@@ -3667,7 +3714,7 @@ function zfRoutesReadyMark(){
   if(zfSide.routesReady) return;
   const rows = typeof noticeData !== 'undefined' ? noticeData : [];
   const before = rows.map(n => applyWindowState(n));
-  zfEndHmMemo.clear();
+  zfEndHmMemo.clear(); zfOpenEndMemo.clear();
   zfSide.routesReady = true;
   zfRoutesReadyResolve();
   zfEndHmWatch();   // 🔵 2026-10-22 — 마감 날 끝 시각이 지나면 다시 센다(상태가 바뀐 카드는 아래 비교가 이미 다시 그린다)
@@ -3823,7 +3870,7 @@ function zfPostNoticeList(row){
   const key = zfDedupKey(row['공고명'] ?? row.title);
   const stOf = r => { const st = zfWindowStateOne(r, key); return { state: st, hmPassed: st === 'closed' && zfWindowStateOne(r, null) !== 'closed' }; };
   const win2 = String(row.source || '') === 'LH' && statusSaysClosed(row) && zfInLaterWin(row);
-  if(pn.own) list.push(Object.assign({ title: pn.own.title, start: row['apply_start'] || '', end: row['apply_end'] || '', win2 }, stOf(row)));
+  if(pn.own) list.push(Object.assign({ title: pn.own.title, start: row['apply_start'] || '', end: zfOpenEndOf(row) ? '' : row['apply_end'] || '', win2 }, stOf(row)));
   const postClosed = zfLhPostClosed(row);   // LH 가 게시물 전체를 마감했으면 공고문도 마감(applyWindowState 주석)
   pn.linked.forEach(nt => list.push(Object.assign({ title: nt.title, start: nt.start, end: nt.end }, postClosed ? { state: 'closed', hmPassed: false } : stOf(nt.row))));
   if(list.length < 2) return null;
@@ -3840,7 +3887,7 @@ function zfPostNoticeList(row){
 //    공고문 목록(zfPostNoticeList)이 없거나 열린 공고문이 없으면 카드 행 apply_end 그대로다. 🔴 apply_end 칸 자체는 바꾸지 않는다
 //    (필터·인사이트 모수·카드 상태는 종전 값). 1층 날짜 줄 · 「마감임박」 · 「마감 임박순」만 이 값을 본다.
 function zfSoonestOpenEnd(row){
-  const own = (row && (row['신청마감일'] || row['apply_end'])) || '';
+  const own = zfOpenEndOf(row) ? '' : (row && (row['신청마감일'] || row['apply_end'])) || '';   // 🔴 2026-12-30 — 끝 날짜 없는 모집은 셀 마감이 없다
   const list = zfPostNoticeList(row);
   if(!list) return own;
   const ends = list.filter(x => x.state === 'open' || x.state === 'before').map(x => x.end).filter(Boolean).sort();
@@ -3866,6 +3913,7 @@ function zfShownApplySpan(row){
 }
 function zfWithSoonestEnd(row){
   const e = zfSoonestOpenEnd(row);
+  if(!e) return row;   // 끝 날짜 없는 모집 — 행을 그대로 넘긴다(zfClosingEnd 가 같은 판정을 한다)
   const own = (row && (row['신청마감일'] || row['apply_end'])) || '';
   return e === own ? row : Object.assign({}, row, { '신청마감일': e, 'apply_end': e });
 }
@@ -4095,6 +4143,11 @@ function zfRouteVerdict(rows, today){
     });
     const OE = parseNoticeDate(oe);
     if(!os || !OE) return { kind: '없음', text: '' };
+    // 🔴 2026-12-30 — 원문이 「모집 완료시까지」면 경로 행의 끝 날은 LH 자리값이다(김제검산1) — 날짜로 끝을 적지도, 그날 뒤 줄을 걷지도 않는다.
+    if(rs.some(r => r.end_date === oe && ZF_OPEN_END_RE.test(String(r.period_text || '')))){
+      const exO = zfRouteExcludeOf(rs);
+      return { kind: '②-라', ex: exO, text: `현장 접수만 받아요 — ${zfMdDow(os)}~${ZF_OPEN_END}` + (exO ? ` · ${exO}` : '') };
+    }
     if(startOfLocalDay(OE) < startOfLocalDay(today || zfNowLocal())) return { kind: '②-라(지남)', text: '' };
     // 🔵 2026-10-02 — 요일·날짜 제외 조각이 있으면 날짜 뒤에 원문 그대로 덧붙인다(…0825 금요일 허탕).
     const ex = zfRouteExcludeOf(rs);
@@ -6885,7 +6938,7 @@ function zfClosedLiteRow(id, s, key){
 }
 function zfClosedLiteHtml(row, url){
   const d = zfNoticeDate(row) || row['announcement_date'] || '', e = row['신청마감일'] || row['apply_end'] || '';
-  const parts = [d ? '공고일 ' + escapeHtml(d) : '', e ? '마감 ' + escapeHtml(e) : ''].filter(Boolean);
+  const parts = [d ? '공고일 ' + escapeHtml(d) : '', e ? '마감 ' + escapeHtml(zfOpenEndOf(row) ? ZF_OPEN_END : e) : ''].filter(Boolean);
   if(zfSafeUrl(url)) parts.push(`<a href="${zfSafeHref(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">원문 보기 →</a>`);
   return `<p class="zf-lite-line">${parts.join(' · ')}</p>`;
 }
@@ -7624,7 +7677,7 @@ function zfNoticeCardHtml(n, idx){
     detailRows.push(...zfAnnDateRows(n, annDate));
     // 🔴 B62 ③ — 접수기간을 믿을 수 없는 행은 수집 날짜 대신 「확인 필요」라고 적는다(날짜 줄과 같은 말).
     if(!isCancelRow && n['apply_period_check'] === true) detailRows.push(['접수기간', '확인 필요 — 공사 공고에서 확인']);
-    else if(!isCancelRow && (applyStart||applyEnd)) detailRows.push(['접수기간', `<span data-zf-win="${zfAttr(String(n['announcement_id']||''))}">${escapeHtml((applyStart||'-')+' ~ '+(applyEnd||'-'))}</span>`]);   // 창 둘 이상이면 기본 창(zfFillWinSlots)
+    else if(!isCancelRow && (applyStart||applyEnd)) detailRows.push(['접수기간', `<span data-zf-win="${zfAttr(String(n['announcement_id']||''))}">${escapeHtml(zfOpenEndSpan(n, applyStart) || (applyStart||'-')+' ~ '+(applyEnd||'-'))}</span>`]);   // 창 둘 이상이면 기본 창(zfFillWinSlots)
 
     // 🔴 공유 문구도 카드 표지와 같은 함수를 쓴다(2026-09-16) — 카드는 「구미시 외 2곳」인데
     //    공유 텍스트만 대표 주소 한 곳이면 같은 공고를 두 이름으로 부르는 것이 된다.
@@ -11031,6 +11084,26 @@ function renderSupplySchedule(cardEl, id){
     items.map(([label,value]) => `<div class="policy-item" data-zf-d="${zfAttr((/\d{4}-\d{2}-\d{2}/.exec(value) || [''])[0])}" data-zf-e="${zfAttr((String(value).match(/\d{4}-\d{2}-\d{2}/g) || ['']).pop())}"><div class="policy-category">${label}</div><div class="policy-content">${escapeHtml(value)}</div></div>`).join('');
   const slot = document.getElementById('schedule-slot-'+id);
   if(slot) slot.appendChild(wrap);
+  zfOpenEndSched(cardEl, id);
+}
+// 🔴 2026-12-30 — 끝 날짜 없는 모집(zfOpenEndOf)의 공급일정 「📅 접수기간」 역(카드 날짜로 그린 역)을 「… ~ 모집 완료 시까지」로. 경로 행이 온 뒤 한 번 고친다.
+//    마감 처리되지 않은 공고면 역의 끝(data-zf-e)을 비우지 않고 9999 로 둬 「지난 역」이 되지 않게 한다(화면에 그 날짜는 그리지 않는다).
+function zfOpenEndSched(cardEl, id){
+  zfLoadRoutes().then(() => {
+    const aid = String((cardEl.dataset || {}).announcementId || ''), slot = document.getElementById('schedule-slot-' + id);
+    if(!slot || !aid) return;
+    const n = [].concat(noticeData || [], typeof zf3Rows !== 'undefined' && Array.isArray(zf3Rows) ? zf3Rows : []).find(x => String(x['announcement_id'] || '') === aid);
+    const t = n && zfOpenEndSpan(n, cardEl.dataset.applyStart || '');
+    if(!t) return;
+    slot.querySelectorAll('.policy-item').forEach(it => {
+      const c = it.querySelector(':scope > .policy-category'), v = it.querySelector(':scope > .policy-content');
+      if(!c || !v || c.textContent.trim() !== '📅 접수기간') return;
+      v.textContent = t;
+      if(applyWindowState(n) !== 'closed') it.dataset.zfE = '9999-12-31';
+      const box = it.parentElement;
+      if(box && box.classList.contains('zf-sch-panel')) zfScheduleMarkLine(box);
+    });
+  });
 }
 // 🔵 2026-10-15(우편함 「표시층 — 상세 세로 노선(일정 표 …)」 1~3) — 공고문 일정 표(announcement_schedule)가 이 카드 회차에 있으면
 //    「🗓️ 공급일정」을 그 행으로 다시 그린다(공고 → 접수 → 서류 → 발표 → 계약 → 입주 · 원문 순서 sort_order).
@@ -11268,6 +11341,7 @@ function loadScheduleLine(annId, cardEl, id){
     slot.appendChild(wrap);
     if(typeof zf12WinToSch === 'function') zf12WinToSch(cardElFor(id));   // 🔵 판 U 3 — 창 단추·순위별 줄을 이 접기 맨 위로
     zfSchRankSync(cardElFor(id));   // 🔵 2026-12-14 ② — 고른 순위 창의 접수 역만
+    zfOpenEndSched(cardEl, id);
   }).catch(() => {});
 }
 
@@ -16047,7 +16121,7 @@ function renderMatchResults(rows){
     detailRows.push(...zfAnnDateRows(n, annDate));
     // 🔴 B62 ③ — 공고 탭과 같은 말.
     if(n.apply_period_check === true) detailRows.push(['접수기간', '확인 필요 — 공사 공고에서 확인']);
-    else if(applyStart||applyEnd) detailRows.push(['접수기간', `<span data-zf-win="${zfAttr(String(n.announcement_id||''))}">${escapeHtml((applyStart||'-')+' ~ '+(applyEnd||'-'))}</span>`]);   // 공고 탭과 같은 자리(zfFillWinSlots)
+    else if(applyStart||applyEnd) detailRows.push(['접수기간', `<span data-zf-win="${zfAttr(String(n.announcement_id||''))}">${escapeHtml(zfOpenEndSpan(n, applyStart) || (applyStart||'-')+' ~ '+(applyEnd||'-'))}</span>`]);   // 공고 탭과 같은 자리(zfFillWinSlots)
 
     const mRegion = zfCoverPlaceText(n.region_names, zfComplexCount(n), n.sido_nm, n.sigungu_nm, n.region, zfUnitPlacesFor(n.announcement_id));
     const mSaved = isSavedId(n.announcement_id||'m'+idx);
@@ -16265,7 +16339,7 @@ function buildChecklist(){
 
   const prevId = document.getElementById('noticeSelect')?.value;
   const options = saved.map(s=>{
-    const endDate = s.apply_end ? s.apply_end.slice(5,10).replace('-','.') : '미정';
+    const endDate = zfOpenEndOf(s) ? ZF_OPEN_END : s.apply_end ? s.apply_end.slice(5,10).replace('-','.') : '미정';
     // <option>에는 text-overflow가 먹지 않아 여기서만 글자 수로 자르되, 잘린 사실을 표시한다
     const rawTitle = s.title||'';
     const shortTitle = rawTitle.length > 25 ? rawTitle.slice(0,25)+'…' : rawTitle;
@@ -16283,7 +16357,10 @@ function buildChecklist(){
   // D-Day
   const ddayNum = document.getElementById('dday-num');
   const ddaySub = document.getElementById('dday-sub');
-  if(sel.apply_end){
+  if(zfOpenEndOf(sel)){   // 🔴 2026-12-30 — 끝 날짜 없는 모집(경로 행이 아직이면 아래 zfWaitAp 가 받은 뒤 다시 그린다)
+    ddayNum.textContent = ZF_OPEN_END;
+    ddaySub.textContent = `접수기간 ${zfOpenEndSpan(sel, sel.apply_start)}`;
+  } else if(sel.apply_end){
     // 🔴 2026-10-07(표시층 긴급 2) — KST 날짜끼리 뺀다(마감일 당일 = D-Day · 하루 전 = D-1). 종전 식
     //    Math.ceil((마감일 23:59:59 − 지금)/1일)은 하루 크게 나왔다(10-21 마감이 10-07에 D-15 · 마감 당일 오후 D-1).
     const diff = zfKstDayDiff(sel.apply_end);
@@ -16336,13 +16413,14 @@ function buildChecklist(){
   //    이름표 = 차수 · 단지 · 경로 원문 · 날짜 = 행 값 · 끝 시각 = period_text 원문에서 읽은 것(zf3EndHm — 카드 알약과 같은 규칙) · 장소·방법 = place_text(전체 행은 없으면 note_text) 원문.
   //    인증서 줄은 인터넷·모바일 경로가 있을 때만(현장·우편·이메일뿐인 공고에 「인증서 준비」라 단정하지 않는다). 행이 없으면 종전 고정 안내.
   const apRows = zfSide.routesReady ? zfRoutesForCard(zfDedupKey(sel.title || ''), sel.apply_end).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : [];
-  const apOnline = apRows.some(r => /인터넷|온라인|모바일/.test(r.route || ''));
+  const apOnline = apRows.some(r => /인터넷|온라인|모바일/.test(r.route || '')), oeSel = zfOpenEndOf(sel);
   const apLines = [...new Set(apRows.map(r => {
     const lab = [r.phase_text, r.site_text, r.route === '전체' ? '' : r.route].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
-    const span = r.start_date && r.end_date && r.start_date !== r.end_date ? `${zfMdDow(r.start_date)}~${zfMdDow(r.end_date)}` : zfMdDow(r.start_date || r.end_date);
-    const hm = zf3EndHm(r.period_text);   // 이 판의 zf3EndHm 은 C 묶음 5 로 고쳐져 있다(main 의 zfChkEndHm 거름이 필요 없다)
+    const oeRow = oeSel && !oeSel.month && ZF_OPEN_END_RE.test(String(r.period_text || ''));   // 2026-12-30 — 끝 날짜 없는 모집
+    const span = oeRow ? `${zfMdDow(r.start_date)}~${ZF_OPEN_END}` : r.start_date && r.end_date && r.start_date !== r.end_date ? `${zfMdDow(r.start_date)}~${zfMdDow(r.end_date)}` : zfMdDow(r.start_date || r.end_date);
+    const hm = oeRow ? null : zf3EndHm(r.period_text);   // 이 판의 zf3EndHm 은 C 묶음 5 로 고쳐져 있다(main 의 zfChkEndHm 거름이 필요 없다)
     const where = String(r.place_text || '').trim() || (r.route === '전체' ? String(r.note_text || '').trim() : '');
-    const past = r.end_date && (zfKstDayDiff(r.end_date) ?? 0) < 0;   // 끝난 창은 남기되 지났다고 적는다(차수가 나뉜 공고의 앞 창)
+    const past = !oeRow && r.end_date && (zfKstDayDiff(r.end_date) ?? 0) < 0;   // 끝난 창은 남기되 지났다고 적는다(차수가 나뉜 공고의 앞 창)
     // 🔵 2026-11-05(③) — 이메일 행은 주소 앞에 「접수 장소」를 붙이지 않는다(주소만).
     return [lab, span ? span + (hm ? ` · ${hm}까지` : '') + (past ? ' · 지났어요' : '') : '', where && (r.route === '전체' || r.route === '이메일' ? where : `접수 장소 ${where}`)].filter(Boolean).join(' — ');
   }).filter(Boolean))];
@@ -17890,12 +17968,12 @@ function zf3Pill(n){
       return { cls: 'open' + (c <= 1 ? ' hot' : ''), t: c === 0 ? '이번 차수 오늘 마감' : '이번 차수 마감 D-' + c };
     }
     const d = end ? zf3Days(today, end) : null;
-    return { cls: 'open' + (d != null && d <= 1 ? ' hot' : ''), t: d === 0 ? '오늘 마감' : '접수 중' + (d != null ? ' · D-' + d : '') };
+    return { cls: 'open' + (d != null && d <= 1 ? ' hot' : ''), t: d === 0 ? '오늘 마감' : '접수 중' + (d != null ? ' · D-' + d : zfOpenEndOf(n) ? ' · ' + ZF_OPEN_END : '') };
   }
   if(st === 'before'){
     const gap = zfRouteGap(n);   // 🔴 2026-10-15 — 차수 사이는 다음 창 시작일(카드 시작일은 이미 지났다)
     if(gap && gap.next) return zf3NextPill(gap.next, zfRouteGapTail(gap));
-    return { cls: 'before', t: start ? '접수 예정 · D-' + zf3Days(today, start) : '접수 예정' };
+    return { cls: 'before', t: start && start > today ? '접수 예정 · D-' + zf3Days(today, start) : '접수 예정' };
   }
   if(st === 'closed') return { cls: 'closed', t: zfEarlyClosed(n) ? '조기 마감' : '마감' };   // 🔵 2026-10-13 — 공급기관이 알린 조기 접수마감(zfEarlyClosed)
   if(end && end >= today) return { cls: 'unknown', t: '시작일 미상 · 마감 D-' + zf3Days(today, end) };
@@ -17935,7 +18013,7 @@ let zfSchedRows = null;   // 🔵 2026-10-19 — 결과발표 + 계약 행(scope
 function zfLoadWinSched(){
   // 🔵 2026-10-22(우편함 「표시층 C 묶음 5」 2) — 같은 요청에 접수 행(끝이 오늘 이후 · 지금 약 55행)을 함께 받는다 — 마감 날 끝 시각 보강(zfSide.schedByKey). 요청 수 그대로.
   // 🔵 2026-11-23(우편함 「표시층 — 기술 판 …」 1) — 쪽 나눔(zfGetAll · id 차례 · 11-22 셈 558행). 실패는 종전대로(경고 · 다음에 다시).
-  if(!zfWinSchedP) zfWinSchedP = zfGetAll(`announcement_schedule?select=announcement_id,stage,scope_text,start_date,end_date,period_text&or=${encodeURIComponent(`(stage.in.(결과발표,계약),and(stage.eq.접수,end_date.gte.${zf3Today()}))`)}`, { order: 'id' })
+  if(!zfWinSchedP) zfWinSchedP = zfGetAll(`announcement_schedule?select=announcement_id,stage,scope_text,start_date,end_date,period_text&or=${encodeURIComponent(`(stage.in.(결과발표,계약),and(stage.eq.접수,end_date.gte.${zf3Today()}),and(stage.eq.접수,end_date.is.null))`)}`, { order: 'id' })
     .then(rows => {
       if(!Array.isArray(rows)) throw new Error('응답 없음');
       const m = new Map(), all = new Map();
@@ -17996,9 +18074,11 @@ function zf3Stations(n){
   const out = [
     { k: '공고', d: ann, sub: rev ? '정정 ' + rev.slice(5) : '' },
     m ? { k: '접수', d: m.d, sub: S.labels[S.i], u: '미상' } : { k: '접수', d: s, u: '미상' },
-    { k: '마감', d: m ? m.de : e, u: '미상' },
+    { k: '마감', d: m ? m.de : e, u: zfOpenEndOf(n) ? ZF_OPEN_END : '미상' },
     { k: '발표', d: zf3Real(w), u: (!other && n['winner_announce_date'] && !zfWinnerTrusted(n) ? zfWinTextFromSchedule(n['announcement_id']) : '') || '원문 확인' }
   ];
+  // 🔴 2026-12-30 — 끝 날짜 없고 달마다 받는 모집은 접수 역에 원문 날수(「매월 1일 ~ 10일」)
+  { const o = zfOpenEndOf(n); if(o && o.month) Object.assign(out[1], { d: '', sub: '', u: o.month.text }); }
   // 🔵 2026-12-03(우편함 「표시층 — 판 F 새 문구 7행」 6 · 다운님 승인 15:22) — 발표 날이 LH 공고 페이지 칸(zfWinnerTrusted)에서 왔고
   //    공고문 일정 표 결과발표가 날 없는 한 행(「적격자에 한하여 개별통보」 등)이면 역 아래에 원문 말 + 「LH 페이지 기준」. 말은 원문 글자 그대로(띄어쓰기만 한 칸).
   if(!other && !(ds && ds.win) && n['source'] === 'LH' && zfWinnerTrusted(n) && out[3].d){
@@ -18976,7 +19056,7 @@ function zf3StatChips(rows, chips){
     const end = zf3Real(zfDeadline(n)), sta = applyWindowState(n), start = zf3Real(n['신청시작일'] || n['apply_start']), ann = zf3Real(zfNoticeDate(n) || n['announcement_date']);
     if(sta === 'open' && end === today) d0++;
     if(isClosingSoon(zfWithSoonestEnd(n))) d3++;
-    if(sta === 'before' && start && zf3Days(today, start) <= 7) st++;   // 7일 뒤(D-7)까지 — 카드 「D-n」· 「3일 안 마감」과 같은 셈(2026-12-29 · 다운님 승인)
+    if(sta === 'before' && start && zf3Days(today, start) <= 7 && !(zfOpenEndOf(n) && start <= today)) st++;   // 7일 뒤(D-7)까지 — 카드 「D-n」· 「3일 안 마감」과 같은 셈(2026-12-29 · 다운님 승인)
     if(ann && zf3Days(ann, today) >= 0 && zf3Days(ann, today) <= 3) nw++;
   });
   const cur = (document.getElementById('noticeSortSel') || {}).value || 'date-desc';
@@ -19593,16 +19673,19 @@ function zf3MyRoute(){
   if(!saved.length){ if(box) box.remove(); return; }
   if(!box){ box = document.createElement('section'); box.id = 'zf3MyRoute'; box.className = 'zf3-my'; box.setAttribute('aria-labelledby', 'zf3MyT'); main4.prepend(box); }
   const today = zf3Today(), ev = [];
-  let unk = 0, done = 0;
+  let unk = 0, done = 0, openEnd = 0;
+  if(!zfSide.routesReady && !zf3MyRoute.zfWait){ zf3MyRoute.zfWait = true; zfLoadRoutes().then(() => { if(zfSide.routesReady) zf3MyRoute(); }); }
   saved.forEach(sv => {
     if(sv.cancelled) return;
     if(sv.period_check){ unk++; return; }
     const st = zf3Real(sv.apply_start), en = zf3Real(sv.apply_end), wn = zf3Real(sv.winner);
     const before = ev.length;
     if(st && st > today) ev.push({ d: st, k: '접수 시작', sv });
-    if(en && en >= today) ev.push({ d: en, k: '접수 마감', sv, hot: zf3Days(today, en) <= 1 });
-    if(wn && wn >= today) ev.push({ d: wn, k: '당첨자 발표', sv });
-    if(ev.length === before){ if(!st && !en) unk++; else done++; }
+    const oe = zfOpenEndOf(sv);   // 🔴 2026-12-30 — 끝 날짜 없는 모집은 마감 날을 노선·달력에 넣지 않는다
+    if(oe) openEnd++;
+    else if(en && en >= today) ev.push({ d: en, k: '접수 마감', sv, hot: zf3Days(today, en) <= 1 });
+    if(wn && wn >= today && !(oe && wn === en)) ev.push({ d: wn, k: '당첨자 발표', sv });   // 끝 날짜 없는 모집의 발표 칸 = 마감 칸이면 같은 LH 자리값(완주삼례 · 군산)
+    if(ev.length === before && !oe){ if(!st && !en) unk++; else done++; }
   });
   ev.sort((a, b) => a.d.localeCompare(b.d) || (a.k === '접수 마감' ? -1 : 1));
   const HEAD = 6;
@@ -19611,7 +19694,7 @@ function zf3MyRoute(){
     return `<li class="${e.hot ? 'hot' : ''}"><span class="dt">${zf3Md(e.d)}</span><span class="dd">${dd === 0 ? '오늘' : 'D-' + dd}</span>`
       + `<span class="tx"><span class="k">${e.k}</span><button type="button" class="nm" data-id="${zfAttr(e.sv.rid || e.sv.id)}">${escapeHtml(e.sv.title || '(공고명 없음)')}</button></span></li>`;
   };
-  const note = [unk ? `날짜를 원문에서 확인해야 하는 공고 ${unk}건` : '', done ? `남은 일정이 없는 공고 ${done}건` : ''].filter(Boolean).join(' · ');
+  const note = [openEnd ? `${ZF_OPEN_END} ${openEnd}건` : '', unk ? `날짜를 원문에서 확인해야 하는 공고 ${unk}건` : '', done ? `남은 일정이 없는 공고 ${done}건` : ''].filter(Boolean).join(' · ');
   zf3MyEvents = ev;
   box.innerHTML = `<div class="zf3-my-h"><h2 id="zf3MyT">나의 노선도</h2><span>저장한 공고 ${saved.length}건의 다음 일정</span>${ev.length ? `<button type="button" class="zf3-ics" data-act="ics" aria-label="남은 일정 ${ev.length}개를 달력 파일로 내려받기">📅 달력에 넣기</button>` : ''}<button type="button" class="zf3-ics zf3-myedit" data-act="manage">저장 해제·관리</button></div>`
     + (ev.length ? `<ol class="zf3-my-l"><li class="now"><span class="dt">${zf3Md(today)}</span><span class="dd">오늘</span><span class="tx"></span></li>${ev.slice(0, HEAD).map(li).join('')}</ol>`
@@ -20063,7 +20146,10 @@ function zf12WhenHTML(n){
     const S = zfWinSwitch(n), m = S && S.W.merged[S.i];
     if(m && m.d && m.de){ const lb = S.labels[S.i] || ''; items[0][1] = m.d; items[1] = ['마감', m.de, '', (lb && lb.length <= 10 ? lb : '고른 순위') + ' 마감']; }
   }
-  if(!items[0][1] && !items[1][1]) return '';
+  // 🔴 2026-12-30 — 끝 날짜 없는 모집: 마감 역 = 「모집 완료 시까지」 · 달마다 받으면 접수 역 = 원문 날수
+  const oe = zfOpenEndOf(n);
+  if(oe){ items[1] = ['마감', '', ZF_OPEN_END]; if(oe.month) items[0] = ['접수', '', oe.month.text]; }
+  else if(!items[0][1] && !items[1][1]) return '';
   // 🔵 2026-12-03(우편함 「표시층 — 판 F 새 문구 7행」 6·7) — 발표 역 아래 말(zf3Stations sub · 「개별통보 · LH 페이지 기준」) · 발표가 지난 카드는 끝 역 「계약」.
   const winSub = st[3].sub || '';
   if(st[4] && st[4].k === '계약' && st[4].d) items.push(['계약', st[4].d]);
@@ -20077,9 +20163,9 @@ function zf12WhenHTML(n){
   // 🔵 2026-11-24(우편함 「표시층 — 판 G」 고장 2) — 강조 역 규칙 하나: 접수 예정이면 ◉ 접수(시작) · 접수 중이면 ◉ 마감. 종전에는 오늘이 접수 첫날이면
   //    ◉ 가 접수 역에 서고 그 옆 D 가 마감까지를 세어(「◉ 접수 11-24(화) D-13」) 시작까지로 읽혔다. 첫날(마감이 오늘보다 뒤)은 접수 역을 지난 역(●)으로.
   const startedToday = items[0][0] === '접수' && items[0][1] === today && items.slice(1).some(x => x[0] !== '발표' && x[1] && (x[1] > today || x[0] === '차수'));   // 첫날 — 뒤에 이번 차수·마감이 남았으면 접수 역은 지난 역(●)
-  const nextI = items.findIndex((x, i) => x[1] && x[1] >= today && !(i === 0 && startedToday));
+  const nextI = oe ? (plOpen ? 1 : pl && pl.cls === 'before' ? 0 : -1) : items.findIndex((x, i) => x[1] && x[1] >= today && !(i === 0 && startedToday));   // 끝 날짜 없는 모집 — 접수 중이면 ◉ 마감 · 예정이면 ◉ 접수
   return items.map(([k, d, u, nm], i) => {
-    const cls = !d ? 'unk' : (d < today || (i === 0 && startedToday)) ? 'past' : i === nextI ? 'next' : 'fut';
+    const cls = oe && i === nextI ? 'next' : !d ? 'unk' : (d < today || (i === 0 && startedToday)) ? 'past' : i === nextI ? 'next' : 'fut';
     const mark = cls === 'past' ? '●' : cls === 'next' ? '◉' : '○';
     const lb = nm || (k === '차수' ? '이번 차수 마감' : k);
     return `<span class="zf12-w ${cls}" data-zf12-k="${k}"${d ? ` data-zf12-d="${escapeHtml(d)}"` : ''}><span class="zf12-m" aria-hidden="true">${mark}</span><span class="zf12-k">${lb}</span> <span class="zf12-dt">${d ? escapeHtml(cls === 'next' ? zf3Md(d) : zf3Md(d).replace(/\(.\)$/, '')) : escapeHtml(u || '원문 확인')}</span>${k === '발표' && winSub ? ` <span class="zf12-wsub">${escapeHtml(winSub)}</span>` : ''}</span>`;   // ◉ 밖 정거장은 요일을 뺀다(2층 노선에 그대로)
