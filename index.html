@@ -4420,7 +4420,8 @@ async function zfOpenNoticeByKey(key){
   goMain(2);
   const find = () => noticeData.find(n => zfDedupKey(n['공고명']) === key);
   let row = noticeLoaded ? find() : null;
-  if(!row && noticeLoaded && zfNoticePart && await zfNeedAll()) row = find();   // 마감된 LH 공고
+  // 마감 공고는 전량을 받은 뒤 연다. 먼저 받은 목록에도 마감이 섞여 있다(마감일 없음 · 어제 마감) — 그대로 가면 아래 거르기가 전량을 기다리느라 비어 카드를 못 연다(2026-12-30).
+  if(noticeLoaded && zfNoticePart && (!row || isHiddenAsClosed(row)) && await zfNeedAll()) row = find();
   // 지역·유형 칩은 서버 인자라 noticeData 자체가 좁다 — 걷고 다시 받는다.
   if(!row && noticeLoaded && (activeNoticeRegion || activeNoticeType)){
     activeNoticeRegion = null; activeNoticeType = null;
@@ -8051,6 +8052,14 @@ function zfMatchSoon(){
   clearTimeout(zfMatchSoonT);
   zfMatchSoonT = setTimeout(() => { try{ matchHouses(); }catch(e){} }, 300);
 }
+// 🔵 2026-12-30(우편함 「1230 표시층 1」 일 3) — 다시 진단하면 매칭 결과 칸을 비운다. goStep(2)는 칸이 비어 있을 때만 새로 찾아, 옛 답의 목록이 그대로 남았다.
+//    도는 중이던 찾기의 늦은 응답도 버린다(zfMatchSeq). 매칭 단계가 이미 열려 있으면(설정 저장 뒤 다시 진단) zfMatchSoon 이 곧바로 다시 찾는다.
+function zfMatchReset(){
+  zfMatchSeq++;
+  const r = document.getElementById('match-result');
+  if(r){ r.classList.add('hidden'); r.innerHTML = ''; }
+  zfMatchSoon();
+}
 ['minDeposit', 'maxDeposit'].forEach(id => { const el = document.getElementById(id); if(el) el.addEventListener('input', zfMatchSoon); });
 function renderChipState(wrapId,selSet){
   const wrap=document.getElementById(wrapId);
@@ -9364,6 +9373,7 @@ async function diagnose(){
   // 유형 목록 (중복 제거, housing_type 기준)
   const eligibleTypeSet = new Set(eligibleEntries.map(c => c.housing_type));
   window.eligibleTypes = [...eligibleTypeSet];
+  zfMatchReset();   // 옛 답으로 찾은 매칭 목록을 남기지 않는다
 
   // Step2 활성화
   const s2 = document.getElementById('s2');
@@ -10378,6 +10388,7 @@ async function zfMatchCollect(stale, getAll){
     return { rows, out, noType };
 }
 async function matchHouses(){
+  clearTimeout(zfMatchSoonT);   // 「주택 매칭하러 가기」(goStep(2) + matchHouses())가 두 번 찾지 않게
   const seq = ++zfMatchSeq;
   const r = document.getElementById('match-result');
   r.classList.remove('hidden');
@@ -17875,7 +17886,7 @@ async function zf3GoCard(aid){
   for(let i = 0; i < 60 && !noticeLoaded; i++) await new Promise(r => setTimeout(r, 100));
   const find = () => noticeData.find(n => String(n['announcement_id'] || '') === String(aid));
   let row = noticeLoaded ? find() : null;
-  if(!row && noticeLoaded && zfNoticePart && await zfNeedAll()) row = find();   // 마감된 공고(2026-12-29)
+  if(noticeLoaded && zfNoticePart && (!row || isHiddenAsClosed(row)) && await zfNeedAll()) row = find();   // 마감 공고는 전량을 받은 뒤(zfOpenNoticeByKey 와 같은 까닭)
   if(!row && noticeLoaded && (activeNoticeRegion || activeNoticeType)){
     activeNoticeRegion = null; activeNoticeType = null;
     refreshChipSel('noticeRegionChips', null);
@@ -17908,6 +17919,32 @@ async function zf3GoCard(aid){
   try{ (el.querySelector('.zf3-go') || el).focus({ preventScroll: true }); }catch(e){}   // 단계 b — 카드는 초점을 받지 않는다(「상세 ›」로)
   return el;
 }
+// 🔵 2026-12-30(우편함 「1230 표시층 1」 일 2) — 공유 주소로 연 카드를 화면 위쪽에 붙들어 둔다. 한 번만 굴리면 그 뒤 위쪽 카드에 가격·요약이 들어오며
+//    연 카드가 수백 px 내려가 다른 공고가 먼저 보였다. 위쪽 높이가 바뀔 때마다 다시 맞추고, 사람이 누르거나 굴리면 그 자리에서 끝낸다(길어도 30초).
+//    스크롤 막대·보조 기기처럼 입력 이벤트가 없는 굴림은 「카드의 문서 자리는 그대로인데 화면만 움직였다」로 알아본다(브라우저의 스크롤 맞춤은 카드 자리가 함께 바뀐다).
+function zfHoldCardTop(aid){
+  const find = () => document.querySelector(`#notice-list [data-card-id][data-announcement-id="${CSS.escape(String(aid))}"]`);
+  const ac = new AbortController(), on = { passive: true, capture: true, signal: ac.signal };
+  let y0 = 0, top0 = 0, timer = 0, ro = null;
+  const stop = () => { ac.abort(); clearTimeout(timer); if(ro) ro.disconnect(); };
+  const align = () => {
+    const el = find();
+    if(ac.signal.aborted || !el || !el.offsetParent) return;   // 목록을 다시 그리는 중 — 다음 변화 때 다시 본다
+    el.scrollIntoView({ block: 'start', behavior: 'auto' });
+    y0 = window.scrollY; top0 = el.getBoundingClientRect().top + y0;
+  };
+  ['wheel', 'touchstart', 'pointerdown', 'mousedown', 'keydown'].forEach(t => addEventListener(t, stop, on));
+  addEventListener('popstate', stop, on);
+  addEventListener('scroll', () => {
+    const el = find(), y = window.scrollY;
+    if(!el || Math.abs(y - y0) <= 4 || Math.abs(el.getBoundingClientRect().top + y - top0) > 2) return;
+    if(y < y0 && y + innerHeight >= document.documentElement.scrollHeight - 2) return;   // 문서가 짧아져 끝에 걸린 것 — 사람이 아니다
+    stop();
+  }, on);
+  align();
+  if(typeof ResizeObserver === 'function'){ ro = new ResizeObserver(align); ro.observe(document.body); ro.observe(document.getElementById('notice-list')); }
+  timer = setTimeout(() => { align(); stop(); }, 30000);
+}
 // 🔵 공고 링크 ?n=공고ID — 열면 공고 탭의 그 카드가 펼쳐진 채로(Notion 💡 「공고 공유 링크를 꼭집 카드로」 · 2026-10-12) · 저장 0 · 두 모드 공통.
 //    id 는 글자·숫자·밑줄·점·하이픈·한글만 남긴다(목록 행 announcement_id 와 견주기만 한다 — 화면에 그대로 쓰지 않는다).
 (function(){
@@ -17937,6 +17974,7 @@ async function zf3GoCard(aid){
     zfNavApplying = true;
     try{ if(det && det.style.display !== 'block') (el.querySelector('.zf3-gotop') || el).click(); }finally{ zfNavApplying = false; }
     zfNavReplace({ t: 2, open: String(el.dataset.announcementId || id) }, String(el.dataset.announcementId || id));
+    zfHoldCardTop(el.dataset.announcementId || id);
   };
   if(document.readyState === 'complete') go(); else window.addEventListener('load', go);
 })();
