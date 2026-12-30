@@ -412,6 +412,9 @@ body.theme-dark .extras-missing-note{color:#d8c48a;background:#2a2721;border-col
    배치가 그대로 유지돼야 한다 — 여기만 한 줄을 통째로 쓰고 안에서 접는다. */
 .hu-item-wide{white-space:normal;flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 /* 세대 정보가 아직 없는 블록 — 빈 상자를 남기지 않는다(「세대수 정보 없음」과 같은 형태). */
+.zf-load-fail{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.zf-load-fail .btn,[data-zf-blk-hu] .btn{margin:0;flex:none}
+[data-zf-blk-hu] .btn{margin-left:8px}
 .blk-empty,.blk-round-note{font-size:calc(12px*var(--fs,1));color:#999;margin:6px 0;padding:8px 10px;background:#f4f4f2;border-radius:var(--r-s)}
 /* 페이저 — 360px 한 줄에 들어가야 하므로 버튼을 최소로 줄인다. 새 색을 만들지 않고 기존 회색 토큰만 쓴다. */
 .pg-range{font-size:calc(12px*var(--fs,1));color:#888;margin:0 0 8px;text-align:right}
@@ -11251,15 +11254,18 @@ function zfScheduleTab(btn){
 function loadScheduleLine(annId, cardEl, id){
   if(!annId || !cardEl) return;
   const ownerAnn = zfCardAnn(id);
-  resolveAnnouncementIds(annId, true).then(ids => Promise.all([
+  zfLoadTwice(() => resolveAnnouncementIds(annId, true).then(ids => Promise.all([
     fetch(`${SUPABASE_URL}/rest/v1/announcement_schedule?select=id,announcement_id,stage,stage_text,period_text,start_date,end_date,scope_text,site_label,sort_order&${idFilterFor(ids)}&order=announcement_id,sort_order`, { headers: zfAnonHeaders() })
       .then(r => r.ok ? r.json() : null).catch(() => null),
     fetchGroupRounds(ids, Array.isArray(ids) && ids.length >= 2),
     Promise.resolve(ids),
     fetch(`${SUPABASE_URL}/rest/v1/announcement_apply_routes?select=announcement_id,route,phase_text,start_date,end_date,place_text,note_text,target_text,sort_order&${idFilterFor(ids)}&order=announcement_id,sort_order`, { headers: zfAnonHeaders() })
       .then(r => r.ok ? r.json() : []).catch(() => [])
-  ])).then(([rows, roundMap, ids, apRoutes]) => {
-    if(!zfStillOurs(id, ownerAnn) || !Array.isArray(rows) || !rows.length) return;
+  ]).then(a => zfRowsOrFail(a[0], ids) === null || (a[0].length && ids.length >= 2 && !a[1]) ? null : a))).then(got => got || [null, null, [annId], []]).then(([rows, roundMap, ids, apRoutes]) => {   // 회차를 못 받아도 실패다 — 어느 회차 줄인지 가를 수 없다
+    if(!zfStillOurs(id, ownerAnn)) return;
+    zfLoadFailClear('schedule-slot-' + id);
+    if(rows === null){ zfLoadFailNote('schedule-slot-' + id, id, '🗓️ 공고문 일정', () => loadScheduleLine(annId, cardEl, id)); return; }
+    if(!rows.length) return;
     const cardEnd = cardEl.dataset.applyEnd || '';
     let cur = rows;
     if(ids.length >= 2){
@@ -11379,7 +11385,13 @@ function renderAttachments(cardEl, id){
   if(!cardEl.dataset.attachmentUrls){
     const annId = cardEl.dataset.announcementId || '';
     if(!annId) return;
-    zfFetchAttachments(annId).then(list => { if(Array.isArray(list) && list.length) zfDrawAttachments(list, id); });
+    const ownerAnn = zfCardAnn(id);
+    zfLoadTwice(() => zfFetchAttachments(annId)).then(list => {
+      if(!zfStillOurs(id, ownerAnn)) return;
+      zfLoadFailClear('attachments-slot-' + id);
+      if(list === null) zfLoadFailNote('attachments-slot-' + id, id, '📄 공고문 원문', () => renderAttachments(cardEl, id));
+      else if(list.length) zfDrawAttachments(list, id);
+    });
     return;
   }
   let attachments = null;
@@ -11431,10 +11443,11 @@ function zfGroupIdsRpc(fn, annId){
 // curOnly = 이번 묶음(hop 0)만 — 회차로 거르지 않는 쓰임(정정 사유 고르기 · 블록 밖 세대 대체)은 지난 회차 id 를 받지 않는다.
 function resolveAnnouncementIds(annId, useGroup, curOnly){
   if(!useGroup) return Promise.resolve([annId]);
+  const guess = () => Object.assign([annId], { zfGuess: true });   // 묶음을 못 받았다 — 자기 id 만으로 묻는다는 표지(zfRowsOrFail)
   const group = () => zfGroupIdsRpc('get_announcement_group_ids', annId).then(r => r.ok ? r.json() : null).then(rows => {
     if(Array.isArray(rows) && rows.length > 0) return rows.map(r => r.announcement_id);
-    return [annId];
-  }).catch(() => [annId]);
+    return Array.isArray(rows) ? [annId] : guess();
+  }).catch(guess);
   if(zfRoundChainOff) return group();
   // 함수가 있는지 아직 모르면 첫 요청의 답을 기다린다 — 카드 하나를 열 때 로더 넷이 함께 불러 404 가 넷 나지 않게.
   if(zfRoundChainProbe && !zfRoundChainKnown) return zfRoundChainProbe.then(() => resolveAnnouncementIds(annId, useGroup, curOnly));
@@ -11750,23 +11763,25 @@ function loadAnnouncementExtras(annId, detailEl, id, useGroup){
   // 🔵 B28 — 세대 목록이 넘길 머리 키. loadHousingUnits 가 바로 앞에서 만든 약속을 **지금** 잡는다
   //    (나중에 잡으면 같은 자리에 다시 불린 다음 공고의 약속을 잡을 수 있다). 없으면 머리 없음으로 본다.
   const keysP = huKeysReady[id] ? huKeysReady[id].promise : Promise.resolve(null);
-  const blkSlot = /-blk\d+$/.test(id) ? document.getElementById('extras-slot-' + id) : null;   // 2026-12-29 — 블록을 다시 받으면 본문이 새로 선다. 앞 요청의 늦은 답이 새 자리에 한 번 더 붙지 않게
-  resolveAnnouncementIds(annId, useGroup).then(ids => fetch(`${SUPABASE_URL}/rest/v1/announcement_extras?${idFilterFor(ids)}&order=extra_type,building_address`, {
+  const blkSlot = document.getElementById('extras-slot-' + id);   // 한 칸 카드도 세대를 다시 부르면 자리가 새로 선다(2026-12-30) · 2026-12-29 — 블록을 다시 받으면 본문이 새로 선다. 앞 요청의 늦은 답이 새 자리에 한 번 더 붙지 않게
+  zfLoadTwice(() => resolveAnnouncementIds(annId, useGroup).then(ids => fetch(`${SUPABASE_URL}/rest/v1/announcement_extras?${idFilterFor(ids)}&order=extra_type,building_address`, {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
-  }).then(r => r.ok ? r.json() : null).then(rows => zfRoundsIfOrphan(rows, annId, ids, useGroup, id).then(roundMap => [rows, roundMap])))
+  }).then(r => r.ok ? r.json() : null).then(rows => zfRowsOrFail(rows, ids) && { rows, ids }))).then(got => got || { rows: null, ids: [annId] })
+  .then(({ rows, ids }) => zfRoundsIfOrphan(rows, annId, ids, useGroup, id).then(roundMap => [rows, roundMap]))
   .then(([rows, roundMap]) => keysP.then(keys => [rows, keys, roundMap])).then(([rows, keys, roundMap]) => {
     if(!zfStillOurs(id, ownerAnn)) return;   // 그 사이 이 자리에 다른 공고가 왔다
     if(blkSlot && !blkSlot.isConnected) return;
+    zfLoadFailClear('extras-slot-' + id);
+    // 실패(null)에 「없어요」를 말하지 않는다 — 다른 절과 같은 안내로(종전 글 「새로 고침하면 한 번 더 받아요」 자리 · 2026-12-30)
+    if(rows === null){ zfLoadFailNote('extras-slot-' + id, id, '📷 사진·평면도', () => loadAnnouncementExtras(annId, detailEl, id, useGroup)); return; }
     // 🔵 2026-10-06(Z-1 PR-B ②) — 단지 모양 블록 본문은 그 단지 이미지만(site_label · unit_key 머리 — zfExtraInSite).
     if(zfSiteFilter[id] && Array.isArray(rows)) rows = rows.filter(r => zfExtraInSite(r, zfSiteFilter[id]));
     if(!Array.isArray(rows) || rows.length === 0){
       // 🔵 D-3 c — 이미지 칸 셋째 상태 「없음」(있음 · 미리보기 없음은 아래 갤러리 · extrasThumbFailed). d3 · 공고 본문 칸만.
       const sl = document.getElementById('extras-slot-' + id);
       // 🔵 2026-12-01(판 S 1) — 「공고문 원문」을 받는 중이면(카드 속성이 빈 공고 · zfFetchAttachments) 그 받기가 끝난 뒤 꼬리 문구를 고른다 — 종전처럼 원문 줄이 있으면 꼬리가 붙는다.
-      if(sl && typeof zf3On === 'function' && zf3On() && !/-blk\d+$/.test(id) && !sl.querySelector('.zf3-none')) (zfAttachFetched.get(String(cardElFor(id)?.dataset.announcementId || '')) || Promise.resolve()).then(() => { if(!zfStillOurs(id, ownerAnn) || sl.querySelector('.zf3-none')) return; const att = document.getElementById('attachments-slot-' + id); sl.innerHTML = rows === null
-        // 🔵 백로그 「로더 네 곳이 HTTP 실패와 정상 0행을 구별하지 않는다」 — 실패(null)에 「없어요」를 말하지 않는다
-        ? `<p class="zf3-none">사진·평면도를 불러오지 못했어요 — 새로 고침하면 한 번 더 받아요</p>`
-        : `<p class="zf3-none">이 공고는 사진·평면도가 아직 없어요${att && att.querySelector('.policy-wrap') ? ' · 원문 파일은 위 「공고문 원문」' : ''}</p>`; });
+      if(sl && typeof zf3On === 'function' && zf3On() && !/-blk\d+$/.test(id) && !sl.querySelector('.zf3-none')) (zfAttachFetched.get(String(cardElFor(id)?.dataset.announcementId || '')) || Promise.resolve()).then(() => { if(!zfStillOurs(id, ownerAnn) || sl.querySelector('.zf3-none')) return; const att = document.getElementById('attachments-slot-' + id); sl.innerHTML =
+        `<p class="zf3-none">이 공고는 사진·평면도가 아직 없어요${att && att.querySelector('.policy-wrap') ? ' · 원문 파일은 위 「공고문 원문」' : ''}</p>`; });
       return;
     }
     // 🔵 2026-10-19 — 다른 회차 사진은 그리지 않는다(zfSplitByCardRound — 정책 안내와 같은 축). 이번 회차 행이 없으면 종전 그대로.
@@ -12238,9 +12253,9 @@ function loadAnnouncementBlocks(annId, id, detailEl){
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_announcement_id: annId })
   });
-  blkReq('get_announcement_sites')
+  zfLoadTwice(() => blkReq('get_announcement_sites')
     .then(r => r.ok ? r : blkReq('get_announcement_blocks'))
-    .then(r => r.ok ? r.json() : null).then(blocks => {
+    .then(r => r.ok ? r.json() : null)).then(blocks => {
     if(!zfStillOurs(id, blkOwner)) return;
     // 🔵 2026-11-30(판 M 6) — HTTP 실패(null)도 종전처럼 한 덩어리로 그린다(세대·사진 로더가 제 실패를 따로 가른다) · 실패를 0행과 섞지 않고 기록만 남긴다.
     if(blocks === null) console.warn('ZipFit 블록 로드 실패(HTTP) — 한 덩어리로 그린다');
@@ -12290,6 +12305,7 @@ function loadAnnouncementBlocks(annId, id, detailEl){
       // 🔵 2026-10-02 — 블록이 세대를 하나도 못 가진 카드만 카드 전체 세대 영역을 그린다(그룹 조회 — 블록 ID 는 0행이라 대표 ID 행뿐).
       //    어느 블록 것인지 가를 근거가 행에 없으므로 블록에 나눠 붙이지 않고 「단지 구분 전 전체」로 사실대로 둔다.
       if(blockHuFallback[id]) loadHousingUnits(annId, detailEl, id, true);
+      else zfLoadFailClear('hu-slot-' + id);   // 다시 부른 뒤 블록으로 섰다 — 「불러오는 중…」을 걷는다
     });
   }).catch(err => {
     console.error('ZipFit 블록정보 로드 실패:', err);
@@ -12468,6 +12484,12 @@ function zfBlkHuNote(subId, cardId, failed, annId){
   note.textContent = failed ? '⚠️ 데이터를 불러오지 못했어요'
     : blockHuFallback[cardId] ? '이 단지만 따로 나눈 세대 정보는 없어요. 아래 「세대별 정보 — 단지 구분 전 전체」에 이 공고의 세대가 모두 있어요.'
     : '이 단지의 세대 정보는 아직 없어요.';
+  if(failed){
+    const m = /-blk(\d+)$/.exec(subId), b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn btn-sec btn-sm'; b.textContent = '다시 시도';
+    b.addEventListener('click', ev => { ev.stopPropagation(); body.style.display = 'none'; toggleBlockGroup(cardId, Number(m[1])); });   // 접었다 펴기와 같은 길
+    if(m) note.appendChild(b);
+  }
 }
 
 // 🔴 분석 전 섹션의 빈 상태 안내 (2026-09-17 신설).
@@ -12475,6 +12497,47 @@ function zfBlkHuNote(subId, cardId, failed, annId){
 // 그 문장 자체가 거짓이 된다. 그래서 각 로더가 실패(null)와 0행([])을 먼저 가른다.
 // 스타일은 블록 본문이 이미 쓰는 .blk-empty를 그대로 쓴다(새 클래스를 만들지 않는다).
 // 같은 슬롯에 두 번 쌓이지 않게 이미 있으면 넣지 않는다.
+// 🔵 2026-12-30(우편함 「1230 표시층 3」 2) — 상세의 절을 못 받았을 때. 10:41 SH_315491 은 세대 조회가 521 로 떨어지자 세대 자리가 아무 말 없이 비었다.
+//    zfLoadTwice: 실패(null · 예외 · 20초 무응답)면 한 번만 저절로 다시 부르고, 그래도 안 되면 null. 정상 0행([])은 실패가 아니다.
+function zfLoadTwice(fn){
+  const once = () => Promise.race([
+    Promise.resolve().then(fn).catch(err => { console.warn('ZipFit 상세 절 받기 실패:', err); return null; }),
+    new Promise(res => setTimeout(() => res(null), 20000))
+  ]);
+  return once().then(v => v !== null ? v : new Promise(res => setTimeout(res, 800)).then(once));
+}
+// 묶음 id 를 못 받아 자기 id 만으로 물은 답(ids.zfGuess)이 0행이면 「없다」가 아니라 「모른다」다.
+function zfRowsOrFail(rows, ids){
+  return !Array.isArray(rows) || (!rows.length && ids && ids.zfGuess) ? null : rows;
+}
+function zfLoadFailClear(slotId){
+  const slot = document.getElementById(slotId);
+  if(slot) slot.querySelectorAll(':scope > .zf-load-fail').forEach(x => x.remove());
+}
+// 「다시 시도」는 그 상세에서 못 받은 절을 모두 다시 부른다 — 서버가 잠깐 멎으면 여러 절이 함께 비므로 절마다 누르게 하지 않는다.
+function zfLoadFailNote(slotId, id, label, retry){
+  const slot = document.getElementById(slotId);
+  if(!slot) return;
+  zfLoadFailClear(slotId);
+  const p = document.createElement('p');
+  p.className = 'zf3-none zf-load-fail';
+  p.setAttribute('role', 'status');
+  p.innerHTML = `<span>${escapeHtml(label)} — 불러오지 못했어요</span><button type="button" class="btn btn-sec btn-sm">다시 시도</button>`;
+  p.zfRetry = () => { p.textContent = '불러오는 중…'; p.zfRetry = null; retry(); };
+  p.querySelector('button').addEventListener('click', ev => {
+    ev.stopPropagation();
+    const card = document.getElementById(zfOwnerCardId(id)) || slot;
+    card.querySelectorAll('.zf-load-fail').forEach(x => { if(x.isConnected && x.zfRetry) x.zfRetry(); });   // 세대를 다시 부르면 사진 자리도 새로 선다 — 떨어진 안내는 건너뛴다
+  });
+  slot.appendChild(p);
+}
+// 세대 다시 부르기 — 블록 목록부터 다시 묻는다(블록 조회도 같이 떨어졌으면 블록 카드가 한 덩어리로 그려져 있다). 세 자리를 새로 비워 앞 요청의 늦은 답이 붙지 않게.
+function zfRetryUnits(annId, id, detailEl){
+  ['blocks', 'hu', 'extras'].forEach(k => { const s = document.getElementById(k + '-slot-' + id); if(s) s.replaceWith(s.cloneNode(false)); });
+  const hu = document.getElementById('hu-slot-' + id);
+  if(hu) hu.innerHTML = '<p class="zf3-none zf-load-fail" role="status">불러오는 중…</p>';
+  loadAnnouncementBlocks(annId, id, detailEl);
+}
 function zfEmptySectionNote(slotId, text){
   const slot = document.getElementById(slotId);
   if(!slot || slot.querySelector('.blk-empty')) return;
@@ -12891,11 +12954,12 @@ function zfPolRerender(id){
 //    🔴 고정 행은 종전처럼 거르지 않는다(무엇이 걸리는가는 그대로) — 맞은 글자가 있으면 강조하고 펼칠 뿐이다.
 function zfPolHighlight(id){
   const input = document.querySelector(`.pol-search[data-pol-id="${CSS.escape(id)}"]`);
-  const body = input && input.parentElement;
+  // 🔵 2026-12-30(우편함 「1230 표시층 3」 3) — 칸은 지우기 단추 감싸개(.zf-clr-wrap) 안에 있다. 감싸개를 몸으로 보면 고정 행도 목록도 못 찾아 강조가 0이었다.
+  const body = input && (input.closest('.zf-clr-wrap') || input).parentElement;
   const st = zfPolState[id];
   if(!body || !st) return;
   const q = (st.q || '').trim();
-  const zones = [...body.querySelectorAll(':scope > details.pol-pinned')];
+  const zones = [...body.querySelectorAll(':scope > details.pol-pinned, :scope > .pol-keybox')];   // 「원문이 꼽은 중요 사항」도 찾기가 맞은 것으로 센다(zfPolListHtml) — 강조도 함께
   const list = body.querySelector(`[data-pol-list="${CSS.escape(id)}"]`);
   if(list) zones.push(list);
   let marks = [];
@@ -13442,17 +13506,18 @@ function loadAnnouncementPolicies(annId, detailEl, id, useGroup){
   //    죽어 있었고, 그래서 **대표에 자기 행이 하나라도 있으면** 지난 회차가 섞여도 배너가
   //    뜨지 않았다. 세대별 정보가 쓰는 fetchGroupRounds·roundInfoFor 를 그대로 재사용한다.
   //    조건에 huIsBlock 에 해당하는 항이 없는 것은 정책 로더에 블록 경로가 없기 때문이다.
-  resolveAnnouncementIds(annId, useGroup).then(ids => Promise.all([
+  zfLoadTwice(() => resolveAnnouncementIds(annId, useGroup).then(ids => Promise.all([
     fetch(`${SUPABASE_URL}/rest/v1/announcement_policies?${idFilterFor(ids)}&order=category,seq`, {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
     }).then(r => r.ok ? r.json() : null),
     fetchGroupRounds(ids, useGroup && Array.isArray(ids) && ids.length >= 2),
     ids
-  ])).then(([policies, roundMap, ids]) => zfDropOtherSiteRows(policies, ids, roundMap, ((cardElFor(id) || {}).dataset || {}).applyEnd || '').then(p => [p, roundMap]))
+  ]).then(a => zfRowsOrFail(a[0], ids) === null ? null : a))).then(got => got || [null, null, [annId]]).then(([policies, roundMap, ids]) => zfDropOtherSiteRows(policies, ids, roundMap, ((cardElFor(id) || {}).dataset || {}).applyEnd || '').then(p => [p, roundMap]))
   .then(([policies, roundMap]) => {
     if(!zfStillOurs(id, ownerAnn)) return;
     // 🔴 요청 실패(null)는 여기서 끝낸다 — 정상 0행([])만 아래에서 안내를 받는다.
-    if(policies === null) return;
+    zfLoadFailClear('policy-slot-' + id);
+    if(policies === null){ zfLoadFailNote('policy-slot-' + id, id, '📋 정책 안내', () => loadAnnouncementPolicies(annId, detailEl, id, useGroup)); return; }
     const polCardEl = cardElFor(id);
     const polCardDate = (polCardEl && (polCardEl.dataset.roundDate || polCardEl.dataset.announcementDate)) || '';
     // 🔴 B46(2026-09-26) — 정책 안내를 「이번 회차」와 「다른 회차」로 가른다.
@@ -13835,17 +13900,18 @@ function zfDocsFromPolicies(rows, id){
 function loadPreciseEligibility(annId, detailEl, id, useGroup){
   if(!annId) return;
   const ownerAnn = zfCardAnn(id);
-  resolveAnnouncementIds(annId, useGroup).then(ids => fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?${idFilterFor(ids)}&order=supply_form,rank,seq`, {
+  zfLoadTwice(() => resolveAnnouncementIds(annId, useGroup).then(ids => fetch(`${SUPABASE_URL}/rest/v1/eligibility_criteria?${idFilterFor(ids)}&order=supply_form,rank,seq`, {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
-  }).then(r => r.ok ? r.json() : null).then(rows => Promise.all([
+  }).then(r => r.ok ? r.json() : null).then(rows => zfRowsOrFail(rows, ids) && { rows, ids }))).then(got => got || { rows: null, ids: [annId] }).then(({ rows, ids }) => Promise.all([
     zfRoundsIfOrphan(rows, annId, ids, useGroup, id),
     // 🔵 2026-10-02 — 묶인 카드만 ID → 단지명(정책 칩과 같은 함수). 아니면 null — 종전 화면 그대로다.
     (Array.isArray(rows) && zfIsPostMerged(annId)) ? zfPolicySiteLabels(rows, annId) : Promise.resolve(null)
-  ]).then(([roundMap, siteLabel]) => zfDropOtherSiteRows(rows, ids, roundMap, ((cardElFor(id) || {}).dataset || {}).applyEnd || '').then(r2 => [r2, roundMap, siteLabel]))))
+  ]).then(([roundMap, siteLabel]) => zfDropOtherSiteRows(rows, ids, roundMap, ((cardElFor(id) || {}).dataset || {}).applyEnd || '').then(r2 => [r2, roundMap, siteLabel])))
   .then(([rows, roundMap, siteLabel]) => {
     if(!zfStillOurs(id, ownerAnn)) return;
     // 🔴 요청 실패(null)는 여기서 끝낸다 — 정상 0행([])만 아래에서 안내를 받는다.
-    if(rows === null) return;
+    zfLoadFailClear('elig-slot-' + id);
+    if(rows === null){ zfLoadFailNote('elig-slot-' + id, id, '🎯 이 공고 정밀 자격기준', () => loadPreciseEligibility(annId, detailEl, id, useGroup)); return; }
     // 🔵 2026-10-19 — 다른 회차 자격 행은 본문에서 빼 아래 「🕘 다른 회차 자격기준」 접기로 보낸다(정책 안내 B46 꼴 · zfSplitByCardRound).
     const eligSplit = zfSplitByCardRound(rows, roundMap, cardElFor(id));
     rows = eligSplit.cur;
@@ -14292,7 +14358,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
   // 보내므로 왕복이 늘지 않고, 그룹이 아니거나 형제가 하나면 요청 자체를 보내지 않는다.
   // 🔵 2026-11-02(우편함 「표시층 — 다단지 블록 카드 지난 회차 세대(회차 사슬) …」 A) — 블록 경로도 회차 사슬 id 를 받는다(지난 회차 행을 이 블록에 붙이려고 ·
   //    무엇을 남길지는 아래 zfBlockUnits 가 정한다 — 이번 회차 블록 행은 종전과 같다).
-  resolveAnnouncementIds(annId, useGroup || huIsBlock).then(ids => Promise.all([
+  zfLoadTwice(() => resolveAnnouncementIds(annId, useGroup || huIsBlock).then(ids => Promise.all([
     // 🔵 2026-10-07 — 둘째 키 seq(들어간 순서 · 마이그레이션 2026-10-07_02). 보증금이 같은 행끼리의 순서를 DB 물리 위치에 맡기지 않는다(Z-1 ③ 이전 UPDATE가 그것을 흔들었다).
     fetch(`${SUPABASE_URL}/rest/v1/housing_units?${idFilterFor(ids)}&order=deposit.asc,seq`, {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
@@ -14303,7 +14369,8 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     // 🔵 2026-10-21(우편함 「표시층 — S1 묶음 3」 ① · 조사 「카드 표기 넷」 ①) — 2026-10-01 고침(정정본 분석이면 「정정 전 공고 기준」 배너를 내지 않음)이
     //    정밀 자격기준 · 첨부 사진 로더(zfRoundsIfOrphan)에만 들어가 이 로더가 빠졌다 — 정정 카드면 같은 RPC 를 묻는다(실패·모름은 false = 종전 판정).
     (cardElFor(id) && cardElFor(id).dataset.revised === '1') ? zfRevisionAnalyzed(annId) : Promise.resolve(false)
-  ])).then(([units, roundMap, revAnalyzed]) => {
+  ]).then(a => zfRowsOrFail(a[0], ids) === null ? null : a))).then(got => {
+    let [units, roundMap, revAnalyzed] = got || [null, null, false];
     // 🔴 요청 실패(null)와 정상 0행([])을 가른다. 실패해도 **지도 폴백은 종전 그대로** 돌아야
     //    하므로 여기서 끝내지 않고 []로 바꾼 뒤, 아래 빈 분기에서 안내만 넣지 않는다.
     const huFetchFailed = (units === null);
@@ -14412,7 +14479,11 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
       // 🔵 2026-12-07(우편함 「표시층 — A: 지도 칸 4장 문구」) — 원문에 주소 목록이 없는 꼴(보증금 지원 · 예비자 순번 계약)은
       //    「주소는 원문에서」를 말하지 않는다(원문에도 없다 — 전세임대와 같은 꼴). 가르는 것은 정책 행 원문 문장(zfNoListKind).
       //    전세임대는 initMapForHouse 가 따로 닫으니 묻지 않는다(요청 0).
-      (isJeonseLeaseCard(mid) ? Promise.resolve(null) : zfNoListKind(annId)).then(k => {
+      // 🔴 2026-12-30(「1230 표시층 3」 2) — 못 받았으면 위치를 「모른다」다. 「여러 지역에 걸친 공고라」·「공고에 세부 주소가 없어」는 0행을 정상으로 받았을 때만 참인 말이다.
+      if(huFetchFailed){
+        if(fb && (!fb.approx || isJeonseLeaseCard(mid)) && zfBlkMapOk(id)) initMapForHouse(fb, mid);
+        else mapFail(mid, '위치 정보를 불러오지 못했어요', '세대정보 조회 실패');
+      } else (isJeonseLeaseCard(mid) ? Promise.resolve(null) : zfNoListKind(annId)).then(k => {
         if(!zfStillOurs(id, ownerAnn)) return;
         if(k && !zfMapDrawnHere(mid) && closeMapAsNoList(mid, k, multi, annId)) return;
         if(multi.length >= 2) closeMapAsMultiRegion(mid, multi);
@@ -14421,6 +14492,8 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
       });
       if(huIsBlock) zfBlkHuNote(id, huCardId, huFetchFailed, annId);
       // 🔴 한 칸 카드 상세 경로에서만 안내를 넣는다 — 블록 본문의 글은 바로 위 zfBlkHuNote 가 맡는다.
+      if(!huIsBlock) zfLoadFailClear('hu-slot-' + id);
+      if(huFetchFailed && !huIsBlock) zfLoadFailNote('hu-slot-' + id, id, '🏠 세대별 정보', () => zfRetryUnits(annId, id, detailEl));
       if(!huFetchFailed && !huIsBlock){
         const kind = zfCardEmptyKindFor(annId);
         zfEmptySectionNote('hu-slot-'+id, kind === 'no_units' ? ZF_SEC_NO_UNITS : kind === 'link_only' ? ZF_SEC_LINK_ONLY : '이 공고의 세대 정보는 아직 정리하지 못했어요. 공고 원문에서 확인해 주세요.');
@@ -14524,6 +14597,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     //    접힌 상태와 어긋나지 않는다.
     const slot = document.getElementById('hu-slot-'+id);
     if(slot){
+      zfLoadFailClear('hu-slot-'+id);
       slot.appendChild(wrap);
       // 🔵 블록 본문에 미리 깔아 둔 「불러오는 중…」을 걷는다 — 실제로 왔으므로 더는 참이 아니다.
       const emptyNote = slot.parentElement && slot.parentElement.querySelector('.blk-empty');
@@ -14544,6 +14618,7 @@ function loadHousingUnits(annId, detailEl, id, useGroup, mapId){
     zfResolveHuKeys(huKeys, zfHuHeadKeys([], [], [], true));
     console.error('ZipFit 세대정보 로드 실패:', err);
     if(huIsBlock && zfStillOurs(id, ownerAnn)) zfBlkHuNote(id, huCardId, true, annId);
+    else if(zfStillOurs(id, ownerAnn) && !document.querySelector(`#${CSS.escape('hu-slot-' + id)} > details`)) zfLoadFailNote('hu-slot-' + id, id, '🏠 세대별 정보', () => zfRetryUnits(annId, id, detailEl));
     const fb = huRegionFallback[id];
     const mid = huMapTargetId[id] || id;
     if(fb && zfBlkMapOk(id)) initMapForHouse(fb, mid);
@@ -15502,13 +15577,25 @@ function toGeocodeAddress(addr){
 
 // 지도 상자를 닫고 주변시설까지 함께 내리는 공통 자리. 🔴 두 경우가 상태가 달라 문구만 갈린다.
 //    🔵 빈 상자로 두지 않고 문구를 넣는다(「세대수 정보 없음」과 같은 형태).
+// 주변 시설 칸(알약 + 목록) — 닫을 때 앞 위치의 알약과 아직 오는 중인 찾기 결과(poiTok)도 함께 버린다.
+function poiSection(id){
+  const t = document.getElementById('poitabs-'+id);
+  return t && t.closest('.poi-section');
+}
+function closePoi(id){
+  const sec = poiSection(id);
+  if(!sec) return;
+  sec.style.display = 'none';
+  document.getElementById('poitabs-'+id).innerHTML = '';
+  const list = document.getElementById('poilist-'+id);
+  if(list){ list.innerHTML = ''; delete list.dataset.poiTok; }
+}
 function closeMapBox(id, html){
   const mapEl = document.getElementById('map-'+id);
   if(!mapEl){ zfMapWarn(id, '지도 상자(map-'+id+')가 DOM 에 없다'); return false; }
   mapEl.innerHTML = html;
   setMapApproxNote(mapEl, false);                 // 「대략의 위치예요」는 붙이지 않는다
-  const sec = mapEl.parentElement && mapEl.parentElement.querySelector('.poi-section');
-  if(sec) sec.style.display = 'none';             // 🔴 주변시설을 함께 닫는다 — 이 작업의 목적이다
+  closePoi(id);                                   // 🔴 주변시설을 함께 닫는다 — 이 작업의 목적이다
   return true;
 }
 
@@ -15814,7 +15901,10 @@ function initMapForHouse(h,id){
     zfMapApproxShape(huMapState[id], coords, approx);
     setMapApproxNote(mapEl, approx);
     setMapSrcNote(mapEl, !!(result[0] && result[0]._zfJuso), result[0] && result[0]._zfSrc);
-    buildPoiTabs(id, coords);
+    // 🔵 2026-12-30(우편함 「1230 표시층 3」 1) — 주변 시설은 그 집의 자리를 알 때만. 시·군·구 가운데(approx)나 카카오가 지명·길 이름으로만 찾은 점에서 잰 거리는 그 집의 거리가 아니다.
+    //    상세를 연 채 건물을 바꿔 누르면 같은 상자에서 정확한 핀 ↔ 대략의 점이 오간다 — 매번 다시 켜고 끈다.
+    if(approx || /^(REGION|ROAD)$/.test(String((result[0] || {}).address_type || ''))) closePoi(id);
+    else { const sec = poiSection(id); if(sec) sec.style.display = ''; buildPoiTabs(id, coords); }
   };
   // 🔵 2026-11-17(우편함 「표시층 — 3판」 1) — 단지 도로명·좌표 표(complex_geo · 공식 공공 API 값)에 이 주소(matched_from = 세대·블록 주소 원문 그대로)의
   //    좌표가 있으면 지오코딩 없이 그 좌표로 그린다(고창무장 「청보리로 1457」 — 카카오 ZERO_RESULT → 대략 원이던 자리). 없으면 종전대로.
