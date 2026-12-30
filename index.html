@@ -19898,6 +19898,17 @@ function zf3RenderMap(){
 //    한 줄 세로 노선으로. 재료는 저장한 공고뿐(처리방침 — 이미 저장 목록이 쓰는 같은 대표행 날짜) · 새 저장·새 요청 0.
 //    날짜를 믿을 수 없는 공고(접수기간 확인 필요)와 지난 날짜만 남은 공고는 노선에 넣지 않고 아래 한 줄로 센다. 9999 는 날짜가 아니다(zf3Real).
 let zf3MyEvents = [];
+// 🔵 2026-12-30(우편함 「1230 표시층 10」 일 2 · 다운님 승인) — 순위마다 접수 끝 날이 다른 공고는 「접수 마감」 하나 대신 「1순위 접수 마감」·「3·4순위 접수 마감」으로 나눈다.
+//    종전은 마지막 순위의 날 하나라 1순위인 사람이 늦은 날짜를 받았다(제52차 장기전세 SH_315155 1-15 → 1-19). 끝 날이 같은 순위는 한 줄로 묶는다.
+//    경로 행이 모두 「N순위」(단지 구분 없음)이고 가장 늦은 끝 날이 저장한 접수 마감과 같을 때만 — 하나라도 어긋나면 null(종전 「접수 마감」 하나).
+function zf3RankEnds(rows, end){
+  const rs = (rows || []).filter(r => r.start_date && r.end_date), by = {}, days = new Map();
+  if(!rs.length || rs.some(r => !/^[1-9]순위$/.test(String(r.phase_text || '').trim()) || r.site_text)) return null;
+  rs.forEach(r => { const n = r.phase_text.trim()[0]; if(!by[n] || r.end_date > by[n]) by[n] = r.end_date; });
+  Object.keys(by).sort().forEach(n => days.set(by[n], (days.get(by[n]) || []).concat(n)));
+  if(days.size < 2 || [...days.keys()].sort().pop() !== end) return null;
+  return [...days].map(([d, ns]) => ({ d, k: ns.join('·') + '순위 접수 마감' }));
+}
 function zf3MyRoute(){
   if(!zf3On()) return;
   const main4 = document.getElementById('main4');
@@ -19917,11 +19928,13 @@ function zf3MyRoute(){
     if(st && st > today) ev.push({ d: st, k: '접수 시작', sv });
     const oe = zfOpenEndOf(sv);   // 🔴 2026-12-30 — 끝 날짜 없는 모집은 마감 날을 노선·달력에 넣지 않는다
     if(oe) openEnd++;
-    else if(en && en >= today) ev.push({ d: en, k: '접수 마감', sv, hot: zf3Days(today, en) <= 1 });
+    else if(en && en >= today) (zf3RankEnds(zfRoundRows(zfSide.routesByKey.get(zfDedupKey(sv.title)), en, r => r._srcEnd), en) || [{ d: en, k: '접수 마감' }])
+      .filter(e => e.d >= today).forEach(e => ev.push({ d: e.d, k: e.k, sv, hot: zf3Days(today, e.d) <= 1 }));
     if(wn && wn >= today && !(oe && wn === en)) ev.push({ d: wn, k: '당첨자 발표', sv });   // 끝 날짜 없는 모집의 발표 칸 = 마감 칸이면 같은 LH 자리값(완주삼례 · 군산)
     if(ev.length === before && !oe){ if(!st && !en) unk++; else done++; }
   });
-  ev.sort((a, b) => a.d.localeCompare(b.d) || (a.k === '접수 마감' ? -1 : 1));
+  // 하루만 받는 순위는 시작과 마감이 같은 날이다 — 그 공고 안에서는 「접수 시작」을 먼저(그 밖은 종전대로 마감이 먼저).
+  ev.sort((a, b) => a.d.localeCompare(b.d) || (a.sv === b.sv && /순위/.test(a.k + b.k) ? (a.k === '접수 시작' ? -1 : 1) : /접수 마감$/.test(a.k) ? -1 : 1));
   const HEAD = 6;
   const li = e => {
     const dd = zf3Days(today, e.d);
