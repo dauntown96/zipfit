@@ -82,6 +82,16 @@ export function parseLhPage(html: string, panId: string): LhPage {
   return out
 }
 
+// 🔵 2026-12-30(우편함 「1230 코드·운영 5」 일 5) — 정정본 번호. LH 는 정정본을 새 panId 로 올리면 옛 페이지 스크립트에
+//   `var currPanId = '<새 번호>'; … var currPanKdCd = '02';`(02 정정공고 · 03 취소공고)를 적고, 없으면 둘 다 빈 글자다.
+//   돌려주는 값: 정정본 번호 · 읽었는데 정정본 없음(취소 포함) = '' · 변수가 없음(페이지 꼴이 바뀜) = null. 화면 문구가 아니라 버튼 주소에 쓰이는 값이라 카드에 쓰지 않는다.
+export function parseLhCurrPan(html: string): string | null {
+  const id = html.match(/var\s+currPanId\s*=\s*'([^']*)'/)
+  const kd = html.match(/var\s+currPanKdCd\s*=\s*'([^']*)'/)
+  if (!id || !kd) return null
+  return kd[1].trim() === '02' && /^\d{10,20}$/.test(id[1].trim()) ? id[1].trim() : ''
+}
+
 // ── SH ────────────────────────────────────────────────────────────────────────
 export type ShListRow = { seq: string; title: string; status: string }
 
