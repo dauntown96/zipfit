@@ -7,7 +7,7 @@
 // 🔴 첫 주는 넉넉하게 — 오탐이 잦으면 알림이 읽히지 않는다.
 import { pathEvidence, pathSlowVerdict, fetchLine, domesticLine } from './path-slow.mjs'
 import { sqlRead, anonRpc, report, recordFindings, recordInstanceMetrics, callRecord, SITE, PROJECT_REF, ANON_KEY } from './lib.mjs'
-import { METRICS_PATH, pickMetrics, judgeInstance, swapinRate } from './instance.mjs'
+import { METRICS_PATH, pickMetrics, judgeInstance, swapinRate, BOOT_SERIES, judgeRestart } from './instance.mjs'
 import { YEARLY_SQL, judgeYearly } from './yearly.mjs'
 import { SH_RUN_SQL, judgeShRun } from './sh-run.mjs'
 import { BACKLOG_SQL, judgeBacklog } from './collect-backlog.mjs'
@@ -2736,6 +2736,14 @@ try {
 // ⑲ 인스턴스 메모리(2026-10-17 · 같은 우편 1 · 조사 「인스턴스 지표 경로」 ⓑ) — 관리 API 지표 끝점(베타)에서 숫자만 골라(instance.mjs) zipfit_ops.instance_metrics_log 에 한 행.
 //    🔴 본문 원문은 어디에도 남기지 않는다(값 칸은 고른 숫자 요약뿐 · 실패하면 HTTP 상태만). 판정 문턱 = instance.mjs(⚠️ · 「Nano 꼴」 ❌ 안 멈춤 — 2026-11-04).
 //    베타 끝점이라 받기·고르기·기록이 실패하면 이 항목만 ℹ️ — 점검 전체를 막지 않는다.
+// 🔵 2026-12-30(우편함 「1230 코드·운영 4」) — 같은 본문에서 서버 부팅 시각도 골라 아래 db_restart 가 견준다. 기준 기록은 새 행을 넣기 전에 읽는다.
+//    기준을 못 읽은 회차는 부팅 시각을 남기지 않는다(남기면 그 재부팅이 알림 없이 기준이 된다).
+//    부팅 시각은 main 실행만 남긴다 — 가지 실행(이슈를 쓰지 않는다)이 새 부팅 시각을 먼저 남기면 main 이 재부팅을 못 본다.
+const restart = { row: null, error: null, boot_time_s: null }
+try {
+  [restart.row] = await sqlRead(`select pg_postmaster_start_time() as pg_start, (select jsonb_build_object('scraped_at', l.scraped_at, 'boot_at', l.boot_at)
+      from zipfit_ops.instance_metrics_log l where l.boot_at is not null order by l.scraped_at desc limit 1) as ref`)
+} catch (e) { restart.error = String(e) }
 try {
   const token = process.env.SUPABASE_ACCESS_TOKEN
   if (!token) throw new Error('SUPABASE_ACCESS_TOKEN 이 없다')
@@ -2749,17 +2757,32 @@ try {
   if (!res.ok) throw new Error(`지표 끝점 HTTP ${res.status}`)
   const scraped_at = new Date().toISOString()
   const { values, missing } = pickMetrics(text)
+  const boot = pickMetrics(text, BOOT_SERIES).values.boot_time_s ?? null
   text = null
   if (values.mem_total == null) throw new Error(`지표 끝점 200 · 고를 계열 없음(${missing.length}/${missing.length + Object.keys(values).length})`)
   // 🔵 2026-11-04(swap 처방 2) — swapin 속도는 직전 기록과의 차이다(기록 전에 읽는다 · 못 읽으면 속도 없이 가용 하한만 본다).
   let prev = null
   try { [prev] = await sqlRead(`select scraped_at, pswpin from zipfit_ops.instance_metrics_log order by scraped_at desc limit 1`) } catch { prev = null }
-  const id = await recordInstanceMetrics({ scraped_at, ...values })
+  const id = await recordInstanceMetrics({ scraped_at, ...values, ...(process.env.GITHUB_REF_NAME === 'main' && !restart.error && boot != null ? { boot_time_s: boot } : {}) })
+  restart.boot_time_s = boot   // 기록까지 된 값만 판정한다
   const j = judgeInstance(values, swapinRate(prev, { scraped_at, pswpin: values.pswpin }))
   add('instance_mem', '인스턴스 메모리(swapin 속도 · 가용)', j.status,
     `${j.value} · 계열 ${Object.keys(values).length}개${missing.length ? `(없음 ${missing.join(',')})` : ''} · 기록 #${id}`, j.rule)
 } catch (e) {
   add('instance_mem', '인스턴스 메모리(swapin 속도 · 가용)', 'info', String(e).slice(0, 200), '관리 API 지표 끝점(베타) — 실패면 ℹ️만(점검을 막지 않는다)')
+}
+
+// (DB 다시 켜짐) 서버 재부팅 · DB 프로그램 다시 켜짐(2026-12-30 · 우편함 「1230 코드·운영 4」 · ❌ 안 멈춤 · HARD 밖) — 판정은 instance.mjs judgeRestart.
+//    안 멈춤인 까닭: 알릴 때는 DB 가 이미 돌아와 있어 분석이 틀린 값을 쓰지 않는다.
+{
+  const name = 'DB 다시 켜짐(서버 재부팅 · DB 프로그램)'
+  if (restart.error) {
+    const before = /boot_at/.test(restart.error)
+    add('db_restart', name, before ? 'info' : 'warn', before ? 'boot_at 칸 없음(마이그레이션 적용 전)' : restart.error.slice(0, 200), 'zipfit_ops.instance_metrics_log 를 읽는다(못 읽으면 ⚠️)')
+  } else {
+    const j = judgeRestart({ ref: restart.row?.ref ?? null, boot_time_s: restart.boot_time_s, pg_start: restart.row?.pg_start ?? null, now })
+    add('db_restart', name, j.status, j.value, j.rule)
+  }
 }
 
 if (process.env.SIMULATE === 'fail') add('simulate', '실패 흉내(수동 입력 simulate=fail) — 안 멈추는 실패', 'fail', '시험', '알림 경로 확인용 — 평소에는 없다 · 라벨 health-ops-soft')

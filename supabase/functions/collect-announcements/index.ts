@@ -2,6 +2,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.116.0'
 import { decodeEntities, parseJpdcFiles, parseGmccFiles, parseCmsDownloadFiles, type BoardFile } from './board-parse.ts'
 import { boardSourceList, type BoardParser } from '../_shared/board-hosts.ts'
 import { secretEquals } from '../_shared/secret-eq.ts'
+import { chunk, isOpenEndText, splitExpired, type ExpireCand, type PageCheck } from './open-end.ts'
 
 // 시크릿은 전부 환경변수 필수. 하드코딩 폴백을 두지 않는다.
 // TypeScript의 `!`는 타입 단언일 뿐 런타임 검사가 아니라서, 미설정 시 undefined로
@@ -807,18 +808,56 @@ async function probeBoard() {
   return { cap: BOARD_CAP, posts }
 }
 
-async function markExpired(): Promise<number> {
+async function markExpired(): Promise<{ closed: number; kept: string[]; closedByPage: string[]; notes: string[] }> {
   // 🔵 2026-10-29(우편함 「코드·운영 — 런칭 전날」 4 · claude.ai 판정 「병합 허용」 · 2026-10-30 #772 병합) — 「오늘」을 KST 날짜로.
   //    종전 toISOString() 은 UTC 날짜라 KST 00:00~09:00 에는 어제 끝난 행(10-28 끝 43행 · MYHOME 32)을 하루 늦게 닫았다
   //    — 10-29 06:30 원문 대조가 태백철암1(대표 21199_1 · apply_end 10-28)을 「열린 카드인데 접수마감」으로 잡고 09:0x 수집 뒤 풀렸다.
   //    MYHOME 응답에서 빠진 행도 apply_end 만 있으면 여기서 닫힌다(소스·응답과 무관 · apply_end NULL 은 손대지 않음 — 종전 그대로).
   const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
-  const { data } = await supabase
-    .from('announcements')
-    .update({ status: '접수마감', updated_at: new Date().toISOString() })
+  // 🔵 2026-12-30(우편함 「1230 코드·운영 2」) — 원문이 「모집 완료시까지」인 공고는 날짜로 닫지 않는다(판정 open-end.ts · 계기 김제검산1 …19412).
+  //    그런 공고는 check-source-pages 가 하루 두 번 여는 공고 페이지가 「…마감」일 때 닫는다(「접수마감」이 아닌 카드는 끝 날이 지나도 대조 대상이다).
+  //    🔴 표를 못 읽으면 이번 회차는 아무것도 닫지 않는다 — 늦게 닫는 것은 다음 회차가 고치지만, 잘못 닫은 장기 공고는 LH 목록에 다시 안 와서 못 고친다.
+  const out = { closed: 0, kept: [] as string[], closedByPage: [] as string[], notes: [] as string[] }
+  const { data: cd, error: ce } = await supabase.from('announcements')
+    .select('id,announcement_id,apply_end_confirmed')
     .lt('apply_end', today).not('status','eq','접수마감').not('apply_end','is',null)
-    .select('id')
-  return data?.length ?? 0
+    .order('id').limit(1000)   // 넘치면 나머지는 다음 회차가 닫는다
+  if (ce) { out.notes.push(`마감 처리 건너뜀(대상 조회): ${ce.message}`); return out }
+  const cands = (cd ?? []) as ExpireCand[]
+  if (!cands.length) return out
+
+  // 두 표에서 「…까지」 글만 읽는다(2026-12-30 32행) — 공고 id 로 거르면 한글 id(MYHOME) 백여 개로 요청 주소가 길어진다.
+  const [ro, sc] = await Promise.all([
+    supabase.from('announcement_apply_routes').select('announcement_id,period_text').like('period_text', '%까지%').limit(1000),
+    supabase.from('announcement_schedule').select('announcement_id,period_text').eq('stage', '접수').like('period_text', '%까지%').limit(1000),
+  ])
+  const re = ro.error?.message ?? sc.error?.message ?? ((ro.data?.length ?? 0) >= 1000 || (sc.data?.length ?? 0) >= 1000 ? '1000행을 넘어 다 못 읽음' : null)
+  if (re) { out.notes.push(`마감 처리 건너뜀(경로·일정 표 조회): ${re}`); return out }
+  const pastIds = new Set(cands.map(c => c.announcement_id))
+  const openIds = new Set([...(ro.data ?? []), ...(sc.data ?? [])]
+    .filter(r => pastIds.has(r.announcement_id) && isOpenEndText(r.period_text)).map(r => r.announcement_id as string))
+
+  let checks: PageCheck[] = []
+  if (openIds.size) {
+    const { data: pc, error: pe } = await supabase.from('source_page_checks').select('source_key,page_status,checked_at')
+      .in('source_key', [...openIds]).is('error', null).order('checked_at', { ascending: false }).limit(1000)
+    if (pe) out.notes.push(`공고 페이지 대조 조회 실패(끝 날짜 없는 모집은 열어 둠): ${pe.message}`)
+    checks = (pc ?? []) as PageCheck[]
+  }
+
+  const v = splitExpired(cands, openIds, checks)
+  out.kept = v.kept; out.closedByPage = v.closedByPage
+  for (const ids of chunk(v.close, 100)) {
+    const { data, error } = await supabase
+      .from('announcements')
+      .update({ status: '접수마감', updated_at: new Date().toISOString() })
+      .in('id', ids)
+      .lt('apply_end', today).not('status','eq','접수마감').not('apply_end','is',null)
+      .select('id')
+    if (error) out.notes.push(`마감 처리 실패: ${error.message}`)
+    out.closed += data?.length ?? 0
+  }
+  return out
 }
 
 async function collect() {
@@ -1211,7 +1250,10 @@ async function collect() {
   catch (e) { board = { failed: [`게시판 단계 예외: ${e}`] } }
   console.log(scrubSecrets(`[BOARD] ${JSON.stringify(board)}`))
 
-  const expired = await markExpired()
+  const exp = await markExpired()
+  const expired = exp.closed
+  errors.push(...exp.notes)
+  if (exp.kept.length || exp.closedByPage.length) console.log(`[EXPIRE] 끝 날짜 없는 모집 — 열어 둠 ${exp.kept.join(', ') || 0} · 공고 페이지 마감으로 닫음 ${exp.closedByPage.join(', ') || 0}`)
   const durationMs = Date.now() - startedAt
 
   try {
@@ -1237,6 +1279,7 @@ async function collect() {
     lh:     { fetched: lhNotices.length, detail_ok: lhDetailOk, upserted: lhUpserted, slow_retry_ok: slowRetryOk, late_retry_ok: lateRetryLhOk },
     myhome: { fetched: mhFetched, upserted: mhUpserted, dedup_merged: mhDedupMerged, late_retry_ok: lateRetryMhOk },
     expired,
+    open_end_kept: exp.kept,
     board,
     errors: errors.map(scrubSecrets),
   }

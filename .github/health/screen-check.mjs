@@ -82,6 +82,11 @@ const ROUTE_GUARD_SQL = `lg as (select aid, max(gid) gid, max(wd) wd from g grou
 // 🔵 2026-11-24(우편함 「코드·운영 — 열아홉째」 2) — 화면 zfRouteGap 의 「첫 창 안 ∧ 창 둘 이상 ∧ LH ∧ 상태 「…마감」 → 다음 창을 기다림」 규칙 사본.
 //    LH 는 첫 창 끝 시각 직후 상태를 「접수마감」으로 바꾼다(…21022 · 11-24 1,2순위 10:00∼16:00 → 19시 실행에서 화면 「다음 접수 11-25」 · 기대값은 「이번 차수 오늘 마감」이라 ❌).
 //    isl2 = isl + 카드의 lhc(LH ∧ 상태 끝 「마감」) + 첫 창 시작(fx). route_gap 은 이 카드를 차수 사이로 · route_cur 는 'gap' 으로 센다. SIMULATE=route_cur_lh 면 종전(규칙 없음).
+// 🔴 2026-12-30(우편함 「1230 표시층 2」 · 원칙 33) — oec = 원문이 끝 날짜를 적지 않은 모집(경로 행 · 일정 「접수」 행 period_text · 화면 ZF_OPEN_END_RE 사본 · 같은 회차 = 출처 마감이 카드 마감과 같거나 없음).
+const OPEN_END_RE_SQL = `'(모집\\s*(완료|마감|종료)|소진)\\s*(시|될?\\s*때)\\s*까지'`
+const OPEN_END_SQL = `oec as (select distinct c.aid from c join announcements a on announcement_dedup_key(a.title) = announcement_dedup_key(c.title) and (a.apply_end is null or a.apply_end = c.e)
+               where exists (select 1 from announcement_apply_routes r where r.announcement_id = a.announcement_id and r.period_text ~ ${OPEN_END_RE_SQL})
+                  or exists (select 1 from announcement_schedule s where s.announcement_id = a.announcement_id and s.stage = '접수' and s.period_text ~ ${OPEN_END_RE_SQL})),`
 const ROUTE_LHC_SQL = `isl2 as (select i.*, c.lhc, min(i.x) over (partition by i.aid) fx from isl i join c on c.aid = i.aid),`
 // 🔴 2026-11-17(우편함 「표시층 — 작은 판 2」 1) — bys = 단지별 창 카드(화면 zfPhaseTokens · zfWinsBySite 사본): 같은 순위 낱말이 서로 다른 창에 다시 나옴.
 //    창(wid)은 화면 zfRouteWinsAll 묶음 사본 — 겹치면 한 창 · 하루 차로 붙으면 순위 글자가 빈 행이거나 앞 창에 같은 순위 글자가 있을 때만 한 창(zfSameWave).
@@ -1036,11 +1041,12 @@ try {
       ${WAVE_G_SQL('wd, rid')}
       ${ROUTE_GUARD_SQL}
       isl as (select aid, gid, min(x) x, max(y) y from g where aid in (select aid from gd where gd is null or gd >= (select d from today)) and aid not in (select aid from bys) group by aid, gid),
+      ${OPEN_END_SQL}
       ${ROUTE_LHC_SQL}
       agg as (select aid, count(*) n, bool_or(x <= t.d and t.d <= y) inwin, bool_or(x <= t.d and t.d <= y and x = fx) infirst, bool_or(lhc) lhc,
                      min(x) filter (where x > t.d) nxt,
                      bool_or(y = t.d and gid < (select max(i2.gid) from isl2 i2 where i2.aid = isl2.aid)) edge from isl2, today t group by aid)
-      select coalesce(json_agg(json_build_object('aid', aid, 'next', nxt, 'edge', inwin and edge and not (infirst and lhc)) order by aid), '[]'::json) j from agg
+      select coalesce(json_agg(json_build_object('aid', aid, 'next', nxt, 'oe', aid in (select aid from oec) and not lhc, 'edge', inwin and edge and not (infirst and lhc)) order by aid), '[]'::json) j from agg
        where n >= 2 and (not inwin or (${process.env.SIMULATE === 'route_cur_lh' ? 'false' : 'true'} and infirst and lhc and nxt is not null)
                          or (inwin and edge and nxt is not null))`)
     const all = gq.j || []
@@ -1082,11 +1088,13 @@ try {
       const bad = got.out.filter(([aid, open, st, pill], i) => {
         const nx = want[i].next
         if (open === null) return true
+        // 🔴 2026-12-30(원칙 33) — 끝 날짜 없는 모집(원문 「모집 완료시까지」 · LH 상태 「마감」 아님)은 적어 둔 창이 다 지나도 닫지 않는다(화면 zfOpenEndOf · 전주평화 …19241)
+        if (!nx && want[i].oe) return !(open && st !== 'open')
         return nx ? !(open && st !== 'open' && pill.startsWith('다음 접수 ' + md(nx))) : open
       }).map(([aid, open, st, pill]) => `${aid}: ${open === null ? '목록 행 없음' : `${open ? '열림' : '닫힘'} · ${st} · 「${pill}」`}`)
       ok = bad.length === 0
       const nEdge = want.filter(x => x.edge).length
-      value = `차수 사이 카드 ${want.length}${want.length ? ` (${want.map(x => x.aid.slice(-5) + (x.next ? '→' + md(x.next) : '·끝') + (x.edge ? '(끝 시각 ' + (edgeOf.get(x.aid).hm || '?') + ' 지남)' : '')).join(' ')})` : ''}`
+      value = `차수 사이 카드 ${want.length}${want.length ? ` (${want.map(x => x.aid.slice(-5) + (x.next ? '→' + md(x.next) : x.oe ? '·끝 날짜 없음' : '·끝') + (x.edge ? '(끝 시각 ' + (edgeOf.get(x.aid).hm || '?') + ' 지남)' : '')).join(' ')})` : ''}`
         + ` · 끝 시각 표본 ${nEdge}${edgeSkip.length ? `(창 끝 날 건너뜀 ${edgeSkip.length}: ${edgeSkip.map(([a, st, hm]) => a.slice(-5) + ' ' + (st === 'before' ? hm + ' 전' : st === 'nohm' ? '시각 없음' : st)).join(' · ')})` : ''}`
         + ` · 어긋남 ${bad.length}${bad.length ? ': ' + bad.slice(0, 3).join(' / ') : ''}`
       extra.route_gap = { want, out: got.out, bad, edge: edgeSeen }
