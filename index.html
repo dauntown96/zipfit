@@ -1045,6 +1045,9 @@ html[data-ui="d3"] .zf-sch .policy-content{white-space:normal;overflow-wrap:anyw
 .zf-lite-line a{color:var(--ink-2,#444);font-weight:600;text-decoration:underline}
 .zf-ops-hide{margin-top:14px;padding:10px 12px;border:1px dashed #C0392B;border-radius:var(--r-s);font-size:calc(13px*var(--fs,1));background:#fff}
 .zf-ops-hide input{width:100%;box-sizing:border-box;margin:6px 0;padding:8px;font:inherit;font-size:calc(13px*var(--fs,1))}
+.zf-ops-undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom, 0px));z-index:140;width:min(480px,calc(100vw - 32px));box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:var(--r-s);background:#3d424a;color:#fff;font-size:calc(13px*var(--fs,1))}
+.zf-ops-undo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zf-ops-undo button{flex:none;min-height:44px;padding:0 14px;border:1px solid #fff;border-radius:var(--r-s);background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .zf-ops-hide .zf-ops-hide-msg{font-size:calc(12px*var(--fs,1));color:#888;margin:4px 0 0}
 .zf-ana-box{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:calc(12px*var(--fs,1));color:#6B6B63;background:#F6F6F2;border:1px solid #E8E8E0;border-radius:var(--r-s);padding:6px 10px;margin-bottom:6px;line-height:1.5}
 .zf-ana-pill{font-weight:700;color:#fff;background:#6B6B63;border-radius:var(--r-pill);padding:1px 8px}
@@ -5767,6 +5770,27 @@ function zfHideGroupLocal(key){
   if(typeof noticeData !== 'undefined') noticeData = zfDropHidden(noticeData);
   if(typeof zfNoticeAll !== 'undefined') zfNoticeAll = zfDropHidden(zfNoticeAll);
   if(typeof zf3Rows !== 'undefined'){ zf3Rows = zfDropHidden(zf3Rows); zf3RowsP = null; }   // 전광판 약속도 다시(전량은 60초 공유 그대로 → 거른 옮김)
+}
+// 🔵 2026-12-30(우편함 「1230 표시층 4」 2) — 숨김을 푼 뒤 그 묶음을 새로고침 없이 되돌린다. 종전에는 zfHiddenKeys 에 넣은 키를 빼는 자리가 없어 「풀기」 뒤에도 그 세션에서는 안 돌아왔다.
+//    숨긴 뒤 받은 목록에는 그 묶음이 아예 없으므로 키만 빼지 않고 전량을 새로 받는다(관리자가 풀 때 한 번뿐). 지역 칩이 서 있으면 목록은 서버가 거르므로 loadNoticeData 로.
+async function zfShowGroupLocal(keys){
+  keys.forEach(k => zfHiddenKeys.delete(k));
+  zfAllRowsP = zfFirstRowsP = null;
+  let rows = null;
+  try{ rows = await zfFetchAllNoticeRows(); }catch(e){}
+  if(rows && noticeLoaded){
+    const all = zfMapNoticeRows(rows);
+    zfAdoptAll(rows);   // 열린 공고 먼저 받은 상태면 전량으로(지역·유형 칩 목록도)
+    zfNoticeAll = all;
+    if(zf3Rows) zf3Rows = all;
+    zf3RowsP = null;
+    if(!activeNoticeRegion){
+      noticeData = zfTypeChipFilter(all, activeNoticeType);
+      applyNoticeFiltersAndRender(noticePage); zfRerenderRecIfVisible();
+      return;
+    }
+  }
+  await loadNoticeData(noticePage);   // 지역 칩 · 못 받음(기존 「불러오지 못했어요」 안내)
 }
 function zfMapNoticeRows(rows){
   noticeLoadedAt = Date.now();
@@ -17369,9 +17393,11 @@ async function zfOpsDetailHide(cardEl, id, detailEl){
     const r = await zfOpsRpc('ops_listing_hide', { p_announcement_id: aid, p_reason: reason });
     if(!r.ok){ msg.textContent = '숨기지 못했어요 — ' + ((r.data && r.data.message) || '오류'); return; }
     msg.textContent = '숨겼어요 — 설정 탭 「운영」에서 풀 수 있어요';
+    zfOpsUndoBar(r.data && r.data.id, cardEl.dataset.title || aid);
     box.querySelector('[data-form]').hidden = true; box.querySelector('[data-act="open"]').disabled = true;
     const key = zfDedupKey(cardEl.dataset.title || '');
     if(key){
+      if(r.data && r.data.id) zfOpsHideKeyById.set(Number(r.data.id), key);
       zfHideGroupLocal(key);   // 🔵 2026-12-08 — 세 캐시를 한 번에(종전 noticeData·zfNoticeAll 만 · 다시 옮기면 돌아왔다)
       setTimeout(() => { try{ applyNoticeFiltersAndRender(noticePage); }catch(e){} }, 1200);
     }
@@ -17379,10 +17405,38 @@ async function zfOpsDetailHide(cardEl, id, detailEl){
   });
   detailEl.appendChild(box);
 }
+// 🔵 2026-12-30(우편함 「1230 표시층 4」 2 · 다운님 승인) — 숨긴 직후 「되돌리기」. 카드는 곧 목록에서 빠지므로 카드 밖 아래쪽에 띠로 띄운다(30초 · 놓치면 설정 탭 「풀기」).
+//    숨길 때 이 화면이 쓴 키와 DB 묶음 키가 다를 수 있어(같은 게시물로 붙은 마이홈 행은 LH 제목 키) 숨김 id 로 화면 키를 기억한다.
+const zfOpsHideKeyById = new Map();
+async function zfOpsUnhide(hid){
+  const r = await zfOpsRpc('ops_listing_hide', { p_release_id: hid });
+  if(!r.ok) return '풀지 못했어요 — ' + ((r.data && r.data.message) || '오류');
+  const keys = [zfOpsHideKeyById.get(Number(hid)), r.data && r.data.released].filter(Boolean);
+  zfOpsHideKeyById.delete(Number(hid));
+  const bar = document.querySelector(`.zf-ops-undo[data-hid="${Number(hid)}"]`); if(bar) bar.remove();
+  await zfShowGroupLocal(keys);
+  return '';
+}
+function zfOpsUndoBar(hid, title){
+  if(!hid) return;
+  document.querySelectorAll('.zf-ops-undo').forEach(x => x.remove());
+  const bar = document.createElement('div');
+  bar.className = 'zf-ops-undo'; bar.dataset.hid = String(Number(hid)); bar.setAttribute('role', 'status');
+  bar.innerHTML = `<span>숨겼어요 — ${escapeHtml(title)}</span><button type="button">되돌리기</button>`;
+  bar.querySelector('button').addEventListener('click', async ev => {
+    ev.stopPropagation();
+    const b = ev.currentTarget; b.disabled = true;
+    const err = await zfOpsUnhide(hid);
+    if(err){ bar.querySelector('span').textContent = err; b.disabled = false; return; }
+    if(document.getElementById('zfOpsZone')) zfOpsLoad();
+  });
+  document.body.appendChild(bar);
+  setTimeout(() => bar.remove(), 30000);
+}
 async function zfOpsRelease(hid){
   if(!confirm('이 묶음을 목록에 다시 보일까요?')) return;
-  const r = await zfOpsRpc('ops_listing_hide', { p_release_id: hid });
-  if(!r.ok){ const msg = document.getElementById('zfOpsHideMsg'); if(msg) msg.textContent = '풀지 못했어요 — ' + ((r.data && r.data.message) || '오류'); return; }
+  const err = await zfOpsUnhide(hid);
+  if(err){ const msg = document.getElementById('zfOpsHideMsg'); if(msg) msg.textContent = err; return; }
   await zfOpsLoad();
 }
 
@@ -18411,7 +18465,21 @@ function zf3DecorateIn(list, rowsMap, isMatch){
       const one = (zfSide.routesByKey.get(zfDedupKey(n['공고명'])) || []).filter(r => r.route === '현장' && r.start_date && r.start_date === r.end_date && r.start_date >= today)
         .filter(r => { const k = [r.start_date, r.site_text, r.phase_text, r.place_text].join('|'); if(seen.has(k)) return false; seen.add(k); return true; });
       const route = card.querySelector('.zf3-route');
-      if(one.length && route && n['apply_period_check'] !== true){
+      // 🔵 2026-12-30(우편함 「1230 표시층 4」 3 · 다운님 승인) — 순위마다 창이 다르고 1순위가 여러 날인 공고(제52차 장기전세 SH_315155): 종전은 하루뿐인 현장 2·3·4순위만 달력에 들어갔다.
+      //    아직 안 끝난 1순위 창만 넣는다 — 뒤 순위는 앞 순위 신청이 많으면 받지 않는다고 원문이 밝힌다. 단추·일정 이름에 「1순위」를 적는다.
+      const p1 = zf3FirstRankWins(zfSide.routesByKey.get(zfDedupKey(n['공고명'])) || [], today);
+      if(p1 && one.length && route && n['apply_period_check'] !== true){
+        const sv = { title: n['공고명'] || '', url: n['공고URL'] || '', rid: n['announcement_id'] || '', id: n['announcement_id'] || '' };
+        const p = document.createElement('p'); p.className = 'zf3-fics';
+        p.innerHTML = p1.map((r, i) => `<button type="button" data-fics="p1-${i}">📅 1순위 ${escapeHtml(r.route)} 접수 ${escapeHtml(zf3Md(r.start_date) + (r.end_date !== r.start_date ? '~' + zf3Md(r.end_date, r.end_date.slice(0, 4) === r.start_date.slice(0, 4)) : ''))} 달력에 넣기</button>`).join('');
+        p1.forEach((r, i) => p.querySelector(`[data-fics="p1-${i}"]`).addEventListener('click', ev => {
+          ev.stopPropagation();
+          zf3IcsDownload([{ d: r.start_date, d2: r.end_date, k: '1순위 ' + r.route + ' 접수', sv,
+            note: [r.period_text, r.place_text ? '접수 장소 ' + r.place_text : '', r.note_text].filter(Boolean).join('\n'), loc: r.place_text || '', t: r.start_date === r.end_date ? zf3IcsTime(r.period_text) : zf3IcsSpanTime(r.period_text) }], '꼭집 1순위 ' + r.route + ' 접수', (/^인터넷/.test(r.route) ? 'net-' : 'field-') + String(sv.rid || sv.id || ''));
+        }));
+        (card.querySelector('.zf-route-slot') || route).insertAdjacentElement('afterend', p);
+      }
+      else if(one.length && route && n['apply_period_check'] !== true){
         const days = [...new Set(one.map(r => r.start_date))].sort();
         // 🔵 2026-12-28(우편함 「1228 표시층 6」 3) — 인터넷 접수가 함께 있으면 그 기간 단추를 먼저 단다(현장 단추만 서면 현장 하루만 받는 공고로 읽힌다 · 수원당수 …21238).
         //    창이 하나면 그 기간 · 순위마다 하루씩이면 현장 단추와 같은 「N일」 꼴 · 여러 날 창이 순위로 갈린 공고(제52차 장기전세)는 종전 그대로. 이름·날짜·시각은 경로 행 그대로.
@@ -19092,6 +19160,15 @@ function zf3IcsSpanTime(t){
   const hm = x => { const m = [...x.matchAll(/(\d{1,2})\s*(?::\s*(\d{2})|시(?:\s*(\d{1,2})\s*분)?)/g)]; return m.length === 1 ? [+m[0][1], +(m[0][2] || m[0][3] || 0)] : null; };
   const a = hm(s[0]), b = hm(s[1]);
   return a && b && a[0] < 24 && b[0] <= 24 && a[1] < 60 && b[1] < 60 ? [a, b] : null;
+}
+// 순위로만 갈린 접수(모든 행이 「N순위」 · 단지 갈림 없음)에서 인터넷 창이 순위마다 다르고 1순위가 여러 날이면 → 아직 안 끝난 1순위 행(인터넷 먼저 · 경로마다 하나). 아니면 null.
+function zf3FirstRankWins(rows, today){
+  const rs = (rows || []).filter(r => r.start_date && r.end_date);
+  if(!rs.length || rs.some(r => !/^[1-9]순위$/.test(String(r.phase_text || '').trim()) || r.site_text)) return null;
+  const net = rs.filter(r => /^인터넷/.test(r.route || '')), one = rs.filter(r => r.phase_text.trim() === '1순위' && r.end_date >= today);
+  if(new Set(net.map(r => r.start_date + '|' + r.end_date)).size < 2 || !one.some(r => net.includes(r) && r.end_date > r.start_date)) return null;
+  const seen = new Set();
+  return one.sort((a, b) => net.includes(b) - net.includes(a)).filter(r => !seen.has(r.route) && seen.add(r.route));
 }
 function zf3IcsUtc(d, hm){
   const x = new Date(`${d}T00:00:00Z`); x.setUTCMinutes(hm[0] * 60 + hm[1] - 9 * 60);
