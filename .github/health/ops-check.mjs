@@ -29,6 +29,7 @@ import { INCOME_ROWS_SQL, judgeIncome } from './income-table.mjs'
 import { INCOME_PCT_SQL, judgeIncomePct } from './income-pct.mjs'
 import { PAGE_UNITS_SQL, judgePageUnits } from './page-units.mjs'
 import { corrSplitSql, judgeCorrSplit } from './corr-split.mjs'
+import { DOC_ROWS_SQL, docRulesOf, judgeDocRows } from './doc-rows.mjs'
 import { PRIVACY_MATCH_SQL, judgePrivacyMatch, v2StartOf } from './privacy-match.mjs'
 import { judgeWideFetch, SPOTS as WIDE_SPOTS } from './wide-fetch.mjs'
 import { judgeUnitUnknown, sidoAliasesOf } from './unit-sigungu.mjs'
@@ -2147,6 +2148,19 @@ try {
   add('source_corr_split', 'LH 정정본이 새 번호로 올라와 카드가 갈림', j.status, j.value, j.rule)
 } catch (e) {
   add('source_corr_split', 'LH 정정본이 새 번호로 올라와 카드가 갈림', 'info', String(e).slice(0, 200), '칸이 없으면(적용 전) ℹ️')
+}
+
+// 열린 카드에 원문 제출서류 행이 없나(2026-12-30 · 우편함 「1230 코드·운영 7」 일 2) — 갈래·규칙은 doc-rows.mjs 머리 주석. ⚠️ 경고만(안 멈춤 · HARD 밖).
+//    화면 규칙은 index.html 에서 그대로 뗀다(못 떼면 점검 불능 ⚠️) · 원문에 서류 목록이 없다고 확인한 공고 = doc-rows.json. SIMULATE=doc_rows 이면 가짜 한 줄.
+try {
+  const docRules = docRulesOf(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'))
+  const docNone = JSON.parse(readFileSync(new URL('./doc-rows.json', import.meta.url), 'utf8')).none
+  const [x] = await sqlRead(DOC_ROWS_SQL)
+  if (process.env.SIMULATE === 'doc_rows') x.j.push({ id: 'SIMULATE', title: '시뮬레이션', e: null, ends: {}, done: true, rows: [] })
+  const j = judgeDocRows(x.j, docRules, docNone)
+  add('doc_rows_missing', '분석 끝난 열린 카드에 원문 제출서류 행 0', j.status, j.value, j.rule)
+} catch (e) {
+  addBlind('doc_rows_missing', '분석 끝난 열린 카드에 원문 제출서류 행 0 — 점검 불능', 'warn', String(e).slice(0, 200), 'index.html 서류 규칙 · 목록 RPC · announcement_policies 를 읽는다(못 읽으면 ⚠️)')
 }
 
 // ㊺ 선순위 마감 공지 감지(2026-11-24 · 열여섯째 묶음 1) — collect-lh-notices 가 wave_cutoff_targets() 카드마다 「앞 창 끝 뒤 ~ 이 창 시작 전」 LH 공지를
