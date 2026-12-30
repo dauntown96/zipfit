@@ -56,29 +56,42 @@ export function checkRow(text) {
   return { lines, tables: tables.length, seq, amt }
 }
 
+// 🔵 2026-12-29(우편함 「1229 코드·운영 8」 일 2) — 원문 표가 2인부터인 공고(SH_315160 신혼·신생아 유형 · 「1229 분석 묶음 3」 회신 1이 원문으로 확인)는 ⚠️가 아니라 정보다.
+//    조건 셋을 모두 지킬 때만: 그 공고에서 읽은 표가 모두 2인으로 시작 · 그 뒤가 하나씩 늚 · 그 공고 정책 글 어디에도 「1인 가구」가 없음(one).
+//    하나라도 어긋나면 종전대로 걸린다 — 1인 줄이 빠진 공고를 놓치지 않으려는 것이다. 금액이 안 느는 것(ⓑ)은 이 조건과 상관없이 걸린다.
+export function fromTwo(rows) {
+  const tables = rows.flatMap(r => parseTables(r.raw))
+  return tables.length > 0 && !rows.some(r => r.one) && tables.every(t => t.every((l, i) => l.n === i + 2))
+}
+
 export const INCOME_ROWS_SQL = `
 select json_build_object(
   'rows', (select coalesce(json_agg(json_build_object('a', p.announcement_id, 'id', left(p.id::text, 8), 'raw', p.content_raw,
         'open', exists (select 1 from public.announcements x join public.announcements y on y.title_dedup_key = x.title_dedup_key
                         where x.announcement_id = p.announcement_id and y.apply_end >= (now() at time zone 'Asia/Seoul')::date),
         'warned', exists (select 1 from public.announcement_policies w where w.announcement_id = p.announcement_id
-                        and w.category ~ '^⚠' and w.category ~ '가구원수|소득'))), '[]'::json)
+                        and w.category ~ '^⚠' and w.category ~ '가구원수|소득'),
+        'one', exists (select 1 from public.announcement_policies w where w.announcement_id = p.announcement_id
+                        and w.content_raw ~ '(^|[^0-9])1\\s*인\\s*가구'))), '[]'::json)
      from public.announcement_policies p
      where p.category ~ '소득' and p.category !~ '^⚠' and p.content_raw ~ '(^|\\n)\\s*[0-9]\\s*인\\s*(가구)?\\s*(이상)?\\s*([:：]|\\s)\\s*[^\\n]*[0-9]{1,3},[0-9]{3}')) j`
 
 export function judgeIncome(j) {
-  const hits = []
+  const hits = [], two = new Set(), byAnn = new Map()
+  for (const r of j.rows || []) byAnn.set(r.a, [...(byAnn.get(r.a) || []), r])
+  const twoAnn = new Set([...byAnn].filter(([, rs]) => fromTwo(rs)).map(([a]) => a))
   let seen = 0
   for (const r of j.rows || []) {
     const c = checkRow(r.raw)
     if (c.lines < 2) continue
     seen++
+    if (c.seq.length && twoAnn.has(r.a)) { two.add(r.a); c.seq = [] }
     if (c.seq.length || c.amt.length) hits.push({ a: r.a, id: r.id, open: r.open, warned: r.warned, why: [...c.seq, ...c.amt].slice(0, 3).join(' · ') })
   }
   const cand = hits.filter(h => h.open && !h.warned)
   const known = hits.filter(h => h.warned)
-  const rule = '0 — 정책 행(category ~ 소득 · ⚠️ 밖) 「N인가구 : 금액」·「N인 금액 …」 줄에서 ⓐ N 이 1부터 하나씩 안 늚 ⓑ 같은 칸 금액이 가구원수 따라 안 늚 — 열린 묶음 ∧ 그 공고에 ⚠️(가구원수·소득) 행 없음이면 ⚠️(안 멈춤) · ⚠️ 행 있음 = 알고 있음 ℹ️ · 닫힌 공고는 값만 · 「N인 M명」 조합 표 · 만원 단위 표는 셈 밖'
+  const rule = '0 — 정책 행(category ~ 소득 · ⚠️ 밖) 「N인가구 : 금액」·「N인 금액 …」 줄에서 ⓐ N 이 1부터 하나씩 안 늚 ⓑ 같은 칸 금액이 가구원수 따라 안 늚 — 열린 묶음 ∧ 그 공고에 ⚠️(가구원수·소득) 행 없음이면 ⚠️(안 멈춤) · 공고의 표가 모두 2인부터 하나씩 늘고 정책 글에 「1인 가구」가 없으면 정보 · ⚠️ 행 있음 = 알고 있음 ℹ️ · 닫힌 공고는 값만 · 「N인 M명」 조합 표 · 만원 단위 표는 셈 밖'
   const fmt = xs => xs.slice(0, 4).map(h => `${h.a}(${h.why})`).join(' / ')
-  const value = `${cand.length ? '후보 ' + cand.length + ': ' + fmt(cand) + ' · ' : ''}알고 있음 ${known.length}${known.length ? '(' + fmt(known) + ')' : ''} · 닫힌·⚠️ 없음 ${hits.length - cand.length - known.length} · 본 행 ${seen}`
+  const value = `${cand.length ? '후보 ' + cand.length + ': ' + fmt(cand) + ' · ' : ''}알고 있음 ${known.length}${known.length ? '(' + fmt(known) + ')' : ''} · 닫힌·⚠️ 없음 ${hits.length - cand.length - known.length}${two.size ? ` · 2인부터인 표(정보) ${two.size}: ${[...two].slice(0, 4).join(', ')}` : ''} · 본 행 ${seen}`
   return { status: cand.length ? 'warn' : 'info', value, rule, hits }
 }

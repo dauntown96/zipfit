@@ -65,5 +65,25 @@ t('GH_864 꼴 표 둘 · 줄 여섯 · 걸림 0', g.tables === 2 && g.lines === 
 t('「-」 줄은 금액 0으로 셈', parseLines(gh864)[3].n === 1 && parseLines(gh864)[3].amts.length === 0)
 t('「-」 줄을 빼면(둘째 표 2인부터) 걸림', checkRow(gh864.replace(/^1인가구 \(20%p↑\).*\n/m, '')).seq.some(x => /^표2 1째 줄 2인/.test(x)))
 t('금액도 「-」도 없는 줄은 안 셈', parseLines('1인가구 : 해당 없음\n2인가구 : 3,519,762원').length === 1)
+// SH_315160 꼴(2026-12-29) — 표가 모두 2인부터(정책 행 둘 · 표 넷) → 정보
+const from2 = `구분 : 가구원수별 가구당 월평균 소득의 120%
+2인 가구 : 7,039,524원 이하
+3인 가구 : 9,802,115원 이하
+4인 가구 : 10,562,642원 이하
+구분 : (맞벌이인 경우) 가구원수별 가구당 월평균 소득의 180%
+2인 가구 : 10,559,286원 이하
+3인 가구 : 14,703,172원 이하
+4인 가구 : 15,843,964원 이하`
+const from1 = from2.replace(/2인 가구 : 7,039,524/, '1인 가구 : 4,576,036원 이하\n2인 가구 : 7,039,524')
+const row = (raw, x) => ({ a: 'S', id: 'r', raw, open: true, warned: false, one: false, ...x })
+const two2 = judgeIncome({ rows: [row(from2), row(from2)] })
+t('표가 모두 2인부터 → ℹ️ · 공고 이름이 보임', two2.status === 'info' && two2.hits.length === 0 && /2인부터인 표\(정보\) 1: S/.test(two2.value))
+t('다른 표는 1인부터 → 1인 줄이 빠진 표는 ⚠️', judgeIncome({ rows: [row(from1)] }).status === 'warn')
+t('같은 공고의 다른 정책 행이 1인부터 → ⚠️', judgeIncome({ rows: [row(from2), row('1인 가구 : 3,813,363원\n2인 가구 : 5,866,270원')] }).status === 'warn')
+t('모두 2인부터여도 글에 「1인 가구」가 있으면 ⚠️', judgeIncome({ rows: [row(from2, { one: true })] }).status === 'warn')
+t('2인부터인데 3인이 빠짐 → ⚠️', judgeIncome({ rows: [row(from2.replace(/\n3인 가구 : 9.*/, ''))] }).status === 'warn')
+t('3인부터 시작 → ⚠️', judgeIncome({ rows: [row(from2.replace(/2인 가구 .*\n/g, ''))] }).status === 'warn')
+t('2인부터여도 금액이 안 늘면 ⚠️', judgeIncome({ rows: [row(from2.replace('9,802,115', '6,000,000'))] }).status === 'warn')
+t('다른 공고는 그대로 ⚠️', judgeIncome({ rows: [row(from2), row(gwangju, { a: 'B' })] }).status === 'warn')
 console.log(`income-table 시험 ${ok}/${ok + bad}`)
 process.exit(bad ? 1 : 0)

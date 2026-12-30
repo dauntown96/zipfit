@@ -4,11 +4,18 @@
 #   - base = PR 의 base 끝(BASE_SHA · 지금 main) — 그사이 main 이 판을 올렸으면 head 가 main 을 머지하고 다시 +1 해야 통과한다
 #     (2026-10-28 갤러리 v256 = #760 v256 이 조용히 합쳐진 사례 — 같은 숫자 둘이 병합되면 브라우저 캐시가 갱신되지 않는다).
 #   - 두 파일 다 안 바꾼 PR(문서·점검만)은 건너뛴다.
+#   - 🔵 2026-12-29(우편함 「1229 코드·운영 7」 일 1) — Actions 에서는 BASE_SHA(PR 이벤트 때의 main) 대신 「지금」 base 가지 끝과 견준다.
+#     다시 돌린 실행은 이벤트의 옛 base 를 그대로 받아, 그사이 같은 판이 병합돼도 초록이었다(#1726 · #1727 둘 다 v418).
+#     main 의 판이 오르면 scripts/cache-recheck.sh(cache-recheck.yml)가 판이 낡은 열린 PR 의 이 검사를 다시 돌린다.
 # 쓰는 법: BASE_SHA=<sha> bash scripts/cache-bump-check.sh [HEAD 참조 — 기본 HEAD]
 # 결과: 통과 0 · 실패 1 · 건너뜀 0. 읽기만 한다(git show · git diff).
 set -euo pipefail
 base="${BASE_SHA:?BASE_SHA 필요}"
 head="${1:-HEAD}"
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ -n "${GITHUB_BASE_REF:-}" ]; then
+  git fetch -q origin "$GITHUB_BASE_REF" || { echo "::error::CACHE 판 검사 — 지금 $GITHUB_BASE_REF 를 못 가져옴(다시 돌려 주세요)"; exit 1; }
+  base=$(git rev-parse FETCH_HEAD)
+fi
 
 changed=$(git diff --name-only "$base"..."$head" -- index.html sw.js)
 if [ -z "$changed" ]; then
