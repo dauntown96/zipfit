@@ -677,6 +677,9 @@ function mapMyHomeRow(it: MyHomeItem) {
 // 🔴 파일 이름은 게시판이 보여 주는 글자 그대로다(「(안)」 등을 고치지 않는다). 못 읽으면 쓰지 않는다(다음 런이 다시 본다).
 // 🔴 결과는 응답(`board`)에만 싣고 errors 에 넣지 않는다 — 게시판 실패가 LH·MYHOME 수집 런의 성패로 읽히지 않게.
 // 🔵 2026-10-22 — 첨부 꼴(BoardFile)·엔티티 풀기·제주 파서는 board-parse.ts(단위 시험이 함께 읽는다). 2026-10-26 광주·경북·경남 파서도 거기.
+// 🔵 2026-12-30(우편함 「1230 코드·운영 1」 일 4) — robots.txt 가 막는 경로는 읽지 않는다(fetch-attachment `robots_strict=1` 이 받기 전에 판정).
+//    종전에는 사이트 전체 막힘만 거절되고 경로 일부 막힘(김제 `/board` 꼴)은 읽었다. 돌아가는 길은 두지 않는다 — 결과 `robots_blocked` 에 남기고
+//    열린 공고면 다운님 업로드 길이다. 지금 이 단계가 읽는 네 호스트(부산·광주·경북·경남)에는 막힌 경로가 없다(표는 docs/data-sources.md 「게시판 읽는 경로와 robots」).
 type BoardSource = { host: string; viewPath: string; parse: (html: string, base: string) => BoardFile[] | null }
 
 // 부산도시공사 게시판 상세 — `<div class="fileList"><ul><li>…<span class="fileName">이름</span>…
@@ -725,13 +728,15 @@ const boardSourceOf = (url: string | null): BoardSource | null => {
 }
 
 // 게시판 상세 HTML 을 fetch-attachment 로 받는다(서울 지역 전용 호스트면 그 함수가 서울로 넘긴다). 실패는 사유 문자열.
+const BOARD_ROBOTS_BLOCKED = 'robots 막힘 — 읽지 않음'
 async function fetchBoardHtml(url: string): Promise<{ html: string; finalUrl: string } | string> {
   try {
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/fetch-attachment?url=${encodeURIComponent(url)}`, {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/fetch-attachment?robots_strict=1&url=${encodeURIComponent(url)}`, {
       method: 'POST', headers: { 'x-cron-secret': CRON_SECRET, 'Content-Type': 'application/json' }, body: '{}',
       signal: AbortSignal.timeout(BOARD_FETCH_TIMEOUT_MS),
     })
     const j = await res.json().catch(() => null) as Record<string, unknown> | null
+    if (j?.reason === 'robots_path_blocked' || j?.reason === 'robots_site_blocked') return BOARD_ROBOTS_BLOCKED
     if (!res.ok || !j || j.ok !== true || typeof j.base64 !== 'string') {
       return `fetch-attachment ${res.status}: ${String(j?.error ?? j?.status ?? '응답 없음').slice(0, 160)}`
     }
@@ -768,7 +773,7 @@ async function boardTargets(write: boolean): Promise<{ urls: string[]; error?: s
 }
 
 async function fillBoardAttachments(startedAt: number) {
-  const out = { targets: 0, filled_posts: 0, filled_rows: 0, files: 0, skipped: null as string | null, failed: [] as string[] }
+  const out = { targets: 0, filled_posts: 0, filled_rows: 0, files: 0, skipped: null as string | null, robots_blocked: [] as string[], failed: [] as string[] }
   if (Date.now() - startedAt >= BOARD_SKIP_AFTER_MS) { out.skipped = `시간 예산(${BOARD_SKIP_AFTER_MS}ms) 초과`; return out }
   const t = await boardTargets(true)
   if (t.error) { out.failed.push(t.error); return out }
@@ -776,6 +781,7 @@ async function fillBoardAttachments(startedAt: number) {
   for (const url of t.urls) {
     const src = boardSourceOf(url)!
     const got = await fetchBoardHtml(url)
+    if (got === BOARD_ROBOTS_BLOCKED) { out.robots_blocked.push(url); continue }
     if (typeof got === 'string') { out.failed.push(`${url}: ${got}`); continue }
     const files = src.parse(got.html, got.finalUrl)
     if (!files) { out.failed.push(`${url}: 첨부 목록 없음`); continue }
