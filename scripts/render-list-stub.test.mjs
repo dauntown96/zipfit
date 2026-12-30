@@ -85,3 +85,48 @@ test('끄는 값 — reads:false 는 곁 읽기 운영 · ZIPFIT_RENDER_LIVE=1 �
     assert.equal((await q.send(B + 'usage_events', { method: 'POST', body: '{}' })).status, 201); assert.equal(q.sent.length, 4)
   } finally { delete process.env.ZIPFIT_RENDER_LIVE }
 })
+
+// ── 여러 화면이 한꺼번에(2026-12-30 · 「1230 코드·운영 7」 일 1) — 진짜 브라우저 · 로컬 대역 서버(운영 0).
+//    node --test scripts/render-list-stub.test.mjs · Playwright 가 없는 곳(Actions 등)에서는 건너뛴다.
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+let chromium = null
+try { ({ chromium } = createRequire(import.meta.url)('playwright')) } catch { /* 없으면 건너뜀 */ }
+
+async function openMany(n, answer, { keys = () => '{}', opts = () => ({}) } = {}) {
+  const got = []
+  const srv = createServer((q, s) => {
+    if (q.method === 'GET' && q.url === '/') return s.end('<!doctype html>')
+    let b = ''; q.on('data', c => b += c).on('end', () => { got.push(q.url + ' ' + b); const [status, body] = answer(got.length, q.url, b); setTimeout(() => { s.writeHead(status, { 'content-type': 'application/json' }); s.end(body) }, 150) })
+  })
+  await new Promise(r => srv.listen(0, '127.0.0.1', r))
+  const origin = `http://127.0.0.1:${srv.address().port}`, br = await chromium.launch(), d = dir()
+  try {
+    const pages = await Promise.all(Array.from({ length: n }, async (_, i) => { const p = await (await br.newContext()).newPage(); const info = await stubListRpc(p, { dir: d, ...opts(i) }); await p.goto(origin + '/'); return { p, info } }))
+    const out = await Promise.all(pages.map(({ p }, i) => p.evaluate(async body => {
+      const h = { apikey: 'A', authorization: 'Bearer A' }
+      const [a, b] = await Promise.all([fetch('/rest/v1/rpc/get_announcements_deduped', { method: 'POST', headers: h, body }), fetch('/rest/v1/housing_units?select=id', { headers: h })])
+      return { list: [a.status, await a.text()], read: [b.status, await b.text()] }
+    }, keys(i))))
+    return { out, list: got.filter(g => g.includes('get_announcements_deduped')).length, read: got.filter(g => g.includes('housing_units')).length, infos: pages.map(x => x.info) }
+  } finally { await br.close(); srv.close() }
+}
+const real = { skip: chromium ? false : 'Playwright 없음' }
+
+test('화면 여덟을 한꺼번에 열어도 같은 요청은 한 번 · 받은 글자가 같다', real, async () => {
+  const x = await openMany(8, (n, url) => [200, JSON.stringify([{ id: 1, t: '가나다', url }])])
+  assert.equal(x.list, 1); assert.equal(x.read, 1)
+  for (const o of x.out) { assert.deepEqual(o, x.out[0]); assert.equal(o.list[0], 200) }
+  assert.equal(x.infos.reduce((a, i) => a + i.upstream, 0), 1); assert.equal(x.infos.reduce((a, i) => a + i.hits, 0), 7)
+})
+test('첫 답이 실패면 그 화면만 실패를 받고 · 나머지는 한 번 다시 받은 답을 나눠 쓴다', real, async () => {
+  const seen = {}
+  const x = await openMany(6, (_, url) => { seen[url] = (seen[url] || 0) + 1; return seen[url] === 1 ? [500, '{}'] : [200, '[{"id":1}]'] })
+  assert.equal(x.list, 2); assert.equal(x.read, 2)
+  for (const k of ['list', 'read']) assert.deepEqual(x.out.map(o => o[k][0]).sort(), [200, 200, 200, 200, 200, 500])
+})
+test('인자가 다르면 나누지 않는다 · 응답 바꾸기(mutate)는 그 화면에만', real, async () => {
+  const x = await openMany(4, (_, u, b) => [200, JSON.stringify([b])], { keys: i => i < 2 ? '{}' : '{"p_region":"서울"}', opts: i => i === 0 ? { mutate: () => Buffer.from('"바꿈"') } : {} })
+  assert.equal(x.list, 2)
+  assert.equal(x.out[0].list[1], '"바꿈"'); assert.equal(x.out[1].list[1], '["{}"]'); assert.equal(x.out[2].list[1], x.out[3].list[1])
+})

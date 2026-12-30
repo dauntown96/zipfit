@@ -102,6 +102,11 @@ export function readKeyOf(method, url, headers = {}, body = null) {
   if (method === 'POST') { arg = argKey(body); if (arg == null) return null }
   return { name: m[1], key: [method, u.host + u.pathname + u.search, arg, ...KEY_HEADERS.map(h => `${h}=${headers[h] || ''}`)].join('\n') }
 }
+// 🔵 2026-12-30(우편함 「1230 코드·운영 7」 일 1 · 「코드·운영 3」 안 나) — 가 있는 요청의 약속은 **프로세스에서 하나**를 함께 본다.
+//    종전에는 화면(page)마다 따로라 여러 화면을 한꺼번에 열면 같은 목록 요청이 화면 수만큼 운영으로 갔다(12-30 10:53:53 목록 16건이 1초 안에 → 500 34건).
+//    나눠 쓰는 것은 200·206 뿐이다. 실패면 기다리던 쪽들이 다시 줄을 서서 **한 쪽만** 다시 보낸다(한꺼번에 몰리지 않게).
+//    열쇠에 캐시 폴더를 붙인다(폴더가 다르면 다른 대역). 프로세스가 다르면 나누지 못한다 — 받아 둔 파일로만 이어진다.
+const listInflight = new Map(), readInflight = new Map()
 const readMem = new Map()   // 좌표가 든 응답 — 파일로 쓰지 않는다(이 프로세스 안에서만)
 const hhmm = t => new Date(t + 9 * 3600e3).toISOString().slice(11, 16)
 
@@ -121,7 +126,7 @@ async function stubReads(page, info) {
     try { if (/^r-[0-9a-f]{16}\.json/.test(f) && Date.now() - statSync(join(dir, f)).mtimeMs > 2 * 3600e3) unlinkSync(join(dir, f)) } catch { /* 다른 렌더가 먼저 치움 */ }
   }
   const reads = info.reads = { upstream: 0, hits: 0, oldest: null, newest: null, kinds: {}, errors: [] }
-  const inflight = new Map()
+  const inflight = readInflight
   const fresh = e => e && Date.now() - e.at < info.maxAgeMin * 60000
   const fileOf = key => join(dir, `r-${createHash('md5').update(key).digest('hex').slice(0, 16)}.json`)
   const cached = key => {
@@ -146,17 +151,18 @@ async function stubReads(page, info) {
     const k = readKeyOf(req.method(), req.url(), req.headers(), req.postData())
     if (!k) return route.fallback()
     const kind = reads.kinds[k.name] || (reads.kinds[k.name] = { upstream: 0, hits: 0 })
-    const e = cached(k.key) || await inflight.get(k.key)   // 같은 요청이 이미 가 있으면 그 응답을 기다린다(실패면 null → 제 요청을 보낸다)
+    const fk = `${dir}\n${k.key}`
+    let e = cached(k.key)
+    while (!e && inflight.has(fk)) e = await inflight.get(fk) || cached(k.key)   // 같은 요청이 이미 가 있으면(다른 화면 것도) 그 응답을 기다린다 · 실패(null)면 다시 줄을 선다
     if (e) {
       reads.hits++; kind.hits++
       reads.oldest = Math.min(reads.oldest ?? e.at, e.at); reads.newest = Math.max(reads.newest ?? e.at, e.at)
       return route.fulfill({ status: e.status, headers: e.headers, body: e.body }).catch(() => {})   // 쪽이 먼저 닫혔으면 그만
     }
     reads.upstream++; kind.upstream++
-    const p = capture(k.key, k.name, req).catch(err => { reads.errors.push(`${k.name}: ${String(err?.message || err).split('\n')[0].slice(0, 140)}`); return null })
-    inflight.set(k.key, p)
+    const p = capture(k.key, k.name, req).catch(err => { reads.errors.push(`${k.name}: ${String(err?.message || err).split('\n')[0].slice(0, 140)}`); return null }).finally(() => inflight.delete(fk))
+    inflight.set(fk, p)
     p.then(got => {
-      if (inflight.get(k.key) === p) inflight.delete(k.key)
       if (got) { reads.oldest = Math.min(reads.oldest ?? got.at, got.at); reads.newest = Math.max(reads.newest ?? got.at, got.at) }
     })
     await route.continue().catch(() => {})
@@ -168,7 +174,6 @@ export async function stubListRpc(page, { dir, maxAgeMin = 30, mutate = null, re
   dir = dir || process.env.ZIPFIT_RENDER_CACHE_DIR || sessionScratchpad() || tmpdir()
   mkdirSync(dir, { recursive: true })
   const info = { dir, maxAgeMin, upstream: 0, hits: 0, keys: {} }
-  const inflight = new Map()   // 같은 인자가 한 렌더 안에서 동시에 와도 운영은 한 번
 
   const load = async (key, route) => {
     const file = listCacheFile(dir, key)
@@ -207,19 +212,24 @@ export async function stubListRpc(page, { dir, maxAgeMin = 30, mutate = null, re
     // 🔵 2026-11-10 — 화면이 상한(1000행)에서 잘린 목록을 ?offset= 으로 이어 받는다(index.html zfListRpc). 쪽마다 따로 캐시한다(키에 offset 을 붙인다).
     const key = listKeyOf(req)
     if (key == null) return route.continue()
-    let p = inflight.get(key)
-    const mine = !p
-    if (mine) { p = load(key, route); inflight.set(key, p) }
-    let r
-    try { r = await p } finally { if (mine) inflight.delete(key) }
-    if (r.status !== 200) {
-      // 실패는 캐시하지 않는다 — 받은 쪽은 그대로, 같이 기다린 쪽은 운영으로 다시(화면 재시도와 같은 꼴)
-      if (mine) return route.fulfill({ status: r.status, headers: r.headers, body: r.body })
-      info.upstream++
-      return route.continue()
+    const fk = `${dir}\n${key}`
+    let r = null, shared = false
+    while (!r) {
+      const wait = listInflight.get(fk)
+      if (wait) {   // 같은 목록이 이미 가 있다(다른 화면 것도) — 200 만 나눠 쓴다. 실패면 다시 줄을 서서 한 쪽만 새로 보낸다.
+        const got = await wait.catch(() => null)
+        if (got && got.status === 200) { r = got; shared = true }
+        continue
+      }
+      const p = load(key, route).finally(() => listInflight.delete(fk))
+      listInflight.set(fk, p)
+      r = await p
     }
-    if (!mine || r.cached) { info.hits++; info.keys[key].hits++ }
-    info.keys[key].bytes = r.body.length
+    // 실패는 캐시하지 않는다 — 보낸 쪽이 그대로 받는다(화면 재시도가 실물대로 돈다)
+    if (r.status !== 200) return route.fulfill({ status: r.status, headers: r.headers, body: r.body })
+    const k = info.keys[key] || (info.keys[key] = { file: listCacheFile(dir, key), fetched: false, ageMin: 0, bytes: 0, hits: 0 })
+    if (shared || r.cached) { info.hits++; k.hits++ }
+    k.bytes = r.body.length
     // 🔵 2026-11-19(우편함 「코드·운영 — 18장」 2) — 퍼즈 점검(scripts/screen-fuzz.mjs)이 응답을 오염시켜 돌려줄 자리 · 캐시 파일은 그대로(오염본을 남기지 않는다).
     await route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: mutate ? mutate(r.body, key) : r.body })
   })
