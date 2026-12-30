@@ -32,7 +32,7 @@ const requireEnv = (key: string): string => {
 
 import { allowedPaths, startPathsOf, startPathReject, seoulOnlyHosts, probeHosts, gateHosts, extraCaOf } from '../_shared/board-hosts.ts'
 import { looksLikeHtml, isContentTypeHtml } from './sniff.ts'
-import { robotsRulesFrom, robotsAllows, pickDocLinks, isExecName, isExecHead, type RobotsVerdict } from './probe-pick.ts'
+import { robotsRulesFrom, robotsAllows, robotsRefusal, pickDocLinks, isExecName, isExecHead, type RobotsVerdict } from './probe-pick.ts'
 import { ghImageKey, pickGhImageLabel, ghImageFileName } from './gh-image-name.ts'
 import { findEocd, parseCentralDirectory, refusalOf, dataOffsetFromLocalHeader, baseName, EOCD_TAIL_BYTES, type ZipEntry } from './zip.ts'
 import { secretEquals } from '../_shared/secret-eq.ts'
@@ -254,6 +254,8 @@ const lhGateOf = new WeakMap<Request, number>()
 //   ① 받기 전에 그 호스트 robots.txt 판정(robotsFor — host_probe 와 같은 함수 · 같은 실행 안 6시간 캐시)을 내고 DB board_file_gate 에 한 행으로 적는다.
 //      🔴 사이트 전체 막힘(`User-agent: *` `Disallow: /` — 루트 「/」가 막힘)이면 바깥 요청 전에 거절한다(403 robots_site_blocked · 덧 2 · 다운님 판정 17:33 —
 //      그런 호스트의 열린 공고는 다운님 업로드 길로 받는다). 경로 일부만 막힌 호스트는 LH 선례(11-10)대로 받고 판정은 기록만.
+//      🔵 2026-12-30(우편함 「1230 코드·운영 1」 일 4) — `robots_strict=1` 로 부르면(자동으로 도는 게시판 읽기 단계 — collect-announcements) 그 경로만 막혀 있어도
+//      받기 전에 거절한다(403 robots_path_blocked · 리다이렉트로 닿는 경로도 같다). 이 인자가 없는 호출은 종전 그대로다.
 //      기록을 못 하면(DB 오류) 종전대로 받는다(사이트 전체 막힘 거절은 기록과 무관하게 선다).
 //   ② _shared/board-hosts.ts gate: true 호스트(충북 · 창원 · 군산)는 LH normal 과 같은 몰림 막기 · 차단 감지를 탄다 — 기다림은 쉬고 다시 묻고(BOARD_GATE_WAIT_MAX_MS 까지 ·
 //      넘으면 429 board_file_busy) · 멈춘 호스트는 423 gate_refused · 🔴 문지기를 못 부르면 받지 않는다(닫힌 쪽 — LH 와 같다). 결과는 응답 직전 board_file_gate_done.
@@ -1327,6 +1329,7 @@ const handleRequest = async (req: Request): Promise<Response> => {
   const folderIdParam = reqUrl.searchParams.get('folder_id')
   // 🔴 큰 첨부 분할 업로드. 이 값이 없으면 아래 종전 경로가 한 줄도 달라지지 않는다.
   const largeParam = reqUrl.searchParams.get('large')
+  const robotsStrict = reqUrl.searchParams.get('robots_strict') === '1'
 
   // 시크릿이 어디에 있는지만 확인한다. 값은 돌려주지 않는다.
   if (mode === 'selftest') {
@@ -1579,10 +1582,12 @@ const handleRequest = async (req: Request): Promise<Response> => {
     const robots = robotsVerdict(rb.rules, current)
     robotsNote = { robots, robots_note: rb.note }
     // 사이트 전체 막힘 = 루트 「/」가 막힘(robotsAllows 와 같은 규칙 — 우리 봇 묶음 우선 · 긴 Allow 가 이김).
-    const siteBlocked = rb.rules !== null && !robotsAllows(rb.rules, '/')
+    //   경로만 막힘은 robots_strict=1 일 때만 거절(robotsRefusal).
+    const refusal = robotsRefusal(rb.rules, current.pathname + current.search, robotsStrict)
     const g = await boardFileGate(current, robots, announcementId,
-      siteBlocked ? `robots 사이트 전체 막힘(${current.hostname}/robots.txt — Disallow: /) — 받지 않음 · 열린 공고는 다운님 업로드 길` : null)
-    if (siteBlocked) return json({ ...BOARD_GATE_BODY(current, g), reason: 'robots_site_blocked', robots_note: rb.note }, 403)
+      refusal === 'site' ? `robots 사이트 전체 막힘(${current.hostname}/robots.txt — Disallow: /) — 받지 않음 · 열린 공고는 다운님 업로드 길`
+        : refusal === 'path' ? `robots 경로 막힘(${current.hostname}${current.pathname}) — 게시판 읽기 단계는 읽지 않음 · 열린 공고는 다운님 업로드 길` : null)
+    if (refusal) return json({ ...BOARD_GATE_BODY(current, g), reason: `robots_${refusal}_blocked`, robots_note: rb.note }, 403)
     if (!g.allow) return json({ ...BOARD_GATE_BODY(current, g), robots_note: rb.note }, g.wait_ms ? 429 : 423)
     if (g.log_id != null) boardGateOf.set(req, g.log_id)
   }
@@ -1643,6 +1648,18 @@ const handleRequest = async (req: Request): Promise<Response> => {
           return json({ ...LH_GATE_BODY(next, g), redirect_hops: hops }, lhGateStatus(g))
         }
         if (g.log_id != null) lhGateOf.set(req, g.log_id)
+      }
+      // 게시판 읽기 단계는 리다이렉트로 닿는 경로도 robots 를 본다(LH 는 위 문지기 몫).
+      if (robotsStrict && next.hostname !== 'apply.lh.or.kr') {
+        const nb = await robotsFor(next)
+        const refusal = robotsRefusal(nb.rules, next.pathname + next.search, true)
+        if (refusal) {
+          clearTimeout(timer)
+          return json({
+            ok: false, status: 'board_file_gate', reason: `robots_${refusal}_blocked`, self_refusal: true, robots: '막힘', robots_note: nb.note,
+            error: `꼭집 자체 거절 — 리다이렉트가 robots 로 막힌 경로로 간다(${next.hostname}${next.pathname})`, redirect_hops: hops,
+          }, 403)
+        }
       }
       hops.push(next.toString())
       current = next

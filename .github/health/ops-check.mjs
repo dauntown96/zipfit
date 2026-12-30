@@ -21,6 +21,7 @@ import { judgeCronNames } from './cron-names.mjs'
 import { USER_TEXT_IDENT_SQL } from './user-text-ident.mjs'
 import { judgeHostProbe } from './host-probe.mjs'
 import { judgeLhEndEarly } from './lh-end-early.mjs'
+import { OPEN_END_RE, judgeDeadlineHm } from './deadline-hm.mjs'
 import { RENT_BOTH_SQL, ratesByAnn, rentArith, rentArithValue, rentWarnMissingSql } from './rent-arith.mjs'
 import { judgeApiExpiry } from './api-expiry.mjs'
 import { screenRunSql, judgeScreenRun } from './screen-run.mjs'
@@ -1516,7 +1517,7 @@ try {
       'blocky', (select count(*) from l where gated and outcome ~ '^(upstream_(403|429)|conn_error|html_response)'),
       'robots_blocked', (select coalesce(json_agg(distinct host), '[]'::json) from l where robots = '막힘')) j`)
   const c = x.j
-  const rule = '차단 감지로 멈춘 호스트(board_file_host_stop) 0 — 있으면 ❌(안 멈춤 · 이슈) · 다시 켜기는 사람(그 행 지움) · 몰림 막기 = 호스트마다 동시 1 · 받기 사이 3000ms · 10분 상한 40(board_file_gate) · robots 사이트 전체 막힘은 막음 · 경로 일부 막힘은 기록만'
+  const rule = '차단 감지로 멈춘 호스트(board_file_host_stop) 0 — 있으면 ❌(안 멈춤 · 이슈) · 다시 켜기는 사람(그 행 지움) · 몰림 막기 = 호스트마다 동시 1 · 받기 사이 3000ms · 10분 상한 40(board_file_gate) · robots 사이트 전체 막힘은 막음 · 경로 일부 막힘은 게시판 읽기 단계(robots_strict)만 막음 · 그 밖은 기록만'
   const tail = `24시간 문지기 받기 ${c.gated} · 막음 ${c.waitless_refused} · 차단 꼴 결과 ${c.blocky} · 기록만 ${c.logged}${c.robots_blocked.length ? ` · robots 막힘 판정 호스트: ${c.robots_blocked.join(', ')}` : ''}`
   if (c.stops.length) add('board_file_block', '지방공사·시 받기 차단 감지 — 스스로 멈춤', 'fail',
     `${c.stops.map(s => `${s.host} ${s.at} 멈춤 · ${s.reason}`).join(' / ')} · ${tail}`.slice(0, 400), rule)
@@ -1833,6 +1834,7 @@ try {
 // ㉓ 화면 빈칸 점검 셋 — 한 쿼리(2026-11-04 · 우편함 「옛 주소 걷기·화면 빈칸 점검」 3~5 · 전부 안 멈춤 — gate.mjs HARD 밖).
 //    카드 = 목록 RPC 대표 · 같은 카드의 행 = 제목 키(announcement_dedup_key — 화면 zfDedupKey 와 한 벌)가 같은 공고 전부(화면 곁 데이터 붙이기와 같다).
 //    ⓐ deadline_hm_missing — 마감이 오늘·내일(KST)인 카드 중 그날 끝나는 경로 표 행 · 일정 표 「접수」 행이 **하나도 없는** 것 = ⚠️(화면이 「오늘 16:00까지」를 못 낸다 · …20923 꼴).
+//       🔵 2026-12-30 — 원문이 끝 날짜를 적지 않은 카드(「모집 완료시까지」 · deadline-hm.mjs OPEN_END_RE)는 행이 없는 것이 맞아 ⚠️에서 빼고 ℹ️로 센다.
 //       그날 끝나는 행은 있는데 어느 글에도 시각(「16:00」·「16시」)이 없는 것 = ℹ️ 따로(원문에 시각이 없는 상시·선착순 꼴 — 값에 「시각 없음」으로만 센다).
 //       같은 자리 둘째 셈 — 열린 카드 ∧ 분석 완료 계열 ∧ 일정 표 행 있음 ∧ 「접수」 행 없음 ∧ 경로 표 0(마감 날이 멀어도 미리 잡는다 · …20923 은 이 꼴이었다).
 //    ⓑ unit_sigungu_unknown — 세대 행 시군구가 공고 행 시군구 이름(공백 무시)에도 경계 파일 geo/kr-2026-07.json 「cent」 시·군·구 이름에도 없는 것.
@@ -1873,6 +1875,9 @@ select jsonb_build_object(
   'hm_none', (select coalesce(jsonb_agg(rep order by rep), '[]'::jsonb) from hm where n = 0),
   'hm_notime', (select coalesce(jsonb_agg(rep order by rep), '[]'::jsonb) from hm where n > 0 and hm = 0),
   'hm_cards', (select count(*) from hm),
+  'open_end', (select coalesce(jsonb_agg(distinct g.rep order by g.rep), '[]'::jsonb) from g where
+     exists (select 1 from public.announcement_apply_routes ro where ro.announcement_id = g.aid and ro.period_text ~ '${OPEN_END_RE}')
+     or exists (select 1 from public.announcement_schedule s where s.announcement_id = g.aid and s.stage = '접수' and s.period_text ~ '${OPEN_END_RE}')),
   'no_jeopsu', (select coalesce(jsonb_agg(rep order by rep), '[]'::jsonb) from gs where done and sched and not jeopsu and not route),
   'unit_unknown', (select coalesce(jsonb_agg(jsonb_build_array(aid, sd, sg, n) order by n desc, aid), '[]'::jsonb) from uu),
   'pd_cat', (select count(*) from pd), 'pd_links', (select count(distinct (e, la)) from pd), 'links', (select count(*) from lk),
@@ -1882,12 +1887,9 @@ select jsonb_build_object(
 ) as j`)
   const c = x.j
   const top = (a, k = 5) => a.slice(0, k).join(', ') + (a.length > k ? ` 외 ${a.length - k}` : '')
-  const bad = c.hm_none.length + c.no_jeopsu.length
-  add('deadline_hm_missing', '마감 시각 재료 없음 — 오늘·내일 마감 카드 · 접수 행 없는 분석 완료 카드', bad ? 'warn' : 'pass',
-    [`오늘·내일 마감 ${c.hm_cards} 중 그날 끝나는 경로·접수 행 없음 ${c.hm_none.length}${c.hm_none.length ? ': ' + top(c.hm_none) : ''}`,
-     `ℹ️ 행은 있는데 원문 시각 없음 ${c.hm_notime.length}${c.hm_notime.length ? ': ' + top(c.hm_notime) : ''}`,
-     `열린 분석 완료 ∧ 일정 행 있음 ∧ 접수 행 없음 ∧ 경로 표 0 = ${c.no_jeopsu.length}${c.no_jeopsu.length ? ': ' + top(c.no_jeopsu) : ''}`].join(' · '),
-    '앞 셈 0 ∧ 끝 셈 0 — 넘으면 ⚠️(안 멈춤) · 원문 시각 없음은 ℹ️ 값만 · 카드 = 제목 키 같은 공고 전부(화면 zfEndHmOf 재료와 같다)')
+  const hm = judgeDeadlineHm({ none: c.hm_none, open_end: c.open_end, notime: c.hm_notime, cards: c.hm_cards, no_jeopsu: c.no_jeopsu })
+  add('deadline_hm_missing', '마감 시각 재료 없음 — 오늘·내일 마감 카드 · 접수 행 없는 분석 완료 카드', hm.status, hm.value,
+    '앞 셈 0 ∧ 끝 셈 0 — 넘으면 ⚠️(안 멈춤) · 원문에 끝 날짜 없음(「모집 완료시까지」) · 원문 시각 없음은 ℹ️ 값만 · 카드 = 제목 키 같은 공고 전부(화면 zfEndHmOf 재료와 같다)')
   const us = judgeUnitUnknown({ rows: c.unit_unknown, geo: usGeo, conf: usConf, aliases: usAliases })
   add('unit_sigungu_unknown', '세대 행 시군구가 공고 행·경계 파일 어디에도 없는 이름', us.status, us.value,
     '0(예외 목록 밖) — 넘으면 ⚠️(안 멈춤) · 공백 무시 · 경계는 세대 행 시·도별(geo/kr-2026-07.json cent · 옛 시·도 이름은 index.html ZF_SIDO_ALIASES) · 예외 정본 unit-sigungu.json')

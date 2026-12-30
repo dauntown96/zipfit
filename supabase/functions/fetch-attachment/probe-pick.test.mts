@@ -1,5 +1,5 @@
 // probe-pick.ts 단위 시험 — node --experimental-strip-types supabase/functions/fetch-attachment/probe-pick.test.mts
-import { parseRobots, robotsAllows, robotsRulesFrom, pickDocLinks, isExecName, isExecHead } from './probe-pick.ts'
+import { parseRobots, robotsAllows, robotsRulesFrom, robotsRefusal, pickDocLinks, isExecName, isExecHead } from './probe-pick.ts'
 let fail = 0
 const t = (name: string, got: unknown, want: unknown) => {
   const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fail++
@@ -30,6 +30,16 @@ t('robots 404 → 규칙 0(허용)', robotsRulesFrom(404, 'text/html', 'not foun
 t('robots 가 첫 화면 HTML(창원) → 규칙 0', robotsRulesFrom(200, 'text/html;charset=utf-8', '<!DOCTYPE html><html>'), [])
 t('robots 5xx → 미측정(null)', robotsRulesFrom(503, null, ''), null)
 t('robots 연결 실패 → 미측정(null)', robotsRulesFrom(null, null, ''), null)
+
+// 받기 전 거절 자리(2026-12-30) — strict = 게시판 읽기 단계. robots 는 2026-12-30 다시 잰 꼴 그대로
+const gimje = parseRobots('user-agent: *\nDisallow: /search \nDisallow: /board\nAllow: /\n')
+t('gimje /board · 게시판 단계 → 경로 거절', robotsRefusal(gimje, '/board/view.gimje?dataSid=1', true), 'path')
+t('gimje /board · 손으로 부른 받기 → 종전대로 받음', robotsRefusal(gimje, '/board/view.gimje?dataSid=1', false), null)
+t('gimje 막히지 않은 경로 · 게시판 단계 → 받음', robotsRefusal(gimje, '/index.gimje', true), null)
+t('사이트 전체 막힘 → strict 와 무관하게 거절', [true, false].map(s => robotsRefusal(parseRobots('User-agent: *\nDisallow: /\n'), '/x', s)), ['site', 'site'])
+t('사이트 전체 막힘 + 그 경로만 Allow → 종전대로 거절', robotsRefusal(parseRobots('User-agent: *\nDisallow: /\nAllow: /board/view\n'), '/board/view.do', true), 'site')
+t('robots 없음(경북·경남 404) → 받음', robotsRefusal(robotsRulesFrom(404, 'text/html', ''), '/boardview/boardview.do?seqId=1', true), null)
+t('robots 를 읽지 못함(광주) → 거절 아님(미측정)', robotsRefusal(robotsRulesFrom(null, null, ''), '/board.es?act=view', true), null)
 
 // 실행 파일
 t('TeamViewerQS.exe 이름', isExecName('/gonet/FileDownload.do?fileName=TeamViewerQS.exe'), true)

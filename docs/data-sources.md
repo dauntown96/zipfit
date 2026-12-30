@@ -44,7 +44,7 @@
 | 6 | LH 청약센터 공고 페이지 · 첨부 · 매입 홍보물 · 단지 이미지 탭 — `apply.lh.or.kr` | HTML · 바이트 | EF `check-source-pages`(잡 `zipfit-check-source-pages`) · `collect-lh-promo`(잡 `zipfit-collect-lh-promo`) · `collect-lh-images`(잡 `zipfit-collect-lh-images`) · `fetch-attachment`(허용 경로 `/lhapply/` · `/upload/Files/`) | 없음 | 표시 없음 · 🔴 첨부 `/lhapply/lhFile.do` · `/lhapply/apply/csvc/lhFile.do` robots `Disallow`(Wayback: 2025-09-02~10-22 사이 생김) · 2026-11-05부터 문지기 `lh_file_mode` essential(`lh_file_gate` — 열린 공고 첨부만 파일당 한 번 + 재시도 한 번) · LH 공식 문의 2026-11-05 접수 | 🔴 LH 답 2026-11-16: 첨부 대량 자동 수집은 robots.txt로 제한 · robots 첨부 경로 `Disallow`(사이트 · 2026-11-05) | 표시 없음(LH 공식 문의 2026-11-05 답 대기) | 표시 없음(LH 문의 답 대기) | 표시 없음 | — | 2026-11-05 |
 | 7 | SH 서울주거포털 공고 목록 — `housing.seoul.go.kr` | HTML(robots 전면 허용 — 2026-08-19 확인) | EF `collect-sh-announcements`(잡 `zipfit-collect-sh-announcements`) · `check-source-pages` `parseShList`(잡 `zipfit-check-source-pages-new-sh`) · `fetch-attachment` | 없음 | 표시 없음 | 표시 없음(robots 전면 허용 — 2026-08-19 · 이용 범위 문장 아님) | 표시 없음 | 표시 없음 | 표시 없음 | — | 2026-10-21 |
 | 8 | SH 게시판 후속 공지 — `www.i-sh.co.kr` | HTML · 바이트 | EF `check-source-pages` `parseShBoard` · `matchFollowups` · `fetch-attachment` | 없음 | 표시 없음 | 표시 없음 | 표시 없음 | 표시 없음 | 표시 없음 | — | 2026-10-21 |
-| 9 | 지방공사·시 게시판 — 호스트별 줄 9a~9h(2026-12-09 나눔 · 문장은 조사 「이용 범위 원장 채우기」 회신·검증(우편함 4318aaa7e155818ba113 · claude.ai 국내 측정 12-09 16:26~16:28) 그대로 · 법 조문으로 칸을 채우지 않는다) · 🔵 이용 범위 판단: 다운님 결정 2026-12-09 17:24 — 「영리 목적 아님 · LH 선례(11-10)대로 진행 · 기관 문의 안 함」 — 충북·창원·군산 받기 길은 2026-12-09 일곱째 묶음으로 되살림(#1529 줄 그대로 · 문지기 `board_file_gate` — 호스트마다 동시 1 · 받기 사이 3000ms · 10분 상한 40 · 차단 신호 연속이면 멈춤) · LH 밖 본 받기 길은 robots 판정을 `board_file_fetch_log.robots`에 적고 사이트 전체 막힘(`User-agent: *` `Disallow: /`)이면 받지 않는다(다운님 판정 2026-12-09 17:33 — 그런 호스트(제주 · 안산 `www.ansanuc.net` · 세종 `www.sjfmc.or.kr`)의 열린 공고는 다운님 업로드 길 · 운영 점검 ℹ️ `robots_closed_open`) · 경로 일부만 막힌 호스트는 LH 선례대로 받고 기록만 · 공공누리 해설(kogl.or.kr FAQ `KOGL_005` 1·9번): K3 「직접적인 영리행위와 홍보, 광고 목적의 간접적인 영리행위를 모두 포함」 · K4 「담당 기관에 문의하여 허락을 별도로 받으셔야」 | — | 문지기 표 `supabase/functions/_shared/board-hosts.ts` | 없음 | 아래 줄 | 아래 줄 | 아래 줄 | 아래 줄 | 아래 줄 | — | 2026-12-09 |
+| 9 | 지방공사·시 게시판 — 호스트별 줄 9a~9h(2026-12-09 나눔 · 문장은 조사 「이용 범위 원장 채우기」 회신·검증(우편함 4318aaa7e155818ba113 · claude.ai 국내 측정 12-09 16:26~16:28) 그대로 · 법 조문으로 칸을 채우지 않는다) · 🔵 이용 범위 판단: 다운님 결정 2026-12-09 17:24 — 「영리 목적 아님 · LH 선례(11-10)대로 진행 · 기관 문의 안 함」 — 충북·창원·군산 받기 길은 2026-12-09 일곱째 묶음으로 되살림(#1529 줄 그대로 · 문지기 `board_file_gate` — 호스트마다 동시 1 · 받기 사이 3000ms · 10분 상한 40 · 차단 신호 연속이면 멈춤) · LH 밖 본 받기 길은 robots 판정을 `board_file_fetch_log.robots`에 적고 사이트 전체 막힘(`User-agent: *` `Disallow: /`)이면 받지 않는다(다운님 판정 2026-12-09 17:33 — 그런 호스트(제주 · 안산 `www.ansanuc.net` · 세종 `www.sjfmc.or.kr`)의 열린 공고는 다운님 업로드 길 · 운영 점검 ℹ️ `robots_closed_open`) · 경로 일부만 막힌 호스트는 LH 선례대로 받고 기록만(2026-12-30부터 자동으로 도는 게시판 읽기 단계는 막힌 경로를 읽지 않는다 — 아래 「게시판 읽는 경로와 robots」) · 공공누리 해설(kogl.or.kr FAQ `KOGL_005` 1·9번): K3 「직접적인 영리행위와 홍보, 광고 목적의 간접적인 영리행위를 모두 포함」 · K4 「담당 기관에 문의하여 허락을 별도로 받으셔야」 | — | 문지기 표 `supabase/functions/_shared/board-hosts.ts` | 없음 | 아래 줄 | 아래 줄 | 아래 줄 | 아래 줄 | 아래 줄 | — | 2026-12-09 |
 | 9a | 부산도시공사 `www.bmc.busan.kr` | HTML · 바이트(받기 열림) | EF `fetch-attachment` `SEOUL_ONLY`(서울 지역 실행) · 게시판 파서 `bmc` | 없음 | 저작권보호정책 `/index.do?menuCd=DOM_000000108006000000` · 판단: 다운님 결정 2026-12-09 17:24 — 「영리 목적 아님 · LH 선례(11-10)대로 진행 · 기관 문의 안 함」 | 「내용의 무단변경을 금지」 · 「링크하는 경우에도 링크 사실을 … 반드시 통지」 | 「콘텐츠로 수익을 얻거나 … 사전에 별도의 협의를 하거나 허락을」 | 「출처가 부산도시공사 홈페이지임을 반드시 명시」 | 표시 없음 | — | 2026-12-09(claude.ai 국내 측정) |
 | 9b | 전북개발공사 `www.jbdc.co.kr` | 관측만(받기 경로 없음 — 서버가 RSA 키 교환 암호만 받아 EF fetch가 끊김 · 2026-12-09) | `board-hosts.ts` 관측(`probe`) | 없음 | 저작권보호정책 `/member/license.do?menu=6&submenu=1` · 이용약관 `/member/agreement.do?menu=4&submenu=1` · 공고 글 공공누리 표시 없음 · 판단: 다운님 결정 2026-12-09 17:24 — 「영리 목적 아님 · LH 선례(11-10)대로 진행 · 기관 문의 안 함」 | 「허락 없이 다른 홈페이지에 사용 또는 인용하는 것을 금지」(이용약관 13조 ③) | 「학술, 연구 등의 목적으로만 이용하여야 하며」(저작권보호정책 2조) | 표시 없음 | 표시 없음 | — | 2026-12-09(조사 · claude.ai 국내 다시 잼) |
 | 9c | 충북개발공사 `www.cbdc.co.kr` | HTML · 바이트(받기 열림 — 2026-12-09 일곱째 묶음 · 문지기 `board_file_gate`) | EF `fetch-attachment` 경로 접두 `/zboard/read.do` · `/zboard/printFileDown.do` · `board-hosts.ts` `gate` · 관측(`probe`) | 없음 | 이용약관·저작권 정책 쪽 없음 · 꼬리말 「COPYRIGHT (C) 2018 CBDC ALL RIGHTS RESERVED」 · 공고 글 공공누리 표시 없음 · 판단: 다운님 결정 2026-12-09 17:24 — 「영리 목적 아님 · LH 선례(11-10)대로 진행 · 기관 문의 안 함」 | 표시 없음 | 표시 없음 | 표시 없음 | 표시 없음 | — | 2026-12-09(조사) |
@@ -92,6 +92,38 @@
 | `juso.go.kr` | 좌표제공 검색 | `JUSO_COORD_KEY` | — | 만료 없음(2026-12-09 다운님 화면 확인) | 운영 |
 
 juso 두 키(2026-11-16 다운님): 컨테이너 환경변수 · EF 비밀값 둘 다 있음(EF 비밀값은 같은 날 다운님이 대시보드 Edge Functions → Secrets에 등록). 「—」 = 포털 화면 옮김에 신청일이 없었다(어림으로 채우지 않는다). HUG 주의: 모집공고 때만 데이터가 나오고 마감되면 API에서 자동 삭제(HUG 표기).
+
+#### 비밀값(토큰·연결 문자열) — 어디에 있고 어느 표가 만료를 보나
+
+2026-12-30 이름만으로 맞댐(우편함 「1230 코드·운영 1」 일 2 · 값은 어디에도 적지 않는다). 나누는 기준: **API 활용신청** = 위 표와 `api-expiry.json` · **토큰·연결 문자열** = Vault 설명칸 `expires=`와 `zipfit_ops.secret_expiry_external`. 「빠짐」 줄을 DB 표에 넣는 것은 데이터 쓰기라 다운님 확인 뒤에 한다.
+
+| 이름 | 있는 곳 | 만료를 보는 표 | 만료 |
+|---|---|---|---|
+| `cron_secret_v2` · `gdrive_client_id` · `gdrive_client_secret` · `gdrive_refresh_token` · `zipfit_routine_fire_url` | Vault | Vault 설명칸 | 없음 |
+| `zipfit_routine_fire_token` | Vault | Vault 설명칸 | 모름(`unknown`) |
+| `github_actions_dispatch_token` | Vault | Vault 설명칸 | 2027-10-03 |
+| `SUPABASE_ACCESS_TOKEN` | Actions Secret(`zipfit`) | `secret_expiry_external` 「Supabase 관리 API 토큰」 | 2027-11-20 |
+| `NOTION_TOKEN` | Claude Code 환경 변수(Default) | `secret_expiry_external` | 없음 |
+| `NOTION_TOKEN` | Actions Secret(`zipfit` · `health-ops`) | **빠짐** | 없음(Notion 내부 통합 토큰) |
+| `SUPABASE_DB_URL` | Actions Secret(`zipfit-backup` · 덤프) | **빠짐** | 날짜 없음 — DB 비밀번호를 바꾸는 날 함께 바꾼다 |
+| 네트워크 비밀 「Supabase Management API」(`api.supabase.com`) | Claude Code 환경(Default) | **빠짐** | 미확인 — `SUPABASE_ACCESS_TOKEN`과 같은 토큰인지 다운님 확인 |
+| `LAW_OPEN_API_OC` | Claude Code 환경 변수(Default) | **빠짐** | 미확인(법령 OPEN API 신청) |
+
+#### 게시판 읽는 경로와 robots
+
+2026-12-30 잼(같은 우편함 일 4). 「판정」 = 우리 봇 이름(`ZipFitBot`)으로 읽은 규칙(`fetch-attachment/probe-pick.ts` `robotsAllows`). 자동으로 도는 게시판 단계(`collect-announcements`)는 `fetch-attachment`를 `robots_strict=1`로 불러 **막힌 경로를 읽지 않는다** — 결과 `board.robots_blocked`에 남고 열린 공고는 다운님 업로드 길이다.
+
+| 호스트 | 자동으로 읽는 경로 | 읽는 곳 | robots | 판정 |
+|---|---|---|---|---|
+| `www.bmc.busan.kr` | `/board/view.do` | `collect-announcements` 게시판 단계 | 서울 관측 2026-12-10~29 날마다 | 허용 |
+| `www.gbdc.co.kr` · `www.gndc.co.kr` | `/boardview/boardview.do` | 같음 | 규칙 없음(같은 관측 · 경북 robots.txt 404 · 경남은 HTML) | 허용 |
+| `www.gmcc.co.kr` | `/board.es` | 같음 | 2026-10-26 Googlebot에만 막음 · 지금은 연결이 끊겨 못 읽음(관측 20일 모두) | 미측정 — 연결 자체가 안 돼 읽히는 글 0 |
+| `www.i-sh.co.kr` | `/main/lay2/program/…/m_241/list.do` · `view.do` | `check-source-pages` · `collect-sh-announcements` | `/inno` · `/upload` · `/gcms/brd` 등 막음 | 허용 |
+| `housing.seoul.go.kr` | `/site/main/sh/publicLease/list` | 같음 | `Allow: /` | 허용 |
+| `apply.lh.or.kr` | `/lhapply/apply/wt/wrtanc/selectWrtancInfo.do` | `check-source-pages` · `collect-lh-images` · `collect-lh-promo` | `lhFile.do` 두 길 등 막음(첨부는 문지기 `lh_file_gate`) | 허용 |
+| `apply.gh.or.kr` | `/sb/sr/…` 목록·상세 | `collect-gh-announcements` | `Allow: /*` | 허용 |
+
+읽는 단계가 없는 호스트 가운데 막힌 것: 김제 `www.gimje.go.kr` `/board`(경로 일부) · 제주 · 안산 `www.ansanuc.net` · 세종(사이트 전체). 받기·파서를 열지 않았고 관측(`host_probe`)도 길을 부르지 않는다.
 
 ## 후보 — 쓸 시점이 정해진 것
 

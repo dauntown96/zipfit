@@ -64,6 +64,12 @@ export const robotsRulesFrom = (status: number | null, contentType: string | nul
   return parseRobots(body)
 }
 
+// 본 받기 길이 받기 전에 거절할 자리(2026-12-30 · 우편함 「1230 코드·운영 1」 일 4).
+//   'site' = 루트 「/」가 막힘(사이트 전체 · 언제나 거절) · 'path' = 그 경로만 막힘(strict 일 때만 거절 — 자동으로 도는 게시판 읽기 단계) · null = 받는다.
+//   규칙을 읽지 못한 것(null · 미측정)은 거절하지 않는다 — 종전 본 받기 길과 같다(판정은 응답 robots 칸에 남는다).
+export const robotsRefusal = (rules: Rule[] | null, path: string, strict: boolean): 'site' | 'path' | null =>
+  rules === null ? null : !robotsAllows(rules, '/') ? 'site' : strict && !robotsAllows(rules, path) ? 'path' : null
+
 // ── 실행 파일 거름 ─────────────────────────────
 export const EXEC_NAME_RE = /\.(exe|msi|dmg|bat|cmd|scr|pkg|apk)(?=$|[^a-z0-9])/i
 export const isExecName = (s: string | null | undefined): boolean => {
