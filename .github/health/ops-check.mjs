@@ -28,6 +28,7 @@ import { screenRunSql, judgeScreenRun } from './screen-run.mjs'
 import { INCOME_ROWS_SQL, judgeIncome } from './income-table.mjs'
 import { INCOME_PCT_SQL, judgeIncomePct } from './income-pct.mjs'
 import { PAGE_UNITS_SQL, judgePageUnits } from './page-units.mjs'
+import { corrSplitSql, judgeCorrSplit } from './corr-split.mjs'
 import { PRIVACY_MATCH_SQL, judgePrivacyMatch, v2StartOf } from './privacy-match.mjs'
 import { judgeWideFetch, SPOTS as WIDE_SPOTS } from './wide-fetch.mjs'
 import { judgeUnitUnknown, sidoAliasesOf } from './unit-sigungu.mjs'
@@ -2135,6 +2136,17 @@ try {
   else add('source_units_diff', 'LH 공고 페이지 「주택형 안내」 ↔ 세대 행(전용면적)', j.status, j.value, j.rule)
 } catch (e) {
   add('source_units_diff', 'LH 공고 페이지 「주택형 안내」 ↔ 세대 행(전용면적)', 'info', String(e).slice(0, 200), '칸이 없으면(적용 전) ℹ️')
+}
+
+// LH 정정본이 새 번호로 올라와 카드가 갈렸나(2026-12-30 · 우편함 「1230 코드·운영 5」 일 5) — 판정·SQL 은 corr-split.mjs 머리 주석. ⚠️ 경고만(안 멈춤 · HARD 밖 · 스스로 잇지 않음).
+//    칸 source_page_checks.page_curr_pan_id 가 없거나(적용 전) 아직 채운 회차가 없으면 ℹ️. SIMULATE=corr_split 이면 가짜 한 줄.
+try {
+  const [x] = await sqlRead(corrSplitSql())
+  if (process.env.SIMULATE === 'corr_split') x.j.rows.push({ id: 'SIMULATE_00001', curr: 'SIMULATE_00002', title: '시뮬레이션', k: 'split' })
+  const j = judgeCorrSplit(x.j)
+  add('source_corr_split', 'LH 정정본이 새 번호로 올라와 카드가 갈림', j.status, j.value, j.rule)
+} catch (e) {
+  add('source_corr_split', 'LH 정정본이 새 번호로 올라와 카드가 갈림', 'info', String(e).slice(0, 200), '칸이 없으면(적용 전) ℹ️')
 }
 
 // ㊺ 선순위 마감 공지 감지(2026-11-24 · 열여섯째 묶음 1) — collect-lh-notices 가 wave_cutoff_targets() 카드마다 「앞 창 끝 뒤 ~ 이 창 시작 전」 LH 공지를
