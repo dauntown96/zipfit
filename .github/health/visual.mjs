@@ -111,13 +111,15 @@ async function main () {
       await ctx.route(/\/rest\/v1\/usage_events(\?|$)/, r => r.fulfill({ status: 201, body: '' }))
       await ctx.route(/\/functions\/v1\/submit-feedback/, r => r.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"not_yet"}' }))
       await ctx.route(SUPA, async route => {
-        const req = route.request(), u = req.url()
+        const req = route.request()
+        // 🔵 2026-12-29 — 첫 화면의 열린 공고 먼저 받기(?or=)는 고정본에서 전량(표본 다섯)과 같은 항목으로 돌려준다 — 거름에 날짜가 들어 키가 날마다 바뀐다.
+        const u = req.url().includes(LIST_RPC) ? req.url().replace(/\?or=[^&]*$/, '') : req.url()
         if (/\/rest\/v1\/usage_events/.test(u)) return route.fulfill({ status: 201, body: '' })
         const k = keyOf(req.method(), u, req.postData())
         if (MODE === 'record') {
           let e = fixture.entries[k]
           if (!e) {
-            const res = await route.fetch({ timeout: 60000 })
+            const res = await route.fetch({ timeout: 60000, url: u })
             let body = await res.text()
             // 목록 함수는 표본 다섯 행만 남긴다 — 고정본이 작고, 화면에 다섯 장만 선다.
             if (u.includes(LIST_RPC) && res.status() >= 200 && res.status() < 300) {

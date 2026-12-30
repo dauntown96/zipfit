@@ -356,6 +356,24 @@ try {
       `${fetchLine(listFetch)} · ${domesticLine(ev.domestic)}${ev.probe && !ev.probe.error ? ` · DB 탐침 ${ev.probe.ms}ms(${Math.round(ev.probe.age_min)}분 전)` : ''}`,
       '기록만 — 점검 멈춤의 「경로 느림」 가름 근거(path-slow.mjs)')
   } catch (e) { add('list_path', '목록 받기 길 — 기록', 'info', '못 잼: ' + String(e).slice(0, 120), '기록만') }
+  // ⑩-1 열린 공고 먼저 받기(2026-12-29 · 우편함 「1229 표시층 6」 일 1) — 첫 화면은 ?or= 거름으로 받은 목록으로 그린다. 그 거름이 화면이 여는 카드를
+  //    빠뜨리면 사용자는 그 공고를 못 본다 — 전량을 받아(zfNeedAll) 열린 카드가 먼저 받은 목록에 다 들었는지 견준다. 아래 점검들은 마감까지 든 전량을 전제로 한다.
+  try {
+    const of = await withTimeout(page.evaluate(async sim => {
+      if (typeof zfNeedAll !== 'function') return null
+      await Promise.all([zfLoadPostNotices(), zfLoadRoutes()])
+      const idOf = n => String(n['announcement_id'] || ''), part = zfNoticePart, first = noticeData.map(idOf)
+      if (sim) first.splice(first.indexOf(idOf(zfOpenNotices(noticeData)[0])), 1)
+      const ok = await zfNeedAll(), had = new Set(first), open = zfOpenNotices(noticeData)
+      return { part, ok, first: first.length, all: noticeData.length, open: open.length, miss: open.map(idOf).filter(i => !had.has(i)) }
+    }, process.env.SIMULATE === 'open_first'), 60000, '전량 받기')
+    if (of) {
+      extra.open_first = of
+      add('open_first', '첫 화면 목록(열린 공고 먼저) ⊇ 열린 카드 전부', of.ok && !of.miss.length ? 'pass' : 'fail',
+        `먼저 받은 ${of.first} · 전량 ${of.all}${of.ok ? '' : ' ✗못 받음'} · 열린 카드 ${of.open} · 빠진 것 ${of.miss.length}${of.miss.length ? '(' + of.miss.slice(0, 5).join(', ') + ')' : ''}${of.part ? '' : ' · 처음부터 전량이었다'}`,
+        '전량에서 화면 술어(zfOpenNotices)로 연 카드가 먼저 받은 목록에 모두 있음 — 빠지면 index.html zfFirstRowsFilter 를 넓힌다')
+    }
+  } catch (e) { add('open_first', '첫 화면 목록(열린 공고 먼저) ⊇ 열린 카드 전부', 'fail', '못 잼: ' + String(e).slice(0, 160), '전량을 받아 견준다') }
   // 공고 탭으로
   await page.evaluate(() => { const b = [...document.querySelectorAll('nav button, [role=tab]')].find(b => b.offsetParent !== null && b.innerText.includes('공고')); b && b.click() })
   await page.waitForTimeout(3000)

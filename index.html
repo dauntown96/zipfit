@@ -3808,6 +3808,7 @@ function zfLoadPostNotices(){
     // 🔴 2026-10-01 — 추천 탭도 같은 경로로 다시 그린다(공고 탭과 같은 상태 · 사본 판정 없음). 매칭은 matchHouses 가 이 약속을 기다린 뒤 거른다.
     if(stateChanged) zfRerenderRecIfVisible();
     zfFillNoticeSlots();
+    zfFirstMissesOpen();
     return zfPostNotices;
   })();
   return zfPostNoticesPromise;
@@ -4366,6 +4367,7 @@ async function zfOpenNoticeByKey(key){
   goMain(2);
   const find = () => noticeData.find(n => zfDedupKey(n['공고명']) === key);
   let row = noticeLoaded ? find() : null;
+  if(!row && noticeLoaded && zfNoticePart && await zfNeedAll()) row = find();   // 마감된 LH 공고
   // 지역·유형 칩은 서버 인자라 noticeData 자체가 좁다 — 걷고 다시 받는다.
   if(!row && noticeLoaded && (activeNoticeRegion || activeNoticeType)){
     activeNoticeRegion = null; activeNoticeType = null;
@@ -4408,6 +4410,7 @@ function toggleNoticeFilter(){
   const panel = document.getElementById('noticeFilterPanel');
   const isNowHidden = panel.classList.toggle('hidden');
   updateFilterToggleBtn(isNowHidden);
+  if(!isNowHidden) zfNeedRegions('noticeRegionChips');
 }
 
 function updateFilterToggleBtn(forceHidden){
@@ -4465,8 +4468,8 @@ const ZF_LIST_RETRY_MS = 800;
 //    목록 응답은 1,087행(content-range 0-1086/1087)이라 한 요청으로 끝난다. ZF_LIST_PAGE 1000 은 그대로 둔다 — 2000 이 1000 의 배수라
 //    상한(2000행)에서 잘리면 「받은 수가 1000 의 배수」에 걸려 ?offset=2000 으로 이어 받는다(상한이 1000 의 배수가 아닌 값으로 바뀌면 이 값을 함께 본다).
 const ZF_LIST_PAGE = 1000, ZF_LIST_PAGE_MAX = 10;
-async function zfListRpc(body){
-  const go = (offset) => fetch(`${SUPABASE_URL}/rest/v1/rpc/get_announcements_deduped${offset ? '?offset=' + offset : ''}`,
+async function zfListRpc(body, filter){
+  const go = (offset) => fetch(`${SUPABASE_URL}/rest/v1/rpc/get_announcements_deduped${filter || offset ? '?' + [filter, offset ? 'offset=' + offset : ''].filter(Boolean).join('&') : ''}`,
       {method:'POST', headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'}, body});
   const page = async (offset) => {
     let res = null, netErr = null;
@@ -4513,6 +4516,135 @@ function zfFetchAllNoticeRows(){
   p.catch(() => { if(zfAllRowsP === p) zfAllRowsP = null; });
   return p;
 }
+// 🔵 2026-12-29(우편함 「1229 표시층 6」 일 1) — 첫 화면은 열린 공고로 먼저 그린다. 목록 전량 1,147행 중 마감이 천 행 넘어 응답이 255 KB(압축)인데,
+//    첫 화면이 쓰는 것은 열린 공고뿐이다. DB 함수는 그대로 두고 주소 거름(?or=)으로 「닫혔을 리 없는 행」만 받는다(139행 · 45 KB).
+//    🔴 이 거름은 화면 판정(isHiddenAsClosed)이 아니라 그보다 **넓은** 그물이다 — 상태가 「…마감」이 아니거나 · 마감일이 비었거나 · 마감일이 어제 이후거나 ·
+//    접수기간 확인 대상이면 받는다. 열림·마감은 종전처럼 화면이 가른다. 같은 게시물 공고문 때문에 열리는 카드는 zfFirstMissesOpen 이 따로 본다.
+//    마감 공고가 필요한 자리(마감 포함 · 상태 칩 「마감」 · 0건 안내 · 지역 칩 목록 · 주소로 연 마감 공고 · 같은 게시물 링크)는 zfNeedAll 이 전량을 받는다.
+//    저장한 공고 · 인사이트 · 매칭은 종전대로 스스로 전량을 받는다. 전량을 첫 그림 뒤에 늘 받지는 않는다 — 받을 때마다 DB 함수가 통째로 한 번 더 돈다.
+let zfFirstRowsP = null, zfFirstRowsAt = 0, zfFirstRows = null;
+let zfNoticePart = false;   // noticeData 가 열린 공고 먼저 받은 것인가
+let zfAllPart = false;      // 전량을 아직 한 번도 못 받았나(지역·유형 칩 목록이 덜 찼나)
+function zfFirstRowsFilter(){
+  const y = new Date(Date.now() + 9*3600e3 - 864e5).toISOString().slice(0, 10);
+  return 'or=' + encodeURIComponent(`(status.is.null,status.not.like.*마감,apply_end.is.null,apply_end.gte.${y},apply_period_check.is.true)`);
+}
+function zfFetchFirstRows(){
+  if(zfAllRowsP && Date.now() - zfAllRowsAt < ZF_ALL_ROWS_TTL) return zfAllRowsP;   // 전량이 이미 있으면 그것
+  if(zfFirstRowsP && Date.now() - zfFirstRowsAt < ZF_ALL_ROWS_TTL) return zfFirstRowsP;
+  zfFirstRowsAt = Date.now();
+  const p = zfListRpc('{}', zfFirstRowsFilter())
+    .catch(e => { if(/^HTTP 4/.test(String(e && e.message))) return null; throw e; })   // 거름을 서버가 못 읽으면 종전 전량으로
+    .then(rows => {
+      if(!Array.isArray(rows) || !rows.length) return zfFetchAllNoticeRows();   // 0행이면 「0건」이라 하지 않고 전량으로 다시 본다
+      zfFirstRows = rows;
+      return rows;
+    });
+  zfFirstRowsP = p;
+  p.catch(() => { if(zfFirstRowsP === p) zfFirstRowsP = null; });
+  return p;
+}
+// 전량을 받아 목록 재료를 채운다 → 됐으면 true · 못 받았으면 false(화면은 부른 쪽이 정한다). 이미 있으면 요청 0.
+//    열린 공고는 먼저 받은 행 객체를 그대로 둔다 — 그려 둔 목록(noticeFiltered)·펼친 카드가 같은 행을 가리킨다.
+let zfNeedAllP = null;
+function zfNeedAll(){
+  if(!zfAllPart && !zfNoticePart) return Promise.resolve(true);
+  if(zfNeedAllP) return zfNeedAllP;
+  const p = zfFetchAllNoticeRows().then(rows => { zfAdoptAll(rows); return true; })
+    .catch(e => { console.warn('ZipFit 마감 공고까지 받기 실패:', e); return false; })
+    .then(ok => { zfNeedAllP = null; return ok; });
+  zfNeedAllP = p;
+  return p;
+}
+function zfAdoptAll(rows){
+  if(!zfNoticePart && !zfAllPart) return;
+  const keep = noticeLoadedAt, idOf = n => String(n['announcement_id'] || '');
+  const had = new Map((zfNoticeAll || []).concat(noticeData || []).map(n => [idOf(n), n]));
+  const all = zfMapNoticeRows(rows).map(n => had.get(idOf(n)) || n);
+  noticeLoadedAt = keep;
+  zfNoticeAll = all;
+  if(zf3Rows) zf3Rows = all;   // 머리의 「마감 포함 n건」이 이것을 센다
+  if(zfNoticePart){ noticeData = all; zfNoticePart = false; }
+  if(!zfAllPart) return;
+  zfAllPart = false;
+  const f = zfFilterOptionsOf(rows), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const newR = !same(f.regions, noticeFilterOptions.regions), newT = !same(f.types, noticeFilterOptions.types);
+  noticeFilterOptions = f;
+  if(newR || newT){
+    const a = document.activeElement, w = a && a.closest && a.closest('#noticeRegionChips,#noticeTypeChips'), v = w && a.dataset.value;
+    buildNoticeFilterChips();
+    refreshChipSel('noticeRegionChips', activeNoticeRegion);
+    refreshChipSel('noticeTypeChips', activeNoticeType);
+    refreshChipSel('noticeStatusChips', activeNoticeStatus);
+    refreshChipSel('noticeTargetChips', activeNoticeTarget);
+    refreshChipSel('noticeOrgChips', activeNoticeOrg);
+    if(w){ const c = [...w.children].find(x => x.dataset.value === v); if(c) c.focus({ preventScroll: true }); }
+    if(newT && noticeLoaded && typeof zf3RenderNoticeHead === 'function') zf3RenderNoticeHead(zf3ListRows);
+    zfRegionSuggest();
+  }
+  zfSetAllRegions(rows);
+  buildChipOptions();
+  [['regionChips', selectedRegions], ['typeChips', selectedTypes], ['settingsRegionChips', settingsRegions], ['settingsTypeChips', settingsTypes]].forEach(([w, st]) => renderChipState(w, st));
+}
+function zfFilterOptionsOf(rows){
+  // region_top은 RPC에서 이미 정규화된 값
+  return { regions: [...new Set(rows.map(r => r.region_top).filter(v => v && v !== ZF_NATIONWIDE))].sort(),
+    types: [...new Set(rows.map(r => classifyNoticeType(r.housing_type||'', r.title||'')))].sort(),
+    statuses: [...NOTICE_STATE_CHIPS] };
+}
+// 지역 칩이 보이는 자리(필터 시트 · 매칭 단계 · 설정) — 열린 공고만으로는 지역이 덜 나온다. 전량을 받는 동안 「불러오는 중」을 칩 아래에 둔다.
+function zfNeedRegions(wrapId){
+  if(!zfAllPart) return;
+  const wrap = document.getElementById(wrapId);
+  if(!wrap || !wrap.offsetParent) return;   // 안 보이면(로그인 전 설정 · 닫힌 시트) 받지 않는다
+  let el = wrap.nextElementSibling;
+  if(!el || !el.classList.contains('zf-part-note')){
+    el = document.createElement('p'); el.className = 'zf-part-note'; el.setAttribute('role', 'status');
+    el.style.cssText = 'margin:6px 0 0;font-size:var(--t-xs);color:var(--ink-2)';
+    wrap.after(el);
+  }
+  el.textContent = '⏳ 불러오는 중...';
+  zfNeedAll().then(ok => {
+    if(ok){ el.remove(); return; }
+    el.innerHTML = `⚠️ 공고 데이터를 불러오지 못했어요 <button type="button" class="btn btn-sec btn-sm" onclick="zfNeedRegions('${wrapId}')">다시 시도</button>`;
+  });
+}
+// 지금 조건이 마감 공고를 보여 주는가 — 숨기기를 껐거나 상태 칩이 「마감」.
+function zfWantsClosed(){
+  return activeNoticeStatus === '마감' || !(document.getElementById('hideClosedChk')?.checked ?? true);
+}
+// 목록 자리를 「불러오는 중」으로 두고 전량을 받은 뒤 다시 거른다. 못 받으면 0건이라 하지 않고 종전 오류 상자(다시 시도)를 둔다.
+let zfNoticeWait = 0;
+function zfWaitAllThenRender(keepPage){
+  const seq = ++zfNoticeWait;
+  const statusEl = document.getElementById('notice-status'), listEl = document.getElementById('notice-list');
+  statusEl.className = 'rbox warn';
+  statusEl.innerHTML = '<p class="rtitle">⏳ 불러오는 중...</p>';
+  if(listEl) listEl.innerHTML = '';
+  if(typeof zf3Skeleton === 'function') zf3Skeleton();
+  const sn = document.querySelector('[data-zf3-sheetcount]');
+  if(sn) sn.textContent = '찾는 중...';
+  zfNeedAll().then(ok => {
+    if(seq !== zfNoticeWait || noticeLoading) return;   // 그사이 조건이 바뀌었거나 칩 재질의가 도는 중 — 그쪽이 그린다
+    if(ok){ applyNoticeFiltersAndRender(keepPage); return; }
+    zfNoticeLoadErr();
+  });
+}
+function zfNoticeLoadErr(){
+  const statusEl = document.getElementById('notice-status'), l = document.getElementById('notice-list');
+  if(l && l.querySelector('.zf3-skel')) l.innerHTML = '';
+  const sn = document.querySelector('[data-zf3-sheetcount]');
+  if(sn) sn.textContent = '';
+  statusEl.className = 'rbox err';
+  statusEl.innerHTML = '<p class="rtitle">⚠️ 공고 데이터를 불러오지 못했어요</p><p class="rdesc">잠시 후 다시 시도해주세요.</p><button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="zfRetryNoticeData()">다시 시도</button>';
+}
+// 먼저 받은 목록에 없는 LH 행이 붙은 공고문 때문에 열려 있는가(LH 행은 지났는데 같은 게시물 공고문이 아직 접수) — 있으면 전량을 받아 다시 거른다.
+function zfFirstMissesOpen(){
+  if(!zfNoticePart || !noticeLoaded || !zfPostNotices.loaded) return;
+  const ids = new Set((noticeData || []).map(n => String(n['announcement_id'] || '')));
+  const miss = [...zfPostNotices.byLhId].some(([id, pn]) => !ids.has(id) && (pn.linked || []).some(nt => zfWindowStateOne(nt.row, null) !== 'closed'));
+  if(miss) zfNeedAll().then(ok => { if(ok){ applyNoticeFiltersAndRender(noticePage); zfRerenderRecIfVisible(); } });
+}
 
 // ── 필터 칩 목록: 첫 로드 시 region_top·status_normalized 사용 (중복 없음) ──
 async function initNoticeFilters(){
@@ -4525,27 +4657,31 @@ async function initNoticeFilters(){
   noticeInit  = true;
   noticeError = false;
   try{
-    const rows = await zfFetchAllNoticeRows();
+    let rows = await zfFetchFirstRows();
+    // 주소(?n=)가 가리키는 공고가 먼저 받은 목록에 없으면(마감·정정 전 id) 첫 그림부터 전량으로 — 열린 목록을 보였다가 건너뛰지 않는다.
+    if(rows === zfFirstRows){
+      let want = ''; try{ want = new URLSearchParams(location.search).get('n') || ''; }catch(e){}
+      if(want && !rows.some(r => String(r.announcement_id || '') === want)) rows = await zfFetchAllNoticeRows().catch(() => rows);
+    }
     if(!zfBooted) await zfBootReady;   // 🔴 2026-11-12 — 그리기는 뒤 <script> 가 다 읽힌 뒤(zfBootReady 주석)
-    // region_top, status_normalized는 RPC에서 이미 정규화된 값
-    const regions  = [...new Set(rows.map(r => r.region_top).filter(v => v && v !== ZF_NATIONWIDE))].sort();
-    const types    = [...new Set(rows.map(r => classifyNoticeType(r.housing_type||'', r.title||'')))].sort();
+    zfNoticePart = zfAllPart = rows === zfFirstRows;
     // 🔴 상태 칩은 데이터에서 뽑지 않는다(2026-09-16) — 날짜 판정 네 상태로 고정이다.
     //    종전에는 `status_normalized`의 distinct(업스트림 문자열)였고 `p_status`로 서버가 걸렀다.
     //    `is_revised` 기반 '정정공고' 옵션도 같은 이유로 걷었다 — 정정 여부는 접수 가능 여부가 아니고
     //    카드 배지·「정정공고 우선」 정렬이 그 정보를 그대로 갖고 있다.
-    const statuses = [...NOTICE_STATE_CHIPS];
-    noticeFilterOptions = { regions, types, statuses };
+    noticeFilterOptions = zfFilterOptionsOf(rows);
     buildNoticeFilterChips();
     noticeLoaded = true;
-    // 🔴 여기서 받은 rows 가 loadNoticeData() 가 받을 것과 **같은 것**이다(양쪽 다 인자 없이 전량).
-    //    그래서 다시 묻지 않고 그대로 쓴다 — 부팅 RPC 가 2회에서 1회로 준다(2026-09-16).
+    // 🔴 여기서 받은 rows 를 그대로 쓴다 — 부팅 RPC 가 2회에서 1회로 준다(2026-09-16).
+    //    2026-12-29부터는 열린 공고 먼저 받은 것(zfNoticePart)이고, 마감이 필요하면 zfNeedAll 이 채운다.
     //    ⚠️ 지역·유형 칩은 RPC 인자로 나가므로 그 칩이 바뀌면 종전대로 loadNoticeData() 가 다시 묻는다.
     noticeData = zfMapNoticeRows(rows);
-    zfNoticeAll = noticeData;   // 첫 로드 = 칩 없는 전량
+    zfNoticeAll = noticeData;   // 첫 로드 = 칩 없는 목록
     noticeError = false;
     applyNoticeFiltersAndRender();
     updateFilterToggleBtn();
+    zfFirstMissesOpen();
+    ['noticeRegionChips', 'regionChips', 'settingsRegionChips'].forEach(zfNeedRegions);   // 받기 전에 이미 펼쳐 둔 자리
   }catch(e){
     noticeError = true;
     console.error('ZipFit 필터 초기화 실패:', e);
@@ -5449,6 +5585,8 @@ function applyNoticeFiltersAndRender(keepPage){
     zfLoadTierTags().then(() => applyNoticeFiltersAndRender(keepPage));
     return;
   }
+  zfNoticeWait++;
+  if(zfNoticePart && zfWantsClosed()){ zfWaitAllThenRender(keepPage); return; }
   const hideClosed = document.getElementById('hideClosedChk')?.checked;
   // status 칩을 직접 고른 경우엔 칩이 우선이라 마감 숨기기가 개입하지 않는다.
   const closedHidden = !!hideClosed && !activeNoticeStatus;
@@ -5461,6 +5599,7 @@ function applyNoticeFiltersAndRender(keepPage){
   // 🔵 2026-11-19(디자인 2차 2단계 2) — ★ 희망 조건 칩(로그인 · 희망 조건이 있을 때만) — 판정은 종전 zf3Mine(전광판 ★와 같은 규칙) 그대로.
   if(typeof zf3MineFilter === 'function') filtered = zf3MineFilter(filtered);
   if(typeof zf3PlaceFilter === 'function') filtered = zf3PlaceFilter(filtered);
+  if(!filtered.length && zfNoticePart){ zfWaitAllThenRender(keepPage); return; }   // 0건이라 하기 전에 마감까지 센다(「마감 포함 n건」 안내)
 
   const sortVal = document.getElementById('noticeSortSel')?.value || 'date-desc';
   const nullLast = zfNullLast;   // 🔵 사본을 두지 않는다 — 빈 값 처리가 한 곳이다
@@ -5712,6 +5851,8 @@ async function loadNoticeData(keepPage){
     if(seq !== zfNoticeSeq) return;   // 늦게 온 앞 요청 — 버린다(뒤 요청이 그린다)
     // 마감 숨기기는 status 칩 미선택 시 클라이언트에서 최종 처리
     noticeData = zfMapNoticeRows(rows);
+    zfNoticePart = false;
+    if(body === '{}') zfAdoptAll(rows);
     if(body === '{}' && !activeNoticeType) zfNoticeAll = noticeData;   // 칩을 다 걷은 전량일 때만(칩 결과는 담지 않는다)
     noticeData = zfTypeChipFilter(noticeData, activeNoticeType);
 
@@ -7766,15 +7907,15 @@ let allRegions=[]; // Supabase에서 로드한 전국 지역 목록
 let settingsRegions=new Set();
 let settingsTypes=new Set();
 
+function zfSetAllRegions(rows){ allRegions = zfFilterOptionsOf(rows).regions; }
 async function loadRegionsFromSupabase(){
   try{
     {
-      const rows=await zfFetchAllNoticeRows();
+      const rows=await zfFetchFirstRows();   // 열린 공고 먼저 — 나머지 지역은 칩이 보일 때 zfNeedRegions 가 채운다
       // 🔴 RPC가 이미 정규화한 region_top을 그대로 쓴다(2026-09-11). 종전에는 같은 rows에서
       // region을 다시 파싱해 칩을 만들었고, 그 결과가 메인 필터 칩(region_top 기준)과 838행 중
       // 83행에서 어긋났다 — 「서울」과 「서울특별시」가 따로 뜨고 「전라남도」가 통합 전 이름으로 남았다.
-      const seen=new Set(rows.map(r=>r.region_top).filter(v=>v && v!==ZF_NATIONWIDE));
-      allRegions=[...seen].sort();
+      if(rows !== zfFirstRows || !allRegions.length) zfSetAllRegions(rows);
     }
   }catch(e){
     console.warn('지역 목록 로드 실패:',e);
@@ -8062,7 +8203,7 @@ function goMain(n){
     zfLog('page_view', Object.assign({tab: ZF_TAB_NAME[n]||String(n), nav: nav}, (nav==='load' && zfV2On()) ? zfLoadBuckets() : {}));
   }
   zfNavTab(n);
-  if(n===1) renderPersonalizedRecommendations();
+  if(n===1){ renderPersonalizedRecommendations(); zfNeedRegions('regionChips'); }
   if(n===2 && !noticeLoaded) initNoticeFilters();
   // 🔵 보던 쪽을 들려 보낸다 — 재질의가 3쪽을 1쪽으로 되돌리던 것을 막는다(2026-09-16).
   else if(n===2 && (Date.now() - noticeLoadedAt) >= NOTICE_REFETCH_MS) loadNoticeData(noticePage);
@@ -8071,7 +8212,7 @@ function goMain(n){
   else if(n===2 && typeof zf3On === 'function' && zf3On() && !!document.querySelector('#zf3NoticeHead [data-act="mine"]') !== !!zf3Prefs()) zf3RenderNoticeHead(zf3ListRows);
   if(n===3) loadInsightData();
   if(n===4) zfRenderSavedTab();
-  if(n===5) renderSettingsGate();
+  if(n===5){ renderSettingsGate(); zfNeedRegions('settingsRegionChips'); }
 }
 
 // ===== 🔵 2026-10-21 뒤로가기 안 2(우편함 「표시층 — S1 묶음 2」 ② · 백로그 「휴대폰 뒤로가기가 사이트를 떠난다」 D8 · 설계 「S1 다섯」 6) =====
@@ -8520,7 +8661,7 @@ function renderInsight(rows, wrap, statsRows){
 
 async function updateBannerFromDB(){
   try{
-    const rows=await zfFetchAllNoticeRows();
+    const rows=await zfFetchFirstRows();
     if(!rows||!rows.length) return;
     // 배너에 올릴 1건. status가 아니라 접수기간 날짜로 고른다 — 지금 넣을 수 있는 공고를 앞세운다.
     const active=rows.find(r=>isAcceptingNow(r))||rows[0];
@@ -8549,6 +8690,7 @@ function goStep(n){
       s.className='step'+(i===n?' active':i<n?' done':'');
     });
     // 🔵 2026-12-14 — 찾기 단추를 숨겼으므로 결과 없이 매칭 단계로 오면 지금 조건으로 한 번 찾는다
+    if(n===2) zfNeedRegions('regionChips');
     if(n===2){ const mr=document.getElementById('match-result'); if(mr && mr.classList.contains('hidden')) zfMatchSoon(); }
     return;
   }
@@ -9410,7 +9552,7 @@ async function zfFillOpenTypeCounts(host){
     if(useR) b.dataset.zfOpenRegion = rg; else delete b.dataset.zfOpenRegion; b.hidden = false; });
 }
 // 공고 탭으로 가서 그 유형 칩 하나만 — 다른 칩·검색을 걷고 「신청할 수 없는 공고 숨기기」를 켠다(위 수와 같은 모수).
-function zfDiagRegion(){ const rs = [...(typeof selectedRegions !== 'undefined' ? selectedRegions : [])].filter(Boolean); return rs.length === 1 && (!allRegions.length || allRegions.includes(rs[0])) ? rs[0] : ''; }   // 지역 칩에 없는 옛 이름은 종전대로
+function zfDiagRegion(){ const rs = [...(typeof selectedRegions !== 'undefined' ? selectedRegions : [])].filter(Boolean); return rs.length === 1 && (!allRegions.length || zfAllPart || allRegions.includes(rs[0])) ? rs[0] : ''; }   // 지역 칩에 없는 옛 이름은 종전대로
 async function zfGoTypeChip(t, rg){
   goMain(2);
   for(let i = 0; i < 60 && !noticeLoaded; i++) await new Promise(r => setTimeout(r, 100));
@@ -10188,7 +10330,8 @@ async function matchHouses(){
   r.classList.remove('hidden');
   r.innerHTML = '<div class="rbox warn"><p class="rtitle">⏳ 조건에 맞는 공고를 찾는 중...</p></div>';
   try {
-    const got = await zfMatchCollect(() => seq !== zfMatchSeq);
+    // 🔵 2026-12-29 — 지역 칩이 방금 받은 전량을 함께 쓴다(60초 공유 · 같은 요청 두 번 0 · 행은 사본 — 매칭이 행을 고친다)
+    const got = await zfMatchCollect(() => seq !== zfMatchSeq, async () => (await zfFetchAllNoticeRows()).map(x => ({ ...x })));
     if(!got) return;
     matchNoTypeFilter = got.noType;
     lastTargetOut = got.out;
@@ -12746,6 +12889,7 @@ function zfRegionSuggest(){
   const q = (document.getElementById('noticeSearchInput')?.value || '').replace(/\s+/g, '');
   const rs = (noticeFilterOptions && noticeFilterOptions.regions) || [];
   const hit = q.length < 2 ? [] : rs.filter(r => r && r !== activeNoticeRegion && (q === r || q.startsWith(r) || r.startsWith(q))).slice(0, 3);
+  if(!hit.length && q.length >= 2 && zfAllPart) zfNeedAll();   // 열린 공고가 없는 지역(대구 등)도 제안한다 — 오면 zfAdoptAll 이 이 줄을 다시 그린다
   box.hidden = !hit.length;
   box.innerHTML = hit.length ? '지역으로 거르기: ' + hit.map(r => `<button type="button" class="zf-rsug-b" data-region="${zfAttr(r)}">${escapeHtml(r)}</button>`).join(' ') : '';
   box.querySelectorAll('button[data-region]').forEach(b => { b.onclick = () => {
@@ -16604,6 +16748,7 @@ function zfShowSettingsBody(){
   const alertGate=document.getElementById('zfAlertEmailGate');
   if(alertGate) alertGate.classList.add('hidden');
   document.getElementById('settingsBody').classList.remove('hidden');
+  zfNeedRegions('settingsRegionChips');   // 설정 탭이 보일 때만 받는다
   const c=currentUser||{};
   // 🔴 이 줄은 **로그인 수단**을 말한다(2026-09-18). 종전에는 (alert_email || email) 을 썼는데,
   //    카카오 계정은 로그인 이메일이 없어 **알림 이메일이 계정 이름 자리에 떴다** — 다운님이
@@ -17395,15 +17540,15 @@ function zf3DayTo(str){
   const d = parseNoticeDate(str || '');
   return d ? Math.round((startOfLocalDay(d) - startOfLocalDay(zfNowLocal())) / 864e5) : null;
 }
-// 전량(인자 없는 목록 RPC · 60초 공유)을 화면 행으로 — 공고 탭의 지역·유형 칩은 서버 인자라 noticeData 가 좁을 수 있다(원칙 26: 매핑을 거친 행).
+// 첫 목록(열린 공고 먼저 · 전광판은 열린 공고만 쓴다)을 화면 행으로 — 공고 탭의 지역·유형 칩은 서버 인자라 noticeData 가 좁을 수 있다(원칙 26: 매핑을 거친 행).
 let zf3Rows = null, zf3RowsP = null;
 function zf3LoadRows(){
   if(zf3RowsP) return zf3RowsP;
-  zf3RowsP = Promise.all([zfFetchAllNoticeRows(), Promise.resolve(zfLoadPostNotices()).catch(() => null), zfLoadRoutes()]).then(([rows]) => {
+  zf3RowsP = Promise.all([zfFetchFirstRows(), Promise.resolve(zfLoadPostNotices()).catch(() => null), zfLoadRoutes()]).then(([rows]) => {
     const keep = noticeLoadedAt;
     const mapped = zfMapNoticeRows(rows);
     noticeLoadedAt = keep;   // 목록의 「기준 시각」은 공고 탭이 받은 때 그대로
-    zf3Rows = mapped;
+    zf3Rows = zfNoticeAll && rows === zfFirstRows && noticeLoaded && !zfAllPart ? zfNoticeAll : mapped;   // 그사이 전량이 왔으면 전량
     return mapped;
   });
   zf3RowsP.catch(() => { zf3RowsP = null; });
@@ -17652,6 +17797,7 @@ async function zf3GoCard(aid){
   for(let i = 0; i < 60 && !noticeLoaded; i++) await new Promise(r => setTimeout(r, 100));
   const find = () => noticeData.find(n => String(n['announcement_id'] || '') === String(aid));
   let row = noticeLoaded ? find() : null;
+  if(!row && noticeLoaded && zfNoticePart && await zfNeedAll()) row = find();   // 마감된 공고(2026-12-29)
   if(!row && noticeLoaded && (activeNoticeRegion || activeNoticeType)){
     activeNoticeRegion = null; activeNoticeType = null;
     refreshChipSel('noticeRegionChips', null);
@@ -17695,6 +17841,7 @@ async function zf3GoCard(aid){
     goMain(2);
     for(let i = 0; i < 150 && !noticeLoaded; i++) await new Promise(r => setTimeout(r, 100));
     let el = await zf3GoCard(id);
+    if(!el && noticeLoaded && zfNoticePart){ zfNoticeLoadErr(); return; }   // 마감 공고까지 못 받았다 — 없는 공고라 하지 않고 주소도 그대로 둔다(새로고침하면 다시 연다)
     // 🔵 2026-11-24(우편함 「표시층 — 판 G」 덧 ① · 💡 4228aaa7e1558195abb6) — 목록에 없는 id 면 묶음(get_announcement_group_ids)에서 목록에 있는 대표를 찾아 연다 —
     //    정정 뒤 원공고 id 로 된 옛 공유 링크(…21098 → 대표 …21131)가 첫 화면으로 떨어졌다. 목록에 없을 때만 요청 1(그 밖 0).
     if(!el && noticeLoaded && !noticeData.some(n => String(n['announcement_id'] || '') === id)){
