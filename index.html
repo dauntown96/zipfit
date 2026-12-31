@@ -423,7 +423,7 @@ body.theme-dark .extras-missing-note{color:#d8c48a;background:#2a2721;border-col
 .zf-load-fail{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .zf-load-fail .btn,[data-zf-blk-hu] .btn{margin:0;flex:none}
 [data-zf-blk-hu] .btn{margin-left:8px}
-.blk-empty,.blk-round-note{font-size:calc(12px*var(--fs,1));color:#999;margin:6px 0;padding:8px 10px;background:#f4f4f2;border-radius:var(--r-s)}
+.blk-empty,.blk-round-note{font-size:calc(12px*var(--fs,1));color:var(--ink-3,#5A616B);margin:6px 0;padding:8px 10px;background:#f4f4f2;border-radius:var(--r-s)}
 /* 페이저 — 360px 한 줄에 들어가야 하므로 버튼을 최소로 줄인다. 새 색을 만들지 않고 기존 회색 토큰만 쓴다. */
 .pg-range{font-size:calc(12px*var(--fs,1));color:#888;margin:0 0 8px;text-align:right}
 .pg-bar{display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:nowrap;margin:14px 0 4px}
@@ -610,7 +610,7 @@ details[open]>.hb-s>.hb-n::after{content:' ▴'}
    🔴 이름이 아주 길어도 한 줄로 밀어 가로 스크롤을 만들지 않는다: min-width:0 + 말줄임.
       flex-grow 는 1 로 둔다 — 0 으로 두면 justify-content:space-between 이 이름을 오른쪽으로 민다. */
 .hu-ug-name{font-weight:700;color:#333;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hu-ug-meta{color:#888;font-size:var(--t-xs);white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hu-ug-meta{color:var(--ink-3,#5A616B);font-size:var(--t-xs);white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .hu-ug-range{flex:1 0 100%;font-size:var(--t-xs);color:var(--ink-2,#555);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .hu-ug[open]>summary .hu-ug-range{display:none}
 .hu-ug-list{display:flex;flex-direction:column;gap:8px;padding:8px}
@@ -9167,7 +9167,7 @@ async function diagnose(){
 
   // 🔵 2026-12-14(실사용 7회차 · 다운님 12-11 11:32) — 필수 셋 = 나이 · 혼인 · 가구원 수. 빠지면 진단하지 않고 그 칸으로 데려간다(zfDiagNeed).
   //    규칙은 질문별 확인 함수 zfDiagStepNeed 한 곳 — 노선 「다음 질문」도 같은 함수를 부른다(2026-12-16).
-  for(let st = 0; st < ZF_DIAG_NEED_STEPS; st++){ const nd = zfDiagStepNeed(st); if(nd) return zfDiagNeed(r, nd[0], nd[1]); }
+  for(let st = 0; st < ZF_DIAG_NEED_STEPS; st++){ const nd = zfDiagStepNeed(st); if(nd){ zfMatchLock(); return zfDiagNeed(r, nd[0], nd[1]); } }   // 🔵 2026-12-31(우편함 「1231 표시층 6」 1) — 멈춘 진단은 옛 답의 매칭 목록을 남기지 않는다(주택 소유자와 같은 잠금)
   if(owned==='yes'){zfMatchLock();r.innerHTML='<div class="rbox err"><p class="rtitle">❌ 신청 불가 — 주택 소유자</p><p class="rdesc">세대구성원 전원이 무주택이어야 신청 가능합니다. 주택 처분 후 무주택 기간을 확인해주세요.</p></div>';return;}
 
   // 🔴 소득 문구는 판정이 끝난 뒤 자산·자동차 문구와 같은 방식으로 만든다(아래 incomeMsg).
@@ -9186,6 +9186,7 @@ async function diagnose(){
   // 기준액 표가 없거나 1~8인이 다 차지 않은 경우도 같다(loadUrbanIncome/loadMedianIncome이 null을 준다).
   // 🔴 한쪽 표만 없을 때 그 밑값을 쓰는 행만 빼는 식으로 조용히 줄이지 않는다 — 둘 다 있어야 판정한다.
   if(!criteria || !urban || !median){
+    zfMatchLock();   // 🔵 2026-12-31(우편함 「1231 표시층 6」 1) — 기준을 못 불러와 멈출 때도 같다
     r.innerHTML=`<div class="rbox warn"><p class="rtitle">⚠ 기준을 불러오지 못했어요</p><p class="rdesc">자격 기준 정보를 가져오지 못해 진단을 진행할 수 없어요.<br>잘못된 결과를 보여드리지 않으려고 판정을 멈췄습니다. 네트워크를 확인하고 다시 시도해주세요.</p><button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="diagnose()">다시 시도</button></div>`;
     return;
   }

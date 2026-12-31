@@ -2,7 +2,7 @@
 // 🔴 읽기만 한다. 두 git ref 를 각각 임시 worktree 로 떠서 로컬 서버로 열고, 보이는 글자 요소마다 실제 대비(글자색 ↔ 겹친 배경색 합성)를 계산해
 //    「가지에서 새로 생긴 미달(4.5:1 · 큰 글자 3:1)」만 센다. axe 가 「미완」으로 남기는 꼴(pseudo · 겹침)도 계산된 색으로 직접 잰다.
 //    배경은 요소 · 그 요소의 ::before/::after(절대 위치 · 배경 있음) · 조상 순으로 겹쳐 셈한다(배경 그림·그림자는 보지 않는다).
-//    상태: 390 공고 탭 · 390 펼친 카드(첫 보이는 카드) · 1280 공고 탭 — 각각 밝음 · 어두움(setTheme('dark', true) — a11y.mjs 와 같은 꼴).
+//    상태: 390 공고 탭 · 390 펼친 카드(첫 보이는 카드) · 1280 공고 탭 · 390 진단 뒤 맞춤 목록 · 390 맞춤 상세 · 390 공고 상세 안쪽 탭(탭마다 재서 합침) — 각각 밝음 · 어두움(setTheme('dark', true) — a11y.mjs 와 같은 꼴).
 //    목록 RPC 는 scripts/render-list-stub.mjs 의 운영 anon 응답 캐시(원칙 26) · 이용 기록 송신은 받아 끝낸다 · 서비스 워커 막음.
 // 쓰는 법:
 //   node scripts/contrast-compare.mjs --head origin/<가지>            # 기준 origin/main
@@ -42,7 +42,27 @@ const STATES = [
     await p.waitForTimeout(5000)
   }],
   ['notices-1280', 1280, async p => { await p.evaluate(() => goMain(2)); await p.waitForTimeout(3500) }],
+  // 🔵 2026-12-31(우편함 「1231 표시층 6」 2) — 진단 뒤 맞춤 목록 · 맞춤 상세 · 공고 상세 안쪽 탭. 맞춤 상세는 여기 없어 밝은 화면 미달 둘(.blk-empty · .hu-ug-meta)이 안 잡혔다.
+  ['match-390', 390, async p => { await toMatch(p) }],
+  ['match-detail-390', 390, async p => { await toMatch(p); await openFirst(p, '#match-result') }],   // 맞춤 카드 상세에는 안쪽 탭이 없다
+  ['detail-tabs-390', 390, async p => { await p.evaluate(() => goMain(2)); await p.waitForTimeout(3500); await openFirst(p, '#main2'); await p.waitForSelector('.zft-tabs:visible', { timeout: 20000 }) }, true],
 ]
+// 가상의 조건(1인 · 35세 · 월 250만 · 자산 2억 · 무주택)으로 진단하고 매칭 단계까지 간다
+async function toMatch(p) {
+  await p.evaluate(async () => {
+    goMain(1); goStep(1)
+    const st = (i, v) => { const e = document.getElementById(i); if (!e) return; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })) }
+    document.getElementById('birthYear').value = String(new Date().getFullYear() - 35)
+    zfHomeFill('marital', 'zfHome', zfHomeFromOld('single')); st('children', '0'); st('members', '1'); st('income', '250'); st('assets', '20000'); st('owned', 'no')
+    await diagnose(); goStep(2)
+  })
+  await p.waitForFunction(() => document.querySelector('#match-result .hcard, #match-result .zf3-card'), null, { timeout: 30000 })
+  await p.waitForTimeout(2000)
+}
+async function openFirst(p, root) {
+  await p.locator(`${root} .hcard:visible, ${root} .zf3-card:visible`).first().click({ position: { x: 120, y: 30 } })
+  await p.waitForTimeout(5000)
+}
 
 // 페이지 안에서: 보이는 글자 요소(직접 글자 마디가 있는 요소)마다 대비
 const MEASURE = () => {
@@ -114,7 +134,7 @@ async function measureRef(browser, ref) {
   const url = `http://127.0.0.1:${srv.address().port}/?contrast=${Date.now()}`
   const res = {}
   try {
-    for (const [name, width, prep] of STATES) for (const dark of [false, true]) {
+    for (const [name, width, prep, tabs] of STATES) for (const dark of [false, true]) {
       const ctx = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul', colorScheme: dark ? 'dark' : 'light' })
       const page = await ctx.newPage()
       const key = `${name}${dark ? '-dark' : ''}`
@@ -127,6 +147,14 @@ async function measureRef(browser, ref) {
         const settled = await settle(page)
         res[key] = await page.evaluate(MEASURE)
         if (!settled) res[key]._unsettled = true
+        // 상세 안쪽 탭을 차례로 눌러 잰 것을 한 상태로 합친다(첫 탭은 위에서 쟀다)
+        if (tabs) for (const k of await page.locator('.zft-tabs:visible').first().locator('button').evaluateAll(bs => bs.map(b => b.dataset.k))) {
+          const btn = page.locator(`.zft-tabs:visible button[data-k="${k}"]`).first()
+          if (!(await btn.isVisible())) continue
+          await btn.click(); const ok = await settle(page)
+          for (const [q, v] of Object.entries(await page.evaluate(MEASURE))) if (!res[key][q]) res[key][q] = v
+          if (!ok) res[key]._unsettled = true
+        }
       } catch (e) { res[key] = { _err: String(e).slice(0, 160) } } finally { await ctx.close() }
     }
   } finally {
@@ -147,6 +175,7 @@ for (const st of Object.keys(head)) {
   const nk = o => Object.keys(o).filter(k => k !== '_unsettled').length
   report.states[st] = { base: b._err ? b._err : nk(b), head: h._err ? h._err : nk(h) }
   if (h._err || b._err) continue
+  report.states[st].kinds = { base: b, head: h }   // 이미 있던 미달도 남긴다(고친 자리 전후를 본다)
   for (const [k, v] of Object.entries(h)) if (k !== '_unsettled' && !b[k]) report.new.push({ state: st, kind: k, ...v })
   if (b._unsettled || h._unsettled) report.states[st].unsettled = [b._unsettled && 'base', h._unsettled && 'head'].filter(Boolean)
 }
