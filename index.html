@@ -180,7 +180,7 @@ html[data-ui="d3"] body.theme-dark .chip-group > .chip:not(.sel){background:var(
 /* 범위 입력 */
 .range-row{display:flex;align-items:center;gap:8px}
 .range-row input{flex:1}
-.range-sep{font-size:calc(13px*var(--fs,1));color:#999;flex-shrink:0}
+.range-sep{font-size:calc(13px*var(--fs,1));color:var(--ink-3,#5F5F57);flex-shrink:0}   /* 2026-12-31 — #999(2.85:1) 은퇴 */
 /* 정렬 탭 */
 .sort-row{display:flex;gap:6px;margin-bottom:0.75rem;flex-wrap:wrap}
 .sort-btn{padding:6px 12px;font-size:calc(12px*var(--fs,1));border-radius:var(--r-s);border:1px solid #ddd;background:#fff;color:#555;cursor:pointer;white-space:nowrap}
@@ -368,7 +368,7 @@ body.theme-dark .zf-route-line{background:var(--surface-2,#23262C);color:var(--i
 body.theme-dark .elig-fold>summary{color:var(--ink-2)}
 .elig-subrow{display:flex;justify-content:space-between;gap:8px;padding:2px 0 2px 10px;border-left:2px solid #e8e8e0;font-size:var(--t-xs)}
 .elig-subrow>*{min-width:0;overflow-wrap:anywhere}   /* 🔵 2026-10-07(표시층 긴급 6·7) — 중첩 자격 줄(자동차가액 → 1인 … 금액)이 390px 상자 밖으로 밀렸다 · 첫 칸만으로는 14→12, 모든 칸 14→4 */
-.elig-subrow span:first-child{color:#777}
+.elig-subrow span:first-child{color:var(--ink-3,#5F5F57)}   /* 2026-12-31 — #777(4.14:1) 은퇴 */
 body.theme-dark .elig-key{color:#e8e8e8}
 body.theme-dark .elig-subrow{border-left-color:#3a3d47}
 body.theme-dark .elig-subrow span:first-child{color:#9aa0aa}
@@ -431,7 +431,7 @@ body.theme-dark .extras-missing-note{color:#d8c48a;background:#2a2721;border-col
 .pg-btn[aria-current="page"]{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:700}
 .pg-btn:disabled{color:#ccc;cursor:default}
 .pg-gap{min-width:14px;text-align:center;font-size:calc(12px*var(--fs,1));color:#bbb;flex:0 0 auto}
-.hu-label{color:#999;margin-right:4px}
+.hu-label{color:var(--ink-3,#5F5F57);margin-right:4px}   /* 2026-12-31 — #999(2.85:1) 은퇴 · 보조 글자 토큰 */
 .hu-note-wrap{margin-top:8px;padding-top:8px;border-top:1px dashed #e0e0d8}
 .hu-note-item{margin:4px 0}
 /* 🔴 A-4(2026-09-21): 조각을 눈에 보이게 나눈다. 종전에는 조각이 전부 알약이라
@@ -483,7 +483,7 @@ body.theme-dark .zf-rdiff ins{background:#4a3d00;color:#fff;box-shadow:inset 0 -
 .zf-rdiff .zf-rd-kind{display:inline-block;font-size:calc(11px*var(--fs,1));font-weight:600;color:var(--ink-2,#3d424a);border:1px solid var(--line-2,#c6c9cf);border-radius:999px;padding:0 6px;margin-right:4px}
 .zf-rdiff .zf-rd-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .zf-rdiff .zf-rd-chip{font-size:calc(12px*var(--fs,1));color:var(--ink-2,#3d424a);background:var(--surface-2,#eeece6);border-radius:999px;padding:3px 9px}
-.hu-past-title{font-size:calc(12px*var(--fs,1));font-weight:600;color:#777;cursor:pointer}
+.hu-past-title{font-size:calc(12px*var(--fs,1));font-weight:600;color:var(--ink-3,#5F5F57);cursor:pointer}
 /* 🔵 2026-11-11(우편함 「표시층 — 커트라인 칸 셋」) — 계산 값 꼬리 · 추이는 넓으면 열, 좁으면(390 · 1280 상세 패널 480px) 주택형 줄 아래 둘째 줄 */
 .zf-cut-calc{color:var(--ink-3,#5A616B);font-size:calc(12px*var(--fs,1))}
 .zf-cut-detail{container-type:inline-size}
@@ -494,7 +494,7 @@ body.theme-dark .zf-rdiff ins{background:#4a3d00;color:#fff;box-shadow:inset 0 -
 @container (min-width:600px){.zf-cut-trc-note{display:block}}
 .hu-past-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .hu-past-list .hu-row{background:#fafaf6}
-.policy-round-head{font-size:calc(12px*var(--fs,1));font-weight:600;color:#777;margin:10px 0 6px}
+.policy-round-head{font-size:calc(12px*var(--fs,1));font-weight:600;color:var(--ink-3,#5F5F57);margin:10px 0 6px}
 .hu-past-only{padding:2px 9px;font-size:var(--t-xs);cursor:default;display:inline-block;margin-left:6px;background:#f0efe9;color:#777;border-color:#ddd}
 /* 🔵 2026-11-02 — 2주차 화면 판 ②③④: 자격 머리 칩 · 정책 칸 위 원문 근거 줄(접힘 밖 · 경고 / 안내 두 꼴) */
 .zf-rent-line{font-size:var(--t-xs);color:#4f6b62;margin:-2px 0 6px;padding:0 2px;line-height:1.5}
@@ -5057,6 +5057,7 @@ function zfRefreshCovers(){
     const h = zfPlacesLineInner(zfPlacesArgs.get(aid), zfUnitPlacesFor(aid));
     if(el.innerHTML !== h) el.innerHTML = h;
   });
+  if(zf3Rows) zf3PaintBoard(zf3Rows);   // 2026-12-31 — 전광판 짧은 지명도 세대 주소를 본다(zf3Place) · 글이 같으면 다시 그리지 않는다(zf3Key)
 }
 // ===== 카드 유형 표지 =====
 // 🔵 2026-09-30 코드 회차(카드 첫 줄) — 주소 줄 유형은 **표준 유형**으로 적는다.
@@ -18237,7 +18238,8 @@ function zf3ShortName(n){
 }
 function zf3Place(n){
   const sg = String(n['sigungu_nm'] || '').trim();
-  const many = zfComplexCount(n) > 1 || (Array.isArray(n.region_names) && n.region_names.length > 1);
+  const many = zfComplexCount(n) > 1 || (Array.isArray(n.region_names) && n.region_names.length > 1)
+    || zfPlaceNames(zfMergeUnitPlaces(n.region_names, zfUnitPlacesFor(n['announcement_id']))).length > 1;   // 2026-12-31 — 세대 주소의 시·군·구까지(상세 「주택이 있는 지역」과 같은 재료 · 군포·안산 …21260)
   if(sg) return sg.split(' ').pop() + (many ? ' 외' : '');
   const sd = String(n['sido_nm'] || n['지역대분류'] || '').replace(/특별자치시|특별자치도|특별시|광역시|통합특별시/, '').replace(/^(충청|전라|경상)(남|북)도$/, (m, a, b) => a[0] + b).replace(/도$/, '');
   return sd ? sd + (many ? ' 외' : '') : '';
