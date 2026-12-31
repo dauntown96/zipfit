@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
-import { withLive, takeTurn, gate } from './live-check.mjs'
+import { withLive, takeTurn, gate, cardOpened, tidy } from './live-check.mjs'
 
 const SELF = fileURLToPath(new URL('./live-check.mjs', import.meta.url))
 const runs = (...s) => async () => ({ workflow_runs: s.map((status, i) => ({ id: i + 1, event: 'push', status })) })
@@ -60,4 +60,20 @@ test('보는 도중 화면 점검이 시작되면 다음 것을 열지 않고 �
   assert.deepEqual(done, ['1'])
   assert.equal(b.on, 0)
   await (await takeTurn({ port: p, waitS: 0 }))()
+})
+test('열림 판정 — 카드 id 꼴이 공고 id 와 달라도 · 대표로 옮겨 열려도 참 · 접힘 · 없는 공고는 거짓', () => {
+  const at = (n, cards) => {
+    globalThis.location = { search: n ? '?n=' + n : '' }
+    globalThis.document = { querySelectorAll: () => cards.map(c => ({ dataset: { announcementId: c.id, cardId: 'k' + c.id } })), getElementById: k => ({ style: { display: cards.find(c => 'k' + c.id === k).open ? 'block' : 'none' } }) }
+  }
+  try {
+    at('SH_1', [{ id: 'SH_1', open: true }]); assert.equal(cardOpened('SH_1'), true)
+    at('SH_1', [{ id: 'SH_1', open: false }]); assert.equal(cardOpened('SH_1'), false)
+    at('R', [{ id: 'R', open: true }]); assert.equal(cardOpened('OLD'), true)
+    at('X', [{ id: 'A', open: true }]); assert.equal(cardOpened('X'), false)
+    at('', [{ id: 'A', open: true }]); assert.equal(cardOpened('X'), false)
+  } finally { delete globalThis.location; delete globalThis.document }
+})
+test('오류 글에 주소의 물음표 뒤(좌표)가 남지 않는다', () => {
+  assert.equal(tidy("Access to 'https://a.kr/b.json?x=1.5&y=2.5' from origin 'https://c.kr' blocked"), "Access to 'https://a.kr/b.json?…' from origin 'https://c.kr' blocked")
 })

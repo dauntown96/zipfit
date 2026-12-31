@@ -70,6 +70,20 @@ async function chromiumOf() {
   try { return (await import('playwright')).chromium } catch { return (await import('node:module')).createRequire(import.meta.url)('playwright').chromium }
 }
 
+// 오류 글에서 주소의 물음표 뒤를 지운다 — 카카오 요청 주소에 좌표가 실린다(좌표는 로그에 남기지 않는다). 자르기보다 먼저 한다.
+export const tidy = x => String(x).replace(/(https?:\/\/[^\s'"?]+)\?[^\s'"]*/g, '$1?…').slice(0, 160)
+
+// 그 공고의 카드가 펼쳐졌나(화면 안에서 돈다). 카드 id 는 공고 id 를 바꿔 만든 것이라(SH_… 는 글자가 다르다) data-announcement-id 로 찾는다.
+// 묶음 구성원 id 로 열면 화면이 대표 카드를 펴고 주소의 ?n= 을 대표로 고친다 — 그래서 지금 주소의 id 도 받는다. 없는 id 면 화면이 ?n= 을 걷으므로 거짓이다.
+export function cardOpened(id) {
+  const now = new URLSearchParams(location.search).get('n')
+  return !!now && [...document.querySelectorAll('[data-announcement-id][data-card-id]')].some(el => {
+    if (el.dataset.announcementId !== id && el.dataset.announcementId !== now) return false
+    const det = document.getElementById(el.dataset.cardId)
+    return !!det && det.style.display === 'block'
+  })
+}
+
 export async function withLive(fn, { site = 'https://kkokzip.com/', width = 390, dark = false, waitS = 600, get = ghJson, port = PORT, launch } = {}) {
   const release = await takeTurn({ waitS, port })
   let browser
@@ -81,8 +95,8 @@ export async function withLive(fn, { site = 'https://kkokzip.com/', width = 390,
     await ctx.route(WRITE_FN, r => r.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"live_check_blocked"}' }))
     const page = await ctx.newPage()
     const seen = { errors: [], http_5xx: [] }
-    page.on('pageerror', e => seen.errors.push(String(e).slice(0, 160)))
-    page.on('console', m => { if (m.type() === 'error') seen.errors.push(m.text().slice(0, 160)) })
+    page.on('pageerror', e => seen.errors.push(tidy(e)))
+    page.on('console', m => { if (m.type() === 'error') seen.errors.push(tidy(m.text())) })
     page.on('response', r => { if (r.status() >= 500) seen.http_5xx.push(`${r.status()} ${new URL(r.url()).pathname}`) })
     let opens = 0
     // 공고 하나(또는 첫 화면)를 열고 그동안의 오류를 돌려준다.
@@ -93,7 +107,7 @@ export async function withLive(fn, { site = 'https://kkokzip.com/', width = 390,
       if (id) u.searchParams.set('n', id)
       await page.goto(u.href, { waitUntil: 'domcontentloaded', timeout: 90000 })
       let opened = await page.waitForFunction(() => typeof noticeData !== 'undefined' && noticeData.length > 0, null, { timeout: 60000 }).then(() => true, () => false)
-      if (opened && id) opened = await page.waitForFunction(i => !!document.querySelector(`[id^="map-"][id*="${i}"]`), id, { timeout: 60000 }).then(() => true, () => false)
+      if (opened && id) opened = await page.waitForFunction(cardOpened, id, { timeout: 60000 }).then(() => true, () => false)
       await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {})
       return { id: id || null, opened, errors: [...seen.errors], http_5xx: [...seen.http_5xx] }
     }
@@ -111,7 +125,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]
     if (k === '--dark') o.dark = true
-    else if (k === '--id') { const v = need(++i); if (!/^[\w-]+$/.test(v)) { console.error('--id 는 공고 id 하나다'); process.exit(2) } o.ids.push(v) }
+    else if (k === '--id') { const v = need(++i); if (!/^[\w가-힣.-]+$/.test(v)) { console.error('--id 는 공고 id 하나다'); process.exit(2) } o.ids.push(v) }
     else if (k === '--shot') o.shot = resolve(need(++i))
     else if (k === '--width' || k === '--wait') { const v = Number(need(++i)); if (!(v >= 0)) { console.error(`${k} 는 수다`); process.exit(2) } o[k.slice(2)] = v }
     else { console.error(`모르는 인자 ${k}`); process.exit(2) }
