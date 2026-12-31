@@ -10419,6 +10419,33 @@ let zfMatchSeq = 0;
 // 🔵 2026-12-22(우편함 「1222 표시층 — 진단에 맞는 유형이 0인 사람에게 …」) — 매칭 목록 만들기(거름 · 관문)를 그리기에서 떼었다. 진단 결과의 완화 공고 안내(zfFillReliefNote)가
 //    같은 함수로 센다 — 판정 사본을 두지 않는다. 전역은 바꾸지 않고 { rows, out, noType }를 돌려준다 · 더 새 요청이 있으면(stale) null · 받기에 실패하면 던진다.
 //    getAll — 인자 없는 목록을 받는 길(안내는 함께 쓰는 전량 약속을 탄다).
+// 🔵 2026-12-31(우편함 「1231 표시층 8」 2) — 소득과 총자산을 모두 배제한 공고(군산 상시모집 …20453 · 삼척도계·정선신동 …20581 꼴). 진단은 「기본기준」 행으로 유형을 가르므로
+//    그 유형 한도를 넘은 사람에게서 이런 공고까지 말없이 빠졌다. 유형으로 빠진 공고의 자격 행만 받아(공고마다 한 번) 본다.
+//    🔴 자격 행이 「모두」 배제일 때만이다 — 영구임대처럼 생계급여수급자 행 하나만 배제인 공고를 남기면 소득·자산이 넘는 누구에게나 나온다.
+//    못 받으면 빈 목록 = 종전 판정(유형에서 빠진 그대로) · 다음 매칭에서 다시 받는다.
+const zfNoMoneyRows = new Map();   // 공고 id → 자격 행(소득·총자산을 모두 배제한 공고만 · 아니면 null)
+async function zfLoadNoMoneyRows(ids){
+  const need = [...new Set(ids.map(String))].filter(id => !zfNoMoneyRows.has(id));
+  if(!need.length) return;
+  try{
+    const rows = await zfGetAll(`eligibility_criteria?select=announcement_id,income_limit_exempt,asset_limit_exempt,car_limit,car_limit_birth1,car_limit_birth2,gk:verification_requirements->공급대상&${idFilterFor(need)}`, { order: 'id' });
+    const by = new Map();
+    rows.forEach(c => { const a = String(c.announcement_id); by.set(a, (by.get(a) || []).concat(c)); });
+    need.forEach(id => {
+      const g = by.get(id) || [];
+      zfNoMoneyRows.set(id, g.length && g.every(c => c.income_limit_exempt === true && c.asset_limit_exempt === true) ? g : null);
+    });
+  }catch(e){ console.warn('소득·자산 배제 공고를 못 가림:', e); }
+}
+// 자동차는 그 공고의 기준 그대로 — 대상이 「아님」이 아닌 행 가운데 하나라도 자동차 기준 안이면(기준 칸이 비었으면 안 봄) 남긴다.
+function zfNoMoneyCarOk(id, f, m){
+  const g = zfNoMoneyRows.get(String(id));
+  return !!g && g.some(c => {
+    if(c.gk && zfTargetRowState(c.gk, f) === 'no') return false;
+    const L = zfLimitsFor(c, m.birthTierApplied, m.dualApplied, m.members || 1, {});
+    return !(m.car > 0) || L.carLim == null || m.car <= L.carLim;
+  });
+}
 async function zfMatchCollect(stale, getAll){
   const regions = [...selectedRegions];
   const activeTypes = [...selectedTypes].filter(t => t !== '전체');
@@ -10471,14 +10498,16 @@ async function zfMatchCollect(stale, getAll){
     //    행복주택을 뺀다. 순위별 소득(소득_순위별)이 있는 행복주택 카드는 유형으로 빠져도 후보로 들고 가서, 아래 관문이 ✓ + 완화 순위를 낸 카드만 남긴다.
     //    🔴 진단 유형·칩에는 넣지 않는다 — 칩은 저장 조건(saveUserProfile types)으로 나가고, 완화 아닌 행복주택까지 함께 나온다.
     //    사용자가 진단 유형 칩을 끄면 고른 칩만 따른다(칩을 더한 것은 그대로).
-    const reliefOnly = new Set();
+    const reliefOnly = new Set(), noMoneyOnly = new Set();   // noMoneyOnly — 2026-12-31 소득·총자산을 모두 배제한 공고(zfLoadNoMoneyRows)
     const diagPick = eligibleTypes.length > 0 && (activeTypes.length === 0 || eligibleTypes.every(t => activeTypes.includes(t)));
     const isRelief = r => (zfSubType(r.housing_type || '') || r.housing_type || '').includes('행복주택')
       && (zfTargetMoneyOf.get(zfTargetRowsFor(r.announcement_id, r.title)) || []).some(c => c.verification_requirements && c.verification_requirements['소득_순위별']);
     const keepTypes = activeTypes.length > 0 ? activeTypes : eligibleTypes;
     if(keepTypes.length > 0) {
       const keep = typeKeep(keepTypes);
-      rows = rows.filter(r => keep(r) || (diagPick && isRelief(r) && !!reliefOnly.add(r)));
+      const kept = new Set(rows.filter(r => keep(r)));
+      if(diagPick){ await zfLoadNoMoneyRows(rows.filter(r => !kept.has(r)).map(r => r.announcement_id)); if(stale()) return null; }
+      rows = rows.filter(r => kept.has(r) || (diagPick && ((isRelief(r) && !!reliefOnly.add(r)) || (zfNoMoneyRows.get(String(r.announcement_id)) && !!noMoneyOnly.add(r)))));
     }
 
     // 🔴 분석 여부(2026-09-23 B19) — 정렬이 「분석된 공고 먼저」를 쓰려면 행마다 알아야 한다.
@@ -10520,6 +10549,7 @@ async function zfMatchCollect(stale, getAll){
     const out = [];
     rows = rows.filter(r => {
       const v = zfTargetIncomeGate(zfTargetVerdictFor(r.announcement_id, tf, r.title), r.announcement_id, r.title, tf, tm, tTables);
+      if(noMoneyOnly.has(r) && ((v && v.state === 'no') || !zfNoMoneyCarOk(r.announcement_id, tf, tm))) return false;   // 유형으로 빠진 채로 둔다(👥 상자에도 넣지 않음)
       if(reliefOnly.has(r) && !(v && v.state === 'ok' && v.reliefRank)) return false;   // 🔵 2026-12-22 — 완화 순위 ✓ 가 아니면 종전처럼 유형에서 빠진 것(👥 상자에도 넣지 않음)
       r._zfTarget = v;
       // 🔴 2026-12-01(판 X 2) — 진단 기준이 없는 유형(_zfTypeCheck · 전세임대 …19551 · …19546)에 「대상 조건에 맞아요」를 함께 세우지 않는다 —
