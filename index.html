@@ -312,7 +312,15 @@ body.theme-dark .pol-xref-btn{background:#1f2229;border-color:#3a3e48;color:var(
 .zf-site-chip.on{background:#3D5A99;color:#fff;border-color:#3D5A99}
 body.theme-dark .zf-site-pick-label{color:var(--ink-3,#9aa0aa)}
 body.theme-dark .zf-site-chip{background:#26324a;color:#c3d2f2;border-color:#34425f}
-body.theme-dark .zf-site-chip.on{background:#5b78b8;color:#fff}
+body.theme-dark .zf-site-chip.on{background:var(--ink,#ECEDEF);color:var(--paper,#16171B);border-color:var(--ink,#ECEDEF)}
+/* 🔵 2026-12-31(우편함 「1231 표시층 2」 일 3) — 어두운 화면에서 글자 대비 4.5 아래이던 자리(단지 칩은 바로 위 줄). 밝은 화면 값은 그대로 두고 어두운 화면만 토큰으로. */
+body.theme-dark .alert-signup-box{background:var(--surface,#1C1E23);border-color:var(--line,#3B3F47)}
+body.theme-dark .alert-signup-box>p:first-child{color:var(--ink,#ECEDEF)!important}   /* 글자색이 인라인이라 !important */
+body.theme-dark .alert-signup-box>label{color:var(--ink-2,#C5C9D0)!important}
+body.theme-dark :is(.blk-empty,.blk-round-note){background:var(--surface-2,#23262C);color:var(--ink-3,#9EA4AD)}
+body.theme-dark :is(.hu-sqm,.hu-ug-meta){color:var(--ink-3,#9EA4AD)}
+body.theme-dark .poi-tab:not(.active){background:var(--paper,#16171B);border-color:var(--line,#3B3F47);color:var(--ink-2,#C5C9D0)}
+body.theme-dark #main4 .checklist .cicon.creq{color:var(--ink-3,#9EA4AD)}
 /* 🔵 2026-10-02 — 검색어 강조(공고 탭 검색 · 정책 안내 검색). 글자 모양은 그대로 두고 바탕만 칠한다 */
 mark.zf-hl{background:#FFE27A;color:inherit;font-weight:700;padding:0;border-radius:var(--r-s)}
 body.theme-dark mark.zf-hl{background:#7A5F00;color:#fff}
@@ -8146,6 +8154,16 @@ function zfMatchReset(){
   if(r){ r.classList.add('hidden'); r.innerHTML = ''; }
   zfMatchSoon();
 }
+// 🔵 2026-12-31(우편함 「1231 표시층 2」 일 2) — 「신청 불가 — 주택 소유자」로 끝난 진단은 매칭으로 이어지지 않는다. 옛 답의 목록을 비우고 ② 단계를 처음 상태(진단 전)로 잠근다
+//    (비우기만 하면 ②로 갈 때 옛 유형으로 다시 찾는다). 다시 「아니오」로 진단하면 diagnose 가 푼다.
+function zfMatchLock(){
+  const p2 = document.getElementById('panel2'), s2 = document.getElementById('s2');
+  if(p2 && !p2.classList.contains('hidden')) goStep(1);   // 매칭 단계가 열려 있었으면 진단 결과로
+  clearTimeout(zfMatchSoonT);
+  zfMatchReset();
+  lastFiltered = []; lastTargetOut = [];
+  if(s2){ s2.style.pointerEvents = 'none'; s2.title = '자격 진단을 먼저 완료해주세요'; }
+}
 ['minDeposit', 'maxDeposit'].forEach(id => { const el = document.getElementById(id); if(el) el.addEventListener('input', zfMatchSoon); });
 function renderChipState(wrapId,selSet){
   const wrap=document.getElementById(wrapId);
@@ -9150,7 +9168,7 @@ async function diagnose(){
   // 🔵 2026-12-14(실사용 7회차 · 다운님 12-11 11:32) — 필수 셋 = 나이 · 혼인 · 가구원 수. 빠지면 진단하지 않고 그 칸으로 데려간다(zfDiagNeed).
   //    규칙은 질문별 확인 함수 zfDiagStepNeed 한 곳 — 노선 「다음 질문」도 같은 함수를 부른다(2026-12-16).
   for(let st = 0; st < ZF_DIAG_NEED_STEPS; st++){ const nd = zfDiagStepNeed(st); if(nd) return zfDiagNeed(r, nd[0], nd[1]); }
-  if(owned==='yes'){r.innerHTML='<div class="rbox err"><p class="rtitle">❌ 신청 불가 — 주택 소유자</p><p class="rdesc">세대구성원 전원이 무주택이어야 신청 가능합니다. 주택 처분 후 무주택 기간을 확인해주세요.</p></div>';return;}
+  if(owned==='yes'){zfMatchLock();r.innerHTML='<div class="rbox err"><p class="rtitle">❌ 신청 불가 — 주택 소유자</p><p class="rdesc">세대구성원 전원이 무주택이어야 신청 가능합니다. 주택 처분 후 무주택 기간을 확인해주세요.</p></div>';return;}
 
   // 🔴 소득 문구는 판정이 끝난 뒤 자산·자동차 문구와 같은 방식으로 만든다(아래 incomeMsg).
   // 2026-09-11 이전에는 여기서 상수 두 개로 문구를 먼저 만들고, 그 문구 문자열에서 맞벌이 여부를
@@ -9989,8 +10007,18 @@ function zfTargetSplitWords(s){
 const zfTargetWordKey = w => String(w || '').replace(/\((?:【?완화조건】?|자격완화)[^)]*\)/g, '').replace(/\s+/g, '');
 function zfTargetDedupWords(list){
   const ks = list.map(zfTargetWordKey);
-  return list.filter((w, i) => ks.indexOf(ks[i]) === i && !ks.some((k, j) => j !== i && k.includes('또는' + ks[i])));
+  const once = list.filter((w, i) => ks.indexOf(ks[i]) === i && !ks.some((k, j) => j !== i && k.includes('또는' + ks[i])));
+  // 🔵 2026-12-31(우편함 「1231 표시층 2」 일 1 ①) — 같은 조건인데 글자만 다른 낱말도 한 번만(광명소하 — 「6세 이하의 자녀(태아를 포함)를 둔 사람」이 네 꼴 · 「혼인을 계획 중인 사람」이 두 꼴).
+  //    남기는 글자는 원문 그대로다 — 「태아」를 말하는 꼴이 있으면 그 꼴(넓은 쪽), 없으면 먼저 나온 꼴. 「한부모인 자」처럼 사람을 더 좁히는 말은 다른 조건이라 그대로 둔다.
+  const cs = once.map(zfTargetCondKey);
+  return once.filter((w, i) => {
+    const same = once.filter((x, j) => cs[j] === cs[i]);
+    return (same.find(x => /태아/.test(x)) || same[0]) === w;
+  });
 }
+// 견주기용 꼴 — 태아 포함 괄호 · 끝의 「중 어느 하나」 · 「만 N세」의 만 · 「둔 사람/둔 자/있는 사람」 차이만 지운다(화면에는 쓰지 않는다).
+const zfTargetCondKey = w => zfTargetWordKey(w).replace(/[(（]태아[를을]?포함[)）]/g, '').replace(/중어느하나$/, '').replace(/만(?=\d+세)/g, '')
+  .replace(/이하의자녀/g, '이하자녀').replace(/자녀(?:를둔|가있는)(?:사람|자)$/, '자녀를둔사람');
 // 🔵 2026-10-16(같은 요청서 B2 · N15) — 새 조건 키(혼인 · 계층_중_하나 · 가구원수_최대)가 입력을 몰라(가구원 수 칸을 안 건드림 · 계층 칸을 안 고름 · 예비신혼 혼인)
 //    「확인 필요」가 된 갈래는 그 조건도 이유에 낸다 — 종전에는 확인필요 글자만 나와 `SH_311349`가 「은평구에 거주」만 들고 1인가구 조건이 빠졌다.
 //    판정은 그대로(zfTargetBranchState · zfTargetCondState) · 글자는 키 값 그대로(우리 말로 짓지 않는다 — 가구원수만 「1인 가구」·「가구원 N명 이하」).
@@ -10026,8 +10054,10 @@ function zfTargetVerdict(rows, f){
   if(!Array.isArray(rows) || !rows.length) return null;
   if(rows.some(g => !g || typeof g !== 'object' || Array.isArray(g))) return null;
   const st = rows.map(g => zfTargetRowState(g, f));
+  //    🔵 2026-12-31(「1231 표시층 2」 일 1 ①) — 행마다 이름을 골라 「신혼부부 등」과 「신혼부부」가 함께 서면 넓은 「신혼부부 등」 하나만.
   const names = s => [...new Set(rows.filter((g, i) => st[i] === s || s === '*')
-    .flatMap(g => (g['갈래'] || []).map(b => b && b['대상'] ? zfTargetShowName(b['대상'], g) : '').filter(Boolean)))];
+    .flatMap(g => (g['갈래'] || []).map(b => b && b['대상'] ? zfTargetShowName(b['대상'], g) : '').filter(Boolean)))]
+    .filter((n, i, a) => n !== '신혼부부' || !a.includes('신혼부부 등'));
   const quotes = [...new Set(rows.map(g => g['원문']).filter(Boolean))];
   if(st.every(s => s === 'no')) return { state: 'no', names: names('*'), quotes };
   if(st.includes('ok')) return { state: 'ok', names: names('ok'), quotes };
@@ -10184,6 +10214,7 @@ function zfTargetVerdictFor(annId, f, title){
 //    저장 조건(추천 탭 · src 'profile')은 ✓ 배지가 없어 순위를 보일 자리가 없다 — 종전 판정 그대로 둔다.
 //    m = zfDiagMoneyInputs() · tables = { 도시근로자, 기준중위소득 } 표(null 이면 계산 불가).
 function zfTargetIncomeGate(v, annId, title, f, m, tables){
+  if(v && v.state === 'check') return zfTargetCheckAssetGate(v, annId, title, f, m);
   if(!v || v.state !== 'ok') return v;
   // 🔴 2026-11-25(판 J 9) — 금회 한정 순위 공고는 「맞아요」로 두지 않는다(거주지·순위를 묻지 않음) · 그 행을 못 불러왔으면 모든 「맞아요」를 닫힌 쪽(확인 필요)으로.
   if(zfRankOnlyFailed) return Object.assign({}, v, { state: 'check', rankOnly: { failed: true } });
@@ -10214,11 +10245,31 @@ function zfTargetIncomeGate(v, annId, title, f, m, tables){
 //    🔴 출산 가산: 진단 「'23.3.28 이후 출산 = 예」(birthTierApplied > 0)인데 그 행의 출산 숫자 칸이 비어 있고 행에 출산 가산 문장(vr)이 있으면
 //    기본 기준을 넘어도 「출산 가산 금액을 몰라 못 잼」(why 'birth')으로 내린다(오산세교2 …20896 꼴 · 원문 밖 숫자 0). 문장은 zfTargetBirthVr(따로 받음).
 function zfTargetAssetGate(v, okRows, m){
+  if(!v || v.state !== 'ok') return v;
+  const fails = zfTargetAssetFails(okRows, m);
+  return fails ? Object.assign({}, v, { state: 'check', asset: Object.assign(fails[0], { src: (m && m.src) || 'diag' }) }) : v;
+}
+// 🔵 2026-12-31(우편함 「1231 표시층 2」 일 1 ②) — 대상이 「확인 필요」인 카드도, 아직 「아님」이 아닌 행의 자산·자동차 기준을 **모두** 넘으면 그 사실을 함께 말한다
+//    (광명소하 — 65세 미만 장애인 · 총자산 4억이 일반 안내만 받던 자리). 판정은 「확인 필요」 그대로이고 안내 글자만 더한다.
+//    기준 칸이 빈 행·배제 행이 하나라도 남으면 말하지 않는다. 한도는 남은 행 가운데 가장 높은 값(그 값을 넘었으면 모두 넘은 것).
+function zfTargetCheckAssetGate(v, annId, title, f, m){
+  const gk = zfTargetRowsFor(annId, title), money = gk && zfTargetMoneyOf.get(gk);
+  if(!gk || !money) return v;
+  const idx = gk.map((g, i) => zfTargetRowState(g, f) === 'no' ? -1 : i).filter(i => i >= 0);
+  if(idx.some(i => !money[i])) return v;
+  const fails = zfTargetAssetFails(idx.map(i => money[i]), m);
+  if(!fails) return v;
+  const car = fails.filter(x => x.kind === 'car');   // 자산은 지난 행이 있으면 「자산을 넘어요」가 아니다 — 그 행을 막은 자동차를 말한다
+  const top = (car.length ? car : fails).reduce((a, b) => b.lim > a.lim ? b : a);
+  return Object.assign({}, v, { asset: Object.assign(top, { open: true, src: (m && m.src) || 'diag' }) });
+}
+// 행마다 넘은 축 하나씩 — 기준 안(또는 기준 없음)인 행이 하나라도 있으면 null.
+function zfTargetAssetFails(rows, m){
   const A = (m && m.assets > 0) ? m.assets : 0, C = (m && m.car > 0) ? m.car : 0;
-  if(!v || v.state !== 'ok' || (!A && !C) || !okRows.length) return v;
+  if((!A && !C) || !rows.length) return null;
   const tier = (m && m.birthTierApplied) || 0;
-  let fail = null;
-  for(const c of okRows){
+  const fails = [];
+  for(const c of rows){
     const L = zfLimitsFor(c, tier, m.dualApplied, m.members || 1, {});
     const bv = zfTargetBirthVr.get(String(c.id)) || {};
     let f = null;
@@ -10226,10 +10277,10 @@ function zfTargetAssetGate(v, okRows, m){
       f = { kind: 'asset', why: (tier > 0 && c.asset_limit_birth1 == null && bv.asset) ? 'birth' : 'over', lim: L.assetLim };
     else if(C && L.carLim != null && C > L.carLim)
       f = { kind: 'car', why: (tier > 0 && c.car_limit_birth1 == null && bv.car) ? 'birth' : 'over', lim: L.carLim };
-    if(!f) return v;
-    fail = fail || f;
+    if(!f) return null;
+    fails.push(f);
   }
-  return Object.assign({}, v, { state: 'check', asset: Object.assign(fail, { src: (m && m.src) || 'diag' }) });
+  return fails;
 }
 // 출산 가산 문장(vr) — 행 id → { asset, car }. 「출산·출생」과 「자산·가산·완화·우대·%p」(자동차는 「자동차」)가 한 항목(키+값)에 함께 있으면 그 축의 가산 문장으로 본다.
 //    vr 전체는 무거워(키 있는 공고 행 299 · 약 545KB · 2026-11-09 실측) 미리 받지 않는다 — 진단에서 출산 = 예 ∧ 자산·자동차를 넣었을 때만,
@@ -10284,6 +10335,7 @@ function zfTargetNoteHtml(v){
     const q = [r.first, r.rest].filter(Boolean).map(t => `「${escapeHtml(t)}」`).join(' · ');
     return `<p class="zf-check-note zf-rank-only" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${nm ? `${nm} ` : ''}대상 조건은 맞지만 이 공고는 일부 순위만 받아요 · 원문 ${q} · 꼭집은 사는 곳·순위를 묻지 않아 이 조건은 확인하지 못했어요 — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
   }
+  let over = '';   // 대상도 「확인 필요」인데 자산·자동차를 넘은 카드 — 아래 일반 안내 앞에 붙는다(대상이 맞다고 말하지 않는다)
   if(v.state === 'check' && v.asset){
     // 🔵 2026-11-09(우편함 「표시층 — 카드 ✓ 관문 자산 축」) — 대상·소득은 맞는데 자산·자동차가 이 공고 기준을 넘거나(출산 가산 금액을 몰라) 못 잰 카드.
     const a = v.asset, prof = a.src === 'profile', what = a.kind === 'car' ? '자동차가액' : '자산';
@@ -10291,7 +10343,8 @@ function zfTargetNoteHtml(v){
     const tail = a.why === 'birth'
       ? `${prof ? '저장한' : '입력하신'} ${what}이 이 공고 기본 ${what} 기준(${lim})을 넘어요 · 이 공고는 2023년 3월 28일 이후 출산 자녀가 있으면 ${what} 기준이 올라가는데 그 금액은 공고문에서 확인해야 해요`
       : `${prof ? '저장한' : '입력하신'} ${what}이 이 공고 ${what} 기준(${lim})을 넘어요`;
-    return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${nm ? `${nm} ` : ''}대상 조건은 맞지만 ${escapeHtml(tail)} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
+    if(a.open) over = `${escapeHtml(tail)} · `;
+    else return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${nm ? `${nm} ` : ''}대상 조건은 맞지만 ${escapeHtml(tail)} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
   }
   if(v.state === 'check' && v.income){
     // 🔵 2026-10-16(N12) — 대상 조건은 맞는데 소득을 볼 수 없거나 넘는 카드. 금액은 만원 단위 반올림(「약」)이다.
@@ -10308,8 +10361,8 @@ function zfTargetNoteHtml(v){
     const checks = (v.checks || []).filter(c => !kids.length || !kids.every(p => p.includes(c)));   // 구절 안에 이미 있는 말(「태아를 포함」)은 괄호로 되풀이하지 않는다
     const why = checks.length ? ` (${escapeHtml(checks.join(' · '))})` : '';
     const quoted = kids.length ? kids : (v.targets || []);
-    if(quoted.length) return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 이 공고의 모집 대상은 ${quoted.map(t => `「${escapeHtml(t)}」`).join(' · ')}이에요${why} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
-    return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${nm ? `이 공고는 ${nm} 대상 모집이에요` : '대상 조건이 있는 공고예요'}${why} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
+    if(quoted.length) return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${over}이 공고의 모집 대상은 ${quoted.map(t => `「${escapeHtml(t)}」`).join(' · ')}이에요${why} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
+    return `<p class="zf-check-note" style="font-size:var(--t-body);border-radius:var(--r-2);padding:6px 10px;margin:0 0 8px">📄 ${over}${nm ? `이 공고는 ${nm} 대상 모집이에요` : '대상 조건이 있는 공고예요'}${why} — 신청할 수 있는지 공고문에서 확인해 주세요</p>`;
   }
   return '';
 }
