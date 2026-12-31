@@ -306,12 +306,19 @@ region_member AS MATERIALIZED (
 unit_src AS MATERIALIZED (
   SELECT u.*, (u.sido IS NOT NULL AND (u.row_sido IS NULL OR u.sido = u.row_sido OR u.sido IN (SELECT b.sido_nm FROM base b))) AS ok
   FROM (
-    SELECT m.dedup_key, m.has_any, m.sido_nm AS row_sido, x[1] AS sido, x[2] AS si, x[3] AS gu,
-           x[2] || COALESCE(' ' || x[3], '') AS sgg
-    FROM region_member m
-    JOIN public.housing_units h ON h.announcement_id = m.announcement_id
-    LEFT JOIN LATERAL regexp_match(h.address, '^(\S+[도시])\s+(\S+[시군구])(?:\s+(\S+구)(?=\s|$))?') x ON true
-    WHERE NOT m.has_round AND (m.in_round OR NOT m.has_any)
+    SELECT p.dedup_key, p.has_any, p.row_sido, p.x[1] AS sido, p.x[2] AS si, p.x[3] AS gu,
+           p.x[2] || COALESCE(' ' || p.x[3], '') AS sgg
+    FROM (
+      -- 같은 주소는 한 번만 읽는다(세대 행이 단지마다 여러 줄이라 정규식을 행마다 돌리면 목록이 100ms 남짓 느려진다)
+      SELECT d.*, regexp_match(d.address, '^(\S+[도시])\s+(\S+[시군구])(?:\s+(\S+구)(?=\s|$))?') AS x
+      FROM (
+        SELECT DISTINCT m.dedup_key, m.has_any, m.sido_nm AS row_sido, h.address
+        FROM region_member m
+        JOIN public.housing_units h ON h.announcement_id = m.announcement_id
+        WHERE NOT m.has_round AND (m.in_round OR NOT m.has_any)
+      ) d
+      OFFSET 0
+    ) p
   ) u
 ),
 unit_round AS MATERIALIZED (
