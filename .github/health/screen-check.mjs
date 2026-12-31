@@ -1371,17 +1371,19 @@ try {
       else {
         const ids = [...new Set(Object.values(got.out).flatMap(o => o.set))]
         const arr = 'array[' + ids.map(i => `'${String(i).replace(/'/g, "''")}'`).join(',') + ']::text[]'
-        const [r] = ids.length ? await sqlRead(`select coalesce(json_agg(p), '[]'::json) j from get_announcement_price_summary(${arr}) p`) : [{ j: [] }]
+        const [r] = ids.length ? await sqlRead(`select coalesce(json_agg(p), '[]'::json) j,
+            coalesce(json_agg(p.announcement_id) filter (where ${anaPendingSql('p', PHRASE_LINK_SQL('p.announcement_id'))}), '[]'::json) pend
+            from get_announcement_price_summary(${arr}) p`) : [{ j: [], pend: [] }]
         const rows = new Map((r.j || []).map(x => [String(x.announcement_id), x]))
         if (process.env.SIMULATE === 'sort_top') { const o = got.out['deposit-asc']; if (o && o.top.length > 1) o.top = [...o.top].reverse() }
-        const { bad, seen } = judgeSortTop(got.out, rows)
+        const { bad, seen } = judgeSortTop(got.out, rows, new Set((r.pend || []).map(String)))
         extra.sort_top_bad = bad
         status = bad.length ? 'warn' : 'pass'
         value = `정렬 ${SORT_OPTS.length}개 · 카드 ${ids.length} · 위 ${Object.values(seen).join('·')}장${bad.length ? ` · 어긋남 ${bad.length}: ${bad.slice(0, 2).join(' / ')}` : ' · 어긋남 0'}`
       }
     } catch (e) { status = 'warn'; value = `못 잼(${String(e).slice(0, 160)})` }
     add('sort_top', '정렬마다 위 10장 — 화면 차례가 정렬 키(DB 가격 요약 값) 차례와 같다', status, value,
-      '보증금·월임대료 낮은순 · 전용면적 넓은순 · ㎡당 월세 낮은순(이번 회차 값만) — 화면 목록 집합을 DB 값으로 따로 줄 세운 위 10장 값 줄 = 화면 위 10장 값 줄(빈 값 뒤 · 동률 차례 무관) · 어긋나면 ⚠️ · 최신·마감·시작 정렬은 키가 화면 판정이라 밖')
+      '보증금·월임대료 낮은순 · 전용면적 넓은순 · ㎡당 월세 낮은순(이번 회차 값만) — 화면 목록 집합을 DB 값으로 따로 줄 세운 위 10장 값 줄 = 화면 위 10장 값 줄(「분석 중」 카드는 뒤 · 빈 값 뒤 · 동률 차례 무관) · 어긋나면 ⚠️ · 최신·마감·시작 정렬은 키가 화면 판정이라 밖')
   }
   // ⑦-1s2 「금회 한정」 순위 행 화면 집합(2026-11-25 · 우편함 「코드·운영 — 스물다섯째」 1) — this-round.mjs judgeRankOnly.
   //    배포본 zfLoadRankOnly() 를 불러 zfRankOnlyByAnn 키(공고 id)와 zfRankOnlyFailed 를 받고, health-ops this_round_open_null 의 KUMHOE_RE 로
