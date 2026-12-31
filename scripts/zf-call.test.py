@@ -134,6 +134,25 @@ t('--secret 옵션 없음', r[0] == 2)
 # 7) 하위 프로세스를 띄우지 않는다(도구 소스에 subprocess · os.system · popen 0)
 src = open(TOOL, encoding='utf-8').read()
 t('하위 프로세스 0', all(k not in src for k in ('import subprocess', 'os.system', 'popen(')))
+# 8) 의도된 감소 장부 — 지우는데 장부 줄이 없으면 알린다(2026-12-31 · 우편함 「1231 코드·운영 8」 ②)
+import importlib.util
+sp = importlib.util.spec_from_file_location('zfcall', TOOL); zc = importlib.util.module_from_spec(sp); sp.loader.exec_module(zc)
+fn = open(os.path.join(HERE, '..', 'supabase', 'rpc', 'zipfit_ops', 'irreplaceable_drop_record.sql'), encoding='utf-8').read()
+g = lambda q: zc.ledger_gaps(q, fn)
+P = 'announcement_policies'
+led = lambda x: f"insert into zipfit_ops.intended_drops (table_name, expected_drop, round) values ('{x}', 3, 'r');"
+t('장부 없이 지움 → 알림', g(f'delete from public.{P} where id in (1,2,3);') == [P])
+t('DO 블록 안 · 대문자 · 따옴표 이름 · 줄바꿈', g(f'do $$ begin DELETE\n FROM ONLY "public"."{P}" where id = 1; end $$;') == [P])
+t('truncate 도 알림', g('truncate table housing_units;') == ['housing_units'])
+t('장부 줄이 있으면 조용(앞뒤 무관)', g(f'delete from {P} where id=1;' + led(P)) == [] and g(led(P) + f'delete from {P} where id=1;') == [])
+t('다른 표의 장부 줄은 세지 않음', g(f'delete from {P};' + led('housing_units')) == [P])
+t('표 둘 중 하나만 적음 → 나머지 알림', g(f'delete from {P}; delete from housing_units;' + led(P)) == ['housing_units'])
+t('주석 처리한 장부 줄은 없는 것', g(f'delete from {P};\n  -- ' + led(P)) == [P])
+t('읽기 · 고치기 · 넣기 · 셈 밖 표는 조용', g(f"select 1 from {P}; update {P} set seq=1; insert into {P} values (1); delete from analysis_dispatch_queue; delete from {P}_tmp;") == [])
+try:
+    zc.ledger_gaps('delete from x', 'v_tabs 없음'); t('표 목록을 못 읽으면 예외', False)
+except ValueError:
+    t('표 목록을 못 읽으면 예외', True)
 srv.shutdown()
 print(f'zf-call 시험 {ok}/{ok + bad}')
 sys.exit(1 if bad else 0)

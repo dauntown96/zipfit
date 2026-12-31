@@ -15,6 +15,7 @@
 쓰는 법:
   # 관리 API SQL(데이터 쓰기 경로와 같은 엔드포인트 · 파일을 UTF-8 그대로 JSON 에 싣는다 — jq -Rs 금지 규칙과 같은 뜻)
   python3 scripts/zf-call.py sql 경로.sql [--out 결과.json]
+  #   재생산 불가 표의 행을 지우는데 의도된 감소 장부 줄이 없으면 끝에 ⚠️ 한 줄(알리기만 · 종료 코드 그대로)
 
   # Edge Function(기본 POST · x-cron-secret) — 비밀값은 Vault 에서 읽어 메모리에만
   python3 scripts/zf-call.py ef fetch-attachment --query 'mode=upload&announcement_id=…&url=…' --secret-from-vault [--out 응답.json]
@@ -26,6 +27,7 @@
 import argparse
 import json
 import os
+import re
 import ssl
 import sys
 import urllib.error
@@ -45,6 +47,32 @@ def project_ref() -> str:
             if line.strip().startswith('project_id'):
                 return line.split('=', 1)[1].strip().strip('"')
     raise SystemExit('project_id 를 supabase/config.toml 에서 못 찾음')
+
+
+def ledger_gaps(sql: str, fn_sql: str) -> list:
+    """지우는 줄은 있는데 의도된 감소 장부 줄이 없는 재생산 불가 표들(2026-12-31 · 우편함 「1231 코드·운영 8」 ②).
+    표 목록은 운영 점검이 세는 것(irreplaceable_drop_record 사본의 v_tabs)을 읽는다 — 여기 옮겨 적지 않는다."""
+    m = re.search(r"v_tabs text\[\] := array\[(.*?)\]", fn_sql, re.S)
+    tabs = set(re.findall(r"'(\w+)'", m.group(1))) if m else set()
+    if not tabs:
+        raise ValueError('표 목록을 못 읽음')
+    body = re.sub(r'^\s*--.*$', '', sql, flags=re.M)
+    cut = set(re.findall(r'\b(?:delete\s+from|truncate)\s+(?:table\s+)?(?:only\s+)?(?:"?public"?\s*\.\s*)?"?(\w+)', body.lower()))
+    led = [x for x in re.split(r'(?=insert\s+into\s+zipfit_ops\.intended_drops\b)', body, flags=re.I)[1:]]
+    return sorted(x for x in cut & tabs if not any(f"'{x}'" in b for b in led))
+
+
+def warn_ledger(sql: str):
+    """알리기만 한다 — SQL 을 막거나 고치지 않는다. 되돌리기 전용 시험 때도 알려, 반영 전에 장부 줄을 넣게 한다."""
+    try:
+        with open(os.path.join(HERE, '..', 'supabase', 'rpc', 'zipfit_ops', 'irreplaceable_drop_record.sql'), encoding='utf-8') as f:
+            gaps = ledger_gaps(sql, f.read())
+    except (OSError, ValueError) as e:
+        print(f'⚠️ 장부 확인을 못 함: {e}', file=sys.stderr)
+        return
+    if gaps:
+        print(f'⚠️ 의도된 감소 장부 줄이 없음: {", ".join(gaps)} — 행 수가 줄면 다음 운영 점검(매시 25·55분)이 irreplaceable_drop 경고를 낸다. '
+              '같은 트랜잭션에 insert into zipfit_ops.intended_drops (table_name, expected_drop, round) 한 줄을 넣는다(docs/intended-drops.md).', file=sys.stderr)
 
 
 def ssl_ctx():
@@ -171,8 +199,11 @@ def main(argv=None):
 
     if a.cmd == 'sql':
         with open(a.file, encoding='utf-8') as f:
-            st, b = mgmt_sql(f.read())
-        return emit(st, b, a.out)
+            sql = f.read()
+        st, b = mgmt_sql(sql)
+        rc = emit(st, b, a.out)
+        warn_ledger(sql)
+        return rc
 
     secret = get_secret(a)
     R.add(secret)

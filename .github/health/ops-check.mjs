@@ -12,7 +12,7 @@ import { YEARLY_SQL, judgeYearly } from './yearly.mjs'
 import { SH_RUN_SQL, judgeShRun } from './sh-run.mjs'
 import { BACKLOG_SQL, judgeBacklog } from './collect-backlog.mjs'
 import { HARD, splitFailed } from './gate.mjs'
-import { lhGoneSql, judgeLhGone } from './lh-gone.mjs'
+import { lhGoneSql, judgeLhGone, supersededSql } from './lh-gone.mjs'
 import { sampleSql as lhAliveSql, measure as lhAliveMeasure, judgeAlive as judgeLhAlive } from './lh-page-alive.mjs'
 import { waveNoticeSql, judgeWaveNotice } from './wave-notice.mjs'
 import { LH_LEASE_MATCH_SQL, judgeLhLeaseMatch } from './lh-lease-match.mjs'
@@ -371,12 +371,14 @@ try {
       'images_fail_24h', (select count(*) from announcement_complex_image_fetch where not ok and fetched_at > now() - interval '24 hours'),
       'sh_last_run_age_min', (select extract(epoch from now() - max(run_at))/60 from sh_collection_run_log),
       -- 🔵 2026-11-17(우편함 「코드·운영 — 0장 …」 4 ① · 장치 넷 회신 ⑦ 1) — 열린 LH 공고의 마지막 상세 시도가 90분 넘은 수(장기 창 굶음 감시 · #1090 계기).
-      'lh_detail_stale', (select json_build_object('n', count(*) filter (where detail_fetch_last_attempt is null or detail_fetch_last_attempt < now() - interval '90 minutes'),
-                                                   'open', count(*),
-                                                   'oldest_min', round(extract(epoch from now() - min(detail_fetch_last_attempt))/60),
-                                                   'ids', (array_agg(announcement_id order by detail_fetch_last_attempt nulls first)
-                                                            filter (where detail_fetch_last_attempt is null or detail_fetch_last_attempt < now() - interval '90 minutes'))[1:5])
-                            from announcements where source = 'LH' and status in ('접수중','공고중','정정공고중') and not coalesce(hidden_from_listing, false)),
+      -- 🔵 2026-12-31(「1231 코드·운영 8」 ①) — 정정본이 이어받아 LH 목록에서 내려간 원공고는 뺀다(lh-gone.mjs supersededSql · 뺀 것은 sup).
+      'lh_detail_stale', (select json_build_object('n', count(*) filter (where late and not sup), 'open', count(*), 'sup', array_agg(announcement_id) filter (where late and sup),
+                                                   'oldest_min', round(extract(epoch from now() - min(last) filter (where not sup))/60),
+                                                   'ids', (array_agg(announcement_id order by last nulls first) filter (where late and not sup))[1:5])
+                            from (select a.announcement_id, a.detail_fetch_last_attempt last,
+                                         (a.detail_fetch_last_attempt is null or a.detail_fetch_last_attempt < now() - interval '90 minutes') late,
+                                         ${supersededSql('a', { fresh: "now() - interval '1 day'" })} sup
+                                    from announcements a where a.source = 'LH' and a.status in ('접수중','공고중','정정공고중') and not coalesce(a.hidden_from_listing, false)) q),
       -- 🔵 2026-11-03(우편함 「GH 수집 켜기 1단계」 ④) — GH(경기주택도시공사) 수집기: cron 이 붙기 전(1단계)이라 정보만 · 들인 공고 행은 0 이어야 한다.
       -- 🔵 2026-11-03(「GH 2-0 관찰 장치」 2) — 관찰 cron(zipfit-gh-observe) 뒤: 최근 행 · 그 행 목록 오류 수 · 열린 공고 수 · 새로/사라짐.
       'gh', (select json_build_object('last_run_age_min', (select extract(epoch from now() - max(run_at))/60 from gh_collection_run_log),
@@ -669,7 +671,7 @@ try {
     const x = d.lh_detail_stale || {}
     const um = new Date().getUTCHours() * 60 + new Date().getUTCMinutes()
     const inHours = um >= 90 && um < 600
-    const val = `열린 LH ${x.open ?? '?'} 중 90분 넘음 ${x.n ?? '?'} · 가장 오래된 시도 ${x.oldest_min ?? '?'}분 전${x.n ? ' · ' + (x.ids || []).join(', ') : ''}`
+    const val = `열린 LH ${x.open ?? '?'} 중 90분 넘음 ${x.n ?? '?'} · 가장 오래된 시도 ${x.oldest_min ?? '?'}분 전${x.n ? ' · ' + (x.ids || []).join(', ') : ''}${x.sup ? ` · 정정본이 이어받아 뺌 ${x.sup.length}: ${x.sup.slice(0, 5).join(', ')}` : ''}`
     add('lh_detail_stale', 'LH 상세 — 열린 공고 마지막 상세 시도 90분 넘음', !inHours ? 'info' : (x.n ? 'warn' : 'pass'), val,
       '수집 시간대(KST 10:30~19:00)에 0 — 넘으면 ⚠️(장기 창 굶음 · #1090 「60분 넘음 맨 앞」이 막는다) · 그 밖 시간은 정보')
   }
