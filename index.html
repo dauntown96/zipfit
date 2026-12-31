@@ -20570,7 +20570,10 @@ function zf12Res(t){
   const m = zf12FirstSentence(t).match(/([^\s(]+(?:\([^)]*\))?)에\s*거주하는/);
   if(!m) return '';
   if(/^주택건설지역/.test(m[1]) && !ZF12_PLACE_RE.test((m[1].match(/\(([^)]*)\)/) || ['', ''])[1])) return '';
-  return m[1] + '에 거주하는';
+  // 🔵 2026-12-31(우편함 「1231 표시층 7」 3 · 안 「가」) — 「…에 거주중인 계약자(‘기존임차인’) 중, … 대전·세종·충남에 거주하는 자」처럼 지금 사는 계약자만 받는 공고는
+  //    거주 조각만 떼면 그 지역 주민 누구나로 읽힌다 → 괄호 안 원문 낱말을 앞에 함께 세운다(낱말은 원문 그대로).
+  const t0 = zf12FirstSentence(t).match(/거주\s*중인\s*계약자\s*\(\s*[‘'"“]([^’'"”()]{2,20})[’'"”]\s*\)/);
+  return (t0 ? t0[1].trim() + ' · ' : '') + m[1] + '에 거주하는';
 }
 async function zf12Load(rows){
   const need = rows.map(n => String(n['announcement_id'] || '')).filter(id => id && !zf12Info.has(id) && !zf12Pend.has(id));
