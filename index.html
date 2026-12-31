@@ -9960,7 +9960,7 @@ const ZF_TARGET_UNCOVERED = [
   { re: /수급자(?!격)|(?<!구직급여\s*)수급자격|수급권자|차상위/, label: '수급·차상위', covered: ['계층'], keys: ['계층_중_하나'] },
   { re: /홀몸|독거|1인\s*가구/, label: '홀몸(1인 가구)', covered: [], keys: ['가구원수_최대'] },
 ];
-function zfTargetUncovered(g){
+function zfTargetUncovered(g, live){
   const w = String((g && g['원문']) || '');
   if(!w) return [];
   // 🔵 2026-10-15(우편함 「코드 — 공급대상 갈래 「no 먼저」 …」 1단계 3) — 그 행의 갈래가 모두 `확인필요`를 가지면 키가 이미 그 조건을
@@ -9974,7 +9974,7 @@ function zfTargetUncovered(g){
   if(brs.some(b => b['조건'] && typeof b['조건'] === 'object' && ZF_TARGET_NEW_KEYS.some(k => b['조건'][k] != null))) return [];
   const kinds = new Set(((g && g['갈래']) || []).map(b => b && b['대상']).filter(Boolean));
   // 갈래의 확인필요 글자가 이미 그 조건을 말하면(`…20880` 「1인가구」) 다시 세지 않는다 — 같은 조건이 두 번 나오지 않게.
-  const said = ((g && g['갈래']) || []).map(b => (b && b['확인필요']) || '').join(' ');
+  const said = (live || (g && g['갈래']) || []).map(b => (b && b['확인필요']) || '').join(' ');   // live = 안내 글에 실을 갈래(zfTargetVerdict)
   // 🔵 2026-10-14(v10.1 D-2) — 갈래 `조건`에 그 축의 새 키(혼인 · 계층_중_하나 · 가구원수_최대)가 있으면 그 낱말은 이미 담긴 것이다.
   const condKeys = new Set(((g && g['갈래']) || []).flatMap(b => (b && b['조건'] && typeof b['조건'] === 'object') ? Object.keys(b['조건']) : []));
   return ZF_TARGET_UNCOVERED.filter(u => u.re.test(w) && !u.covered.some(k => kinds.has(k)) && !(u.keys || []).some(k => condKeys.has(k)) && !u.re.test(said)).map(u => u.label);
@@ -10027,10 +10027,13 @@ function zfTargetCondLabel(k, v){
   if(k === '계층_중_하나') return (Array.isArray(v) ? v : [v]).map(String).join('·');
   return String(v);
 }
+// 🔵 2026-12-31(우편함 「1231 표시층 4」) — 안내 글에는 이 입력으로 「아님」이 된 갈래의 조건을 싣지 않는다(광명소하 — 미혼 35세에게 「한부모인 자」 · 「혼인기간이 7년 이내인 사람」).
+//    「모름」·「맞음」 갈래의 조건은 그대로 남는다. 판정(zfTargetRowState · zfTargetBranchState)은 건드리지 않는다 — 글만 고른다.
+const zfTargetLiveBranches = (g, f) => ((g && g['갈래']) || []).filter(b => zfTargetBranchState(b, f) !== 'no');
 function zfTargetUnknownConds(g, f){
   const out = [];
   // 그 행의 확인필요 글자가 이미 그 조건을 말하면 붙이지 않는다(`…20880` 「1인가구 — 본인 세대주」에 「1인 가구」를 또 붙이지 않게).
-  const said = zfTargetWordKey(((g && g['갈래']) || []).map(b => (b && b['확인필요']) || '').join(' '));
+  const said = zfTargetWordKey(zfTargetLiveBranches(g, f).map(b => (b && b['확인필요']) || '').join(' '));
   ((g && g['갈래']) || []).forEach(b => {
     if(!b || typeof b !== 'object' || zfTargetBranchState(b, f) !== 'check') return;
     const c = (b['조건'] && typeof b['조건'] === 'object') ? b['조건'] : {};
@@ -10062,13 +10065,14 @@ function zfTargetVerdict(rows, f){
   if(st.every(s => s === 'no')) return { state: 'no', names: names('*'), quotes };
   if(st.includes('ok')) return { state: 'ok', names: names('ok'), quotes };
   // 🔵 2026-10-15(우편함 「코드 — 공급대상 갈래 「no 먼저」 …」 1단계 2) — 확인필요 글자를 「 · 」로 갈라 같은 낱말은 한 번만(`…19376` 「1순위 유형(가구 단위)」 두 갈래).
-  const checks = zfTargetDedupWords([...new Set(rows.flatMap(g => (g['갈래'] || []).map(b => b && b['확인필요']).filter(Boolean).flatMap(zfTargetSplitWords).concat(zfTargetUncovered(g), zfTargetUnknownConds(g, f))))]);
+  const lost = g => { const live = zfTargetLiveBranches(g, f); return live.length ? zfTargetUncovered(g, live).concat(zfTargetUnknownConds(g, f)) : []; };   // 모든 갈래가 「아님」인 행은 글을 내지 않는다
+  const checks = zfTargetDedupWords([...new Set(rows.flatMap(g => zfTargetLiveBranches(g, f).map(b => b && b['확인필요']).filter(Boolean).flatMap(zfTargetSplitWords).concat(lost(g))))]);
   // 🔵 2026-10-13(우편함 「코드 — 한글 중복 입력 · 매칭 「맞음」 낱말 확장 …」 3 ②) — 대상 이름 없이 「확인필요」만 있는 갈래가 있으면
   //    「○○ 대상 모집」으로 묶지 않는다(`…20880` 장애인 · 1인가구 → 「장애인 대상 모집」은 1인가구를 지웠다). 갈래마다 원문 대상 글자를 그대로 낸다.
   if(rows.some(g => (g['갈래'] || []).some(b => b && b['확인필요'] && !b['대상']))){
     const targets = [...new Set(rows.flatMap(g => (g['갈래'] || []).map(b => !b ? '' :
       (b['대상'] && b['확인필요']) ? `${b['대상']}(${b['확인필요']})` : (b['확인필요'] || b['대상'] || '')).filter(Boolean)))];
-    const extra = zfTargetDedupWords([...new Set(rows.flatMap(g => zfTargetUncovered(g).concat(zfTargetUnknownConds(g, f))))]);
+    const extra = zfTargetDedupWords([...new Set(rows.flatMap(lost))]);
     return { state: 'check', names: names('*'), checks: extra, targets, quotes };
   }
   return { state: 'check', names: names('*'), checks, quotes };
