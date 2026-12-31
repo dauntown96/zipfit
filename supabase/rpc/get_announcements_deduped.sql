@@ -141,24 +141,6 @@ first_seen AS (
 -- 제외: sigungu_nm NULL · '외'(지역본부명 오인 잔존분) · sido_nm NULL.
 -- 🔴 시·도와 짝지어 담는다 — 「군위군」이 대구인지 경북인지 갈리지 않으면 안 된다.
 -- 「시 구」 두 마디(부천시 소사구)는 첫 마디(부천시)도 함께 담아 시 단위로 찾는 사용자를 잡는다.
--- 🔵 2026-10-17(우편함 「코드·운영 — … 형제 없는 LH 카드 시·군·구 …」 4) — 그룹의 어느 행에도 시·군·구가 없으면(형제 MYHOME 없는 LH 단독 ·
---   LH 원본 sigungu_nm NULL — 여러 구 공고) 그 그룹 행들의 세대 행(housing_units) 주소 앞머리 「시도 시군구 [구]」로 채운다(…0911 창원 행복 —
---   노산·가포1 = 창원시 마산합포구 · 석동 = 창원시 진해구 → 지도 「경남(시군구 미상)」). 원문(공고문 세대 표)을 읽은 분석 산물이라 출처는 공고문이다.
---   🔴 형제 행 시·군·구가 하나라도 있는 그룹은 건드리지 않는다(종전 그대로) · 시·도는 행 값이 먼저(주소 시·도가 다르면 그 행은 쓰지 않는다).
---   🔴 저장하지 않고 조회 때 계산한다(region_set 과 같은 이유 — 수집이 덮어쓰는 칸에 쓰지 않는다).
-unit_region AS (
-  SELECT b.dedup_key, COALESCE(b.sido_nm, m[1]) AS sido, m[2] AS si, m[3] AS gu,
-         m[2] || COALESCE(' ' || m[3], '') AS sgg
-  FROM base b
-  JOIN public.housing_units h ON h.announcement_id = b.announcement_id
-  CROSS JOIN LATERAL regexp_match(h.address, '^(\S+[도시])\s+(\S+[시군구])(?:\s+(\S+구)(?=\s|$))?') m
-  WHERE NOT EXISTS (SELECT 1 FROM base b2
-                     WHERE b2.dedup_key = b.dedup_key AND b2.sido_nm IS NOT NULL AND b2.sigungu_nm IS NOT NULL AND b2.sigungu_nm <> '외')
-    AND (b.sido_nm IS NULL OR b.sido_nm = m[1])
-),
-unit_best AS (
-  SELECT dedup_key, min(sgg) AS best_sigungu FROM unit_region GROUP BY dedup_key
-),
 -- 🔵 2026-10-18(우편함 「코드·운영 — N21: 전국 모집 전세임대 넷 …」) — 원문이 공급 지역을 「전국」이라 적은 묶음은 대표 시도를 「전국」으로 둔다
 --   → 어느 지역 거름에도 함께 뜬다(아래 WHERE · 화면 zfIsNationwide 의 종전 「전국」 장치 그대로).
 --   근거는 그 묶음 행의 분석 정책 행(공고문 원문)뿐이다: 항목 「사업대상지역」·「공급지역」 ∧ 본문 「사업대상지역 : 전국」 꼴(괄호 덧말 허용).
@@ -292,12 +274,13 @@ best_schedule AS (
 -- 🔴 2026-12-23(우편함 「1223 코드·운영 — 부산 청년매입 …21234 …」) — 카드의 지역은 **이번 회차**의 것만 담는다. 회차 조건은 best_schedule 과 같다
 --   (대표 자신 ∨ 같은 apply_end ∨ 같은 회차 날짜 ∨ 대표 LH 를 가리키는 MYHOME panId) + 같은 게시물로 붙은 행(linked_in).
 --   계기: …21234(접수 2027-01-04~06 · 금정·수영·해운대)가 같은 제목의 지난 회차 MYHOME 20631(접수 07-06~08)의 일곱 구까지 10곳으로 나왔다.
---   지난 회차 행의 지역은 둘일 때만 남는다: ① 이번 회차 어느 행에도 시·군·구가 없을 때(종전 그대로 — 지역을 비우지 않는다)
+--   지난 회차 행의 지역은 둘일 때만 남는다: ① 이번 회차 어느 행에도 시·군·구가 없고 이번 회차 세대 주소로도 채우지 못할 때(unit_round 밖 — 지역을 비우지 않는다)
 --   ② 이번 회차 세대 행(housing_units) 주소가 그 시·군·구일 때 — MYHOME 은 구 있는 시를 시·도로만 줄 때가 있어(21447·21320 「경기도」 = 부천)
 --   행만으로 좁히면 이번 회차에 실제로 있는 부천이 빠진다(…20945 · …20811). 지난 회차에 없던 지역을 세대 주소로 새로 더하지는 않는다.
---   winner 를 쓰므로 이 CTE 는 winner 뒤에 둔다(종전에는 unit_best 뒤).
+--   winner 를 쓰므로 이 CTE 는 winner 뒤에 둔다.
 region_member AS MATERIALIZED (
-  SELECT s.*, bool_or(s.in_round AND s.sigungu_nm IS NOT NULL) OVER (PARTITION BY s.dedup_key) AS has_round
+  SELECT s.*, bool_or(s.in_round AND s.sigungu_nm IS NOT NULL) OVER (PARTITION BY s.dedup_key) AS has_round,
+    bool_or(s.sigungu_nm IS NOT NULL) OVER (PARTITION BY s.dedup_key) AS has_any
   FROM (
     SELECT b.dedup_key, b.announcement_id, b.sido_nm,
       CASE WHEN b.sido_nm IS NOT NULL AND b.sigungu_nm <> '외' THEN b.sigungu_nm END AS sigungu_nm,
@@ -310,10 +293,55 @@ region_member AS MATERIALIZED (
     JOIN winner w ON w.dedup_key = b.dedup_key
   ) s
 ),
+-- 🔵 2026-10-17(우편함 「코드·운영 — … 형제 없는 LH 카드 시·군·구 …」 4) — 그룹의 어느 행에도 시·군·구가 없으면(형제 MYHOME 없는 LH 단독 ·
+--   LH 원본 sigungu_nm NULL — 여러 구 공고) 그 그룹 행들의 세대 행(housing_units) 주소 앞머리 「시도 시군구 [구]」로 채운다(…0911 창원 행복 —
+--   노산·가포1 = 창원시 마산합포구 · 석동 = 창원시 진해구 → 지도 「경남(시군구 미상)」). 원문(공고문 세대 표)을 읽은 분석 산물이라 출처는 공고문이다.
+-- 🔴 2026-12-31(우편함 「1231 코드·운영 1 — 경기남부 신혼·신생아 …21245 · …21246 카드 지역 고침」) — 지난 회차 행에만 시·군·구가 있는 묶음도 채운다.
+--   새 회차 LH 행이 MYHOME 짝보다 먼저 들어오면 이번 회차 행에 시·군·구가 없어 지난 회차 지역이 그대로 나왔다(…21245 = 군포·수원·안양·화성인데
+--   광명·오산 등 9곳이 섞이고 안양이 빠짐). 이번 회차 세대 행 주소가 있으면 그것이 이번 회차 지역이다(unit_round) — 지난 회차 행은 쓰지 않는다.
+--   🔴 이번 회차 세대 행 주소가 **전부** 시·군·구로 읽힐 때만 바꾼다 — 하나라도 못 읽으면(시·도 없는 주소 · 옛 시·도 이름) 종전대로 둔다(실제 있는 시를 빠뜨리지 않게).
+--   이번 회차 행에 시·군·구가 하나라도 있는 묶음은 여기서 건드리지 않는다(region_rows 가 맡는다).
+--   시·도는 주소 값이다 — 수집 행 시·도와 달라도 수집에 실재하는 시·도 이름이면 쓴다(SH_315155 수락리버시티 = 경기도 의정부시 · 대전충남의 천안).
+--   🔴 저장하지 않고 조회 때 계산한다(region_set 과 같은 이유 — 수집이 덮어쓰는 칸에 쓰지 않는다).
+unit_src AS MATERIALIZED (
+  SELECT u.*, (u.sido IS NOT NULL AND (u.row_sido IS NULL OR u.sido = u.row_sido OR u.sido IN (SELECT b.sido_nm FROM base b))) AS ok
+  FROM (
+    SELECT p.dedup_key, p.has_any, p.row_sido, p.x[1] AS sido, p.x[2] AS si, p.x[3] AS gu,
+           p.x[2] || COALESCE(' ' || p.x[3], '') AS sgg
+    FROM (
+      -- 같은 주소는 한 번만 읽는다(세대 행이 단지마다 여러 줄이라 정규식을 행마다 돌리면 목록이 100ms 남짓 느려진다)
+      SELECT d.*, regexp_match(d.address, '^(\S+[도시])\s+(\S+[시군구])(?:\s+(\S+구)(?=\s|$))?') AS x
+      FROM (
+        SELECT DISTINCT m.dedup_key, m.has_any, m.sido_nm AS row_sido, h.address
+        FROM region_member m
+        JOIN public.housing_units h ON h.announcement_id = m.announcement_id
+        WHERE NOT m.has_round AND (m.in_round OR NOT m.has_any)
+      ) d
+      OFFSET 0
+    ) p
+  ) u
+),
+unit_round AS MATERIALIZED (
+  SELECT dedup_key FROM unit_src WHERE has_any GROUP BY dedup_key HAVING bool_and(ok)
+),
+unit_region AS (
+  SELECT DISTINCT u.dedup_key, u.sido, u.si, u.gu, u.sgg
+  FROM unit_src u
+  WHERE u.ok AND (NOT u.has_any OR u.dedup_key IN (SELECT ur.dedup_key FROM unit_round ur))
+),
+-- 대표 시·군·구는 대표 시·도(best_sido) 안에서만 고른다 — 「대구광역시 경주시」 같은 짝을 만들지 않는다.
+unit_best AS (
+  SELECT u.dedup_key, min(u.sgg) AS best_sigungu
+  FROM unit_region u
+  JOIN best_location l ON l.dedup_key = u.dedup_key
+  WHERE l.best_sido IS NULL OR l.best_sido = u.sido
+  GROUP BY u.dedup_key
+),
 region_rows AS (
   SELECT m.dedup_key, m.sido_nm, m.sigungu_nm
   FROM region_member m
   WHERE m.sigungu_nm IS NOT NULL AND (m.in_round OR NOT m.has_round)
+    AND m.dedup_key NOT IN (SELECT ur.dedup_key FROM unit_round ur)
   UNION
   SELECT p.dedup_key, p.sido_nm, p.sigungu_nm
   FROM (SELECT DISTINCT dedup_key, sido_nm, sigungu_nm FROM region_member
@@ -433,7 +461,7 @@ SELECT
     ELSE COALESCE(SUBSTRING(w.region FROM '^\S+?[시도]'), SPLIT_PART(w.region, ' ', 1))
   END AS region_top,
   bl.best_sido AS sido_nm,
-  COALESCE(bl.best_sigungu, ub.best_sigungu) AS sigungu_nm,
+  CASE WHEN uo.dedup_key IS NOT NULL THEN ub.best_sigungu ELSE COALESCE(bl.best_sigungu, ub.best_sigungu) END AS sigungu_nm,
   w.housing_type, w.supply_org, w.announcement_date,
   COALESCE(w.apply_start, bs.best_apply_start) AS apply_start,
   w.apply_end,
@@ -512,6 +540,7 @@ JOIN first_seen fs ON fs.dedup_key = w.dedup_key
 LEFT JOIN region_set rs ON rs.dedup_key = w.dedup_key
 LEFT JOIN nationwide_set nw ON nw.dedup_key = w.dedup_key
 LEFT JOIN unit_best ub ON ub.dedup_key = w.dedup_key
+LEFT JOIN unit_round uo ON uo.dedup_key = w.dedup_key
 LEFT JOIN block_count bc ON bc.dedup_key = w.dedup_key
 LEFT JOIN complex_name cn ON cn.dedup_key = w.dedup_key
 LEFT JOIN public.supply_org_period_trust pt ON pt.supply_org = w.supply_org
