@@ -9,7 +9,9 @@
 //          old      — 서류 행이 지난 회차(다른 마감) 공고 것뿐 — 화면은 이번 회차 행이 0이면 거르지 않아 그것을 보인다 → 셈만
 //          none     — 사람이 원문에서 「서류 목록이 없다」고 확인해 doc-rows.json 에 적은 공고 → 셈만
 //          org      — 기관공급(ZF_ORG_SUPPLY_RE) — 화면이 개인 서류 자리를 끈다 → 셈만
-//          pending  — 묶음에 끝난 분석이 없음(발송기 감시 몫) → 셈만
+//          pending  — 이번 회차에 끝난 분석이 없음(발송기 감시 몫) → 셈만
+//    🔵 「분석 끝」 = 목록 함수 analysis_done(대표와 같은 마감이거나 같은 게시물로 붙은 행의 완료 분석) ∨ 제 분석 완료(마감이 빈 SH 공고는 앞의 것이 늘 거짓이다).
+//       2026-12-31(우편함 「1231 코드·운영 3」 2) — 종전에는 묶음 전체를 봐서, 분석 전 새 회차가 지난 회차의 분석 때문에 「끝났는데 서류 행 0」으로 걸렸다(12-30 …21245 · …21260).
 //    🔴 「원문에 서류 목록이 없음」은 DB 만으로 가를 수 없다. 짐작으로 빼지 않고 경고를 낸 뒤, 사람이 원문을 보고 예외에 적는다.
 
 const cut = (src, re, name) => { const m = re.exec(src); if (!m) throw new Error(`index.html 에서 ${name} 를 못 뗐다`); return m[0] }
@@ -31,7 +33,7 @@ export function docRulesOf(html) {
 // 열린 카드 = 목록 RPC 대표 중 접수마감이 아니고 끝 날짜가 안 지난 것.
 //    제 공고에 「신청서류」·「제출서류」 칸이 이미 있으면 묶음을 펴지 않는다 — 두 규칙을 다 채워 판정이 같고, 묶음 함수(한 번 약 20ms)를 카드 수만큼 부르지 않는다.
 export const DOC_ROWS_SQL = `
-with c as materialized (select d.announcement_id id, d.title, d.apply_end e from public.get_announcements_deduped() d
+with c as materialized (select d.announcement_id id, d.title, d.apply_end e, d.analysis_done ana from public.get_announcements_deduped() d
     where d.status <> '접수마감' and (d.apply_end is null or d.apply_end >= (now() at time zone 'Asia/Seoul')::date)),
 o as materialized (select c.id, exists (select 1 from public.announcement_policies p where p.announcement_id = c.id
     and p.category in ('신청서류', '제출서류') and btrim(coalesce(p.content_raw, '')) <> '')
@@ -40,7 +42,8 @@ g as materialized (select o.id, o.id gid from o where o.own
   union all select o.id, x.announcement_id from (select id from o where not own offset 0) o cross join lateral public.get_announcement_group_ids(o.id) x)
 select coalesce(json_agg(json_build_object('id', c.id, 'title', c.title, 'e', c.e,
   'ends', (select json_object_agg(g.gid, json_build_object('apply_end', a.apply_end)) from g join public.announcements a on a.announcement_id = g.gid where g.id = c.id),
-  'done', (select coalesce(bool_or(public.analysis_status_done(aa.status)), false) from g join public.announcement_analysis aa on aa.announcement_id = g.gid where g.id = c.id),
+  'ana', c.ana,
+  'self', exists (select 1 from public.announcement_analysis aa where aa.announcement_id = c.id and public.analysis_status_done(aa.status)),
   'rows', (select coalesce(json_agg(json_build_object('announcement_id', p.announcement_id, 'category', p.category)), '[]'::json) from g join public.announcement_policies p on p.announcement_id = g.gid
             where g.id = c.id and p.category ~ '서류|증명서' and btrim(coalesce(p.content_raw, '')) <> '')) order by c.id), '[]'::json) j from c`
 
@@ -53,7 +56,7 @@ export function judgeDocRows(cards, rules, none = []) {
     const day = v => String(v || '').slice(0, 10)
     const past = r => { const e = R.zfRoundEndOf(c.ends)(r); return r.announcement_id !== c.id && !!c.e && e != null && day(e) !== day(c.e) }
     const old = manage && c.rows.filter(r => !R.ZF_DOC_CAT_SKIP.test(r.category)).every(past)
-    const k = R.ZF_ORG_SUPPLY_RE.test(c.title || '') ? 'org' : old ? 'old' : manage ? (detail ? 'ok' : 'detail') : !c.done ? 'pending' : ex.has(c.id) ? 'none' : 'missing'
+    const k = R.ZF_ORG_SUPPLY_RE.test(c.title || '') ? 'org' : old ? 'old' : manage ? (detail ? 'ok' : 'detail') : !(c.ana || c.self) ? 'pending' : ex.has(c.id) ? 'none' : 'missing'
     by[k].push(c)
   }
   const nm = c => `${c.id}(${String(c.title ?? '').slice(0, 30)})`

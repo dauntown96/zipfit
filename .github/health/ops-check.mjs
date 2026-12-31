@@ -17,6 +17,7 @@ import { sampleSql as lhAliveSql, measure as lhAliveMeasure, judgeAlive as judge
 import { waveNoticeSql, judgeWaveNotice } from './wave-notice.mjs'
 import { LH_LEASE_MATCH_SQL, judgeLhLeaseMatch } from './lh-lease-match.mjs'
 import { chainMatchSql, judgeChainMatch } from './chain-match.mjs'
+import { judgeOrphan } from './dispatch-orphan.mjs'
 import { judgeCronNames } from './cron-names.mjs'
 import { USER_TEXT_IDENT_SQL } from './user-text-ident.mjs'
 import { judgeHostProbe } from './host-probe.mjs'
@@ -476,7 +477,7 @@ try {
       -- 🔵 2026-10-16(우편함 「코드 — 정정 몫 누락 …」 4) — 대기열에서 조용히 사라진 후보(발송기 결함).
       --    열린 대표(apply_end ≥ 오늘+3 · 들어온 지/정정된 지 60분 넘음) ∧ 묶음 첨부 > 0 ∧ 아직 분석할 것이 있음
       --      (정정 행 ∧ 정정본 분석 없음 ∧ 같은 제목 묶음에 정정 전 분석 있음 — revision_gap 과 같은 판정 · 또는 같은 회차(같은 마감 · 링크)에 완료 분석 없음 — 발송기 cand 와 같은 판정)
-      --    ∧ 그 공고의 대기열 행이 waiting·sent·claimed 어디에도 없음. 발송기는 10분마다 후보를 넣으므로 이 꼴은 넣다가 충돌로 사라진 것이다(…0877 · 10-15~16).
+      --    ∧ 그 공고의(또는 같은 묶음 키·같은 마감의) 대기열 행이 waiting·sent·claimed 어디에도 없음 — 여기는 후보와 산 행만 내고 dispatch-orphan.mjs 가 맞춘다. 발송기는 10분마다 후보를 넣으므로 이 꼴은 넣다가 충돌로 사라진 것이다(…0877 · 10-15~16).
       --    🔵 2026-10-21(…20929) — 정정본 갈래는 「apply_end ≥ 오늘」(발송기 rcand 와 같은 창) · 미분석 갈래만 「≥ 오늘+3」.
       'dispatch_orphan', (with lm as (select distinct on (l.linked_announcement_id) l.linked_announcement_id aid, announcement_dedup_key(lh.title) lh_key
              from announcement_post_links l join announcements lh on lh.announcement_id = l.lh_announcement_id
@@ -486,7 +487,9 @@ try {
            rp as materialized (select d.announcement_id, d.apply_end, kd.k, a.is_revised, a.revised_at, a.created_at
              from get_announcements_deduped() d join kd using (announcement_id) join announcements a using (announcement_id)
             where d.apply_end >= (now() at time zone 'Asia/Seoul')::date)
-         select coalesce(json_agg(rp.announcement_id order by rp.announcement_id), '[]'::json) from rp
+         select json_build_object('queue', (select coalesce(json_agg(json_build_object('id', q.announcement_id, 'k', q.group_key, 'e', q.apply_end)), '[]'::json)
+                  from analysis_dispatch_queue q where q.state in ('waiting', 'sent', 'claimed')),
+                'cands', coalesce(json_agg(json_build_object('id', rp.announcement_id, 'k', rp.k, 'e', rp.apply_end) order by rp.announcement_id), '[]'::json)) from rp
           where greatest(rp.created_at, coalesce(rp.revised_at, rp.created_at)) < now() - interval '60 minutes'
             and (select coalesce(sum(jsonb_array_length(g.attachment_urls)), 0) from kd g where g.k = rp.k and jsonb_typeof(g.attachment_urls) = 'array') > 0
             and ((rp.is_revised and rp.revised_at is not null and not get_revision_analysis_done(rp.announcement_id)
@@ -494,8 +497,7 @@ try {
                                where g.k = rp.k and public.analysis_status_done(aa.status)))
                  or (rp.apply_end >= (now() at time zone 'Asia/Seoul')::date + 3 and not exists (select 1 from kd g join announcement_analysis aa using (announcement_id)
                                where g.k = rp.k and (g.apply_end = rp.apply_end or g.linked)
-                                 and public.analysis_status_done(aa.status))))
-            and not exists (select 1 from analysis_dispatch_queue q where q.announcement_id = rp.announcement_id and q.state in ('waiting', 'sent', 'claimed'))),
+                                 and public.analysis_status_done(aa.status))))),
       -- 🔵 2026-11-30(우편함 「코드·운영 — 서른둘째」 3 · 서른한째 ⑦ 2) — 원문이 모바일 청약·신청 불가를 밝혔는데 접수 경로가 「인터넷·모바일」인 열린 공고.
       --    좁은 꼴만 — 「※·*·(·:」 바로 뒤 「모바일 청약/신청 불가」(GH 원문 꼴). 「중복청약 불가」·「인터넷 또는 모바일 신청 불가」(기존거주자)·「사용이 불가능한 경우」는 걸리지 않는다
       --    (서른한째 0장 1 LH 4건 — 2026-11-30 전 정책 행 실측: 걸린 것 GH_850·GH_855 둘뿐).
@@ -759,10 +761,10 @@ try {
   //    🔴 gate.mjs HARD 에 넣지 않는다(안 멈춤 → health-ops-soft) — 루틴을 멈추면 정정본·후보가 더 늦어질 뿐이고 분석이 틀린 값을 쓰게 되지는 않는다.
   //    오탐 가능: 대표가 바뀐 지 10분 안(발송기 다음 틱 전) — 60분 문턱은 들어온·정정된 시각 기준이라 대표 교체만으로는 걸릴 수 있다(다음 점검에 풀린다).
   {
-    const ids = d.dispatch_orphan || []
+    const ids = judgeOrphan(d.dispatch_orphan)
     add('dispatch_orphan', '분석할 것이 있는 열린 대표인데 대기열에 없음(발송기 누락)', ids.length === 0 ? 'pass' : 'fail',
       ids.length ? `${ids.length}: ${ids.slice(0, 5).join(', ')}` : 0,
-      '0 — 대표 ∧ 들어온·정정된 지 60분 ∧ 묶음 첨부 > 0 ∧ (정정본 분석 없음(apply_end ≥ 오늘) ∨ 같은 회차 완료 분석 없음(apply_end ≥ 오늘+3)) ∧ 대기열 waiting·sent·claimed 행 없음 · 넘으면 ❌(health-ops-soft — 루틴 착수를 막지 않는다)')
+      '0 — 대표 ∧ 들어온·정정된 지 60분 ∧ 묶음 첨부 > 0 ∧ (정정본 분석 없음(apply_end ≥ 오늘) ∨ 같은 회차 완료 분석 없음(apply_end ≥ 오늘+3)) ∧ 대기열 waiting·sent·claimed 행 없음(같은 공고 · 같은 묶음 키와 마감) · 넘으면 ❌(health-ops-soft — 루틴 착수를 막지 않는다)')
   }
   // ⑧-2a‴ 접수 경로 「모바일 불가」(2026-11-30 · 우편함 「코드·운영 — 서른둘째」 3) — 원문이 모바일 청약·신청 불가를 밝혔는데 route 「인터넷·모바일」인 열린 공고.
   //    🔴 ⚠️ 경고만(안 멈춤 · gate.mjs HARD 밖) — 고치는 길은 경로 행 route 를 「인터넷」으로(데이터 쓰기 · 2026-11-30_05 CHECK). SIMULATE=route_nomobile 이면 가짜 한 줄(시험).
@@ -2156,7 +2158,7 @@ try {
   const docRules = docRulesOf(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'))
   const docNone = JSON.parse(readFileSync(new URL('./doc-rows.json', import.meta.url), 'utf8')).none
   const [x] = await sqlRead(DOC_ROWS_SQL)
-  if (process.env.SIMULATE === 'doc_rows') x.j.push({ id: 'SIMULATE', title: '시뮬레이션', e: null, ends: {}, done: true, rows: [] })
+  if (process.env.SIMULATE === 'doc_rows') x.j.push({ id: 'SIMULATE', title: '시뮬레이션', e: null, ends: {}, ana: true, rows: [] })
   const j = judgeDocRows(x.j, docRules, docNone)
   add('doc_rows_missing', '분석 끝난 열린 카드에 원문 제출서류 행 0', j.status, j.value, j.rule)
 } catch (e) {

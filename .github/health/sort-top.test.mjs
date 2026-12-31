@@ -21,5 +21,18 @@ t('빈 값이 앞이면 실패', judgeSortTop({ ...right, 'deposit-asc': { set, 
 t('0 을 빈 값으로 보면 실패', judgeSortTop({ ...right, 'rent-asc': { set, top: ['a', 'b', 'c', 'd'] } }, rows).bad.length === 1)
 t('past ㎡당을 앞에 세우면 실패', judgeSortTop({ ...right, 'sqm-asc': { set, top: ['b', 'c', 'a', 'd'] } }, rows).bad.length === 1)
 t('화면 값 없음 → 실패', judgeSortTop({ 'deposit-asc': right['deposit-asc'] }, rows).bad.length === 3)
+// 🔵 2026-12-31 — 분석 전 새 회차 카드(12-30 …21245)는 가격 요약에 지난 회차 값이 붙어 있어도 화면이 뒤로 보낸다
+const rows2 = new Map([...rows, ['new', { deposit_min: 10, rent_min: 1, area_max: 84.9945, rent_per_sqm_med: 1, round_state: 'past' }]])
+const set2 = [...set, 'new'], pend = new Set(['new'])
+const late = Object.fromEntries(Object.entries(right).map(([o, g]) => [o, { set: set2, top: [...g.top, 'new'] }]))
+const front = { ...late, 'area-desc': { set: set2, top: ['new', 'b', 'c', 'a', 'd'] } }
+t('「분석 중」이 뒤에 있으면 통과(오탐 꼴)', judgeSortTop(late, rows2, pend).bad.length === 0)
+t('그 규칙을 빼면 옛 오탐이 되살아난다', judgeSortTop(late, rows2).bad.some(x => x.includes('84.9945')))
+t('「분석 중」을 앞에 세우면 실패(결함)', judgeSortTop(front, rows2, pend).bad.length === 1)
+t('분석 끝난 카드를 「분석 중」처럼 뒤로 보내면 실패(결함)', judgeSortTop({ ...right, 'area-desc': { set, top: ['c', 'a', 'd', 'b'] } }, rows, new Set()).bad.length === 1)
+t('「분석 중」이 있어도 나머지 차례가 틀리면 실패(결함)', judgeSortTop({ ...late, 'deposit-asc': { set: set2, top: ['a', 'b', 'd', 'c', 'new'] } }, rows2, pend).bad.length === 1)
+const many = Array.from({ length: 12 }, (_, i) => `m${i}`), rowsM = new Map(many.map((id, i) => [id, { deposit_min: i }]))
+const seq = [...many.slice(2), 'm0', 'm1']
+t('「분석 중」끼리도 고른 차례 · 위 10장 자르기는 뒤로 보낸 다음', judgeSortTop({ 'deposit-asc': { set: seq, top: seq.slice(0, 10) } }, rowsM, new Set(['m0', 'm1'])).bad.length === 3)
 console.log(`정렬 위 10장 시험 ${ok}/${ok + bad}`)
 process.exit(bad ? 1 : 0)
