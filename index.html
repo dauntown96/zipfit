@@ -1880,6 +1880,10 @@ html.zf12 .zf12-card > .zft[id^="ncard-"] [id^="cutoff-slot-"]{order:8}
 .zfg-s{font-size:calc(13px*var(--fs,1));color:var(--ink)}
 .zfg button.zfg-x{border:0;background:none;padding:0 6px;text-decoration:underline}
 .zfg :is(button,select):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* 자격 탭 — 카드 고르기 줄. 이름이 길면 자르지 않고 줄을 바꾼다 · 인쇄에서는 고른 것과 상관없이 모두 나온다 */
+.zfe{margin-top:4px}
+.zfe .zfg-g button{border-radius:var(--r-s);text-align:left;white-space:normal;overflow-wrap:anywhere}
+@media screen{.elig-item.zfe-off{display:none!important}}
 /* ⑥ 완화 공고 재계약 — 「🔓 자격완화」 칩 줄 아래 한 줄 머리 · 펼치면 원문 전문(정책 행 그대로) */
 .zf-relax-re{margin:6px 0 8px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--paper)}
 .zf-relax-re>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:var(--hit);padding:0 12px;cursor:pointer;font-size:var(--t-body);font-weight:700;color:var(--ink)}
@@ -10674,6 +10678,7 @@ function zftPick(det, k, keep){
 function zftReveal(el){
   const p = el && el.closest('[data-zfp]'), det = p && p.closest('.zft');
   if(det && det.dataset.zft !== p.dataset.zfp) zftPick(det, p.dataset.zfp, true);
+  if(det && el.closest('.zfe-off')){ zfEgState[det.id].sel.clear(); zfEgDraw(det.id); }   // 좁혀진 자격 카드로 데려갈 때는 모두 보이게
 }
 addEventListener('resize', () => { clearTimeout(zftTop._t); zftTop._t = setTimeout(() => document.querySelectorAll('.zft').forEach(d => { if(d.style.display === 'block') zftTop(d); }), 150); });
 
@@ -12506,11 +12511,12 @@ function zfPickSite(id, btn){
   if(box) box.querySelectorAll('.zf-site-chip').forEach(c => c.classList.toggle('on', c === btn));
   const sid = 'zf-site-style-' + id;
   let st = document.getElementById(sid);
-  if(!site){ if(st) st.remove(); zfCutSiteFilter(id, ''); return; }
+  if(!site){ if(st) st.remove(); zfCutSiteFilter(id, ''); zfEgDraw(id); return; }
   if(!st){ st = document.createElement('style'); st.id = sid; document.head.appendChild(st); }
   const q = v => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
   st.textContent = `#${CSS.escape(id)} [data-zf-site]:not([data-zf-site=""]):not([data-zf-site=${q(site)}]){display:none !important}`;
   zfCutSiteFilter(id, site);   // 🔵 판 U 2
+  zfEgDraw(id);
 }
 // 🔴 블록 목록 렌더 — 이번 회차 / 다른 회차 / 회차 미상 셋으로 가른다 (2026-09-17).
 //    idx 는 **원래 배열의 자리**를 그대로 쓴다 — blockAnnIds·blockInfo 와 toggleBlockGroup(id, idx)
@@ -14072,6 +14078,50 @@ function zfDocsFromPolicies(rows, id){
   slot.appendChild(wrap);
 }
 
+// 자격 탭 카드 고르기(2026-12-30 · 우편함 「1230 표시층 12」 · 다운님 「계층 고르기, PR까지」) — 세대 탭 구 고르기와 같은 꼴.
+//    고르는 단위 = 카드 머리에 이미 보이는 이름(공고가 쓴 계층 · 순위 · 공급 구분 그대로). 처음에는 모두 보이고 고른 것만 좁힌다(진단 결과로 미리 좁히지 않는다).
+// 🔴 줄을 내지 않는 때: ① 이름이 하나뿐 ② 이름이 법 조항(「가목 …」 — 영구임대 · 글이 길고 한 카드에 여러 목이 섞인다)
+//    ③ 모두에게 걸리는 「신청자격」이 첫 카드에만 적힌 공고 — 다른 카드를 고르면 그 조건이 숨는다.
+//    이름 없는 카드 · 「다른 회차 자격기준」 접기 · 위 배너는 무엇을 골라도 보인다.
+const zfEgState = {};   // 카드 id → { open, sel }
+function zfEgName(r){ return [r.supply_form, r.rank ? `${r.rank}순위` : ''].filter(Boolean).join(' · '); }
+function zfEgOk(rows){
+  const names = new Set(rows.map(zfEgName).filter(Boolean)), has = r => !!(r.verification_requirements && r.verification_requirements['신청자격']);
+  return names.size > 1 && ![...names].some(n => /(^|\s)[가-하]목(?![가-힣])/.test(n)) && !(has(rows[0]) && !rows.every(has));
+}
+function zfEgInit(id, wrap, rows){
+  const first = wrap.querySelector(':scope > .elig-item');
+  if(!first || !zftOn(id) || !zfEgOk(rows)) return;
+  const st = zfEgState[id] || (zfEgState[id] = { open: false, sel: new Set() });
+  const label = new Map();   // 이름 → 단추 글자: 순위 꼬리는 같은 이름이 여러 순위로 갈릴 때만 붙인다(「1순위: … · 1순위」 되풀이 0)
+  rows.forEach(r => { const n = zfEgName(r); if(n) label.set(n, r.supply_form && !rows.some(x => x.supply_form === r.supply_form && zfEgName(x) !== n) ? r.supply_form : n); });
+  st.sel.forEach(n => { if(!label.has(n)) st.sel.delete(n); });
+  st.label = label;
+  const box = document.createElement('div'); box.className = 'zfg zfe'; box.id = 'zfe-' + id;
+  box.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const b = ev.target.closest('button'); if(!b) return;
+    const { act, n } = b.dataset;
+    if(act === 'open') st.open = !st.open; else if(act === 'all') st.sel.clear(); else if(!st.sel.delete(n)) st.sel.add(n);
+    zfEgDraw(id);
+    ([...box.querySelectorAll('button')].find(x => x.dataset.act === act && x.dataset.n === n) || box.querySelector('button')).focus({ preventScroll: true });
+  });
+  box.addEventListener('keydown', ev => ev.stopPropagation());
+  first.before(box);
+  zfEgDraw(id);
+}
+function zfEgDraw(id){
+  const box = document.getElementById('zfe-' + id), st = zfEgState[id]; if(!box || !st) return;
+  const on = document.querySelector(`#zf-site-pick-${CSS.escape(id)} .zf-site-chip.on`), site = (on && on.dataset.site) || '';
+  const items = [...box.parentElement.children].filter(x => x.classList.contains('elig-item') && (!site || !x.dataset.zfSite || x.dataset.zfSite === site));   // 단지 칩이 숨긴 카드는 세지 않는다
+  const by = new Map(); items.forEach(x => { const n = x.dataset.zfe; if(n) by.set(n, (by.get(n) || 0) + 1); });
+  st.sel.forEach(n => { if(!by.has(n)) st.sel.delete(n); });   // 고른 단지에 없는 이름은 놓아 준다 — 빈 목록이 되지 않게
+  box.parentElement.querySelectorAll(':scope > .elig-item').forEach(x => x.classList.toggle('zfe-off', st.sel.size > 0 && !!x.dataset.zfe && !st.sel.has(x.dataset.zfe)));
+  const sel = [...by.keys()].filter(n => st.sel.has(n)), shown = sel.reduce((a, n) => a + by.get(n), 0);
+  box.innerHTML = `<div class="zfg-r"><button type="button" data-act="open" aria-expanded="${st.open}">자격 ${sel.length ? `${shown}건 고름` : `${items.length}건`} <span aria-hidden="true">${st.open ? '▴' : '▾'}</span></button></div>`
+    + (st.open ? `<div class="zfg-g zfg-r">${[...by].map(([n, c]) => `<button type="button" data-act="pick" data-n="${zfAttr(n)}" aria-pressed="${st.sel.has(n)}">${escapeHtml(st.label.get(n) || n)}${c > 1 ? `<span class="zfg-n">${c}건</span>` : ''}</button>`).join('')}</div>` : '')
+    + (sel.length ? `<div class="zfg-s" role="status"><b>${escapeHtml(sel.map(n => st.label.get(n) || n).join(' · '))}</b> ${shown}건 <button type="button" class="zfg-x" data-act="all">모두 보기</button></div>` : '');
+}
 function loadPreciseEligibility(annId, detailEl, id, useGroup){
   if(!annId) return;
   const ownerAnn = zfCardAnn(id);
@@ -14165,7 +14215,7 @@ function loadPreciseEligibility(annId, detailEl, id, useGroup){
         const siteNm = zfRowSite(siteLabel, r);
         const siteChip = siteNm ? `<span class="pol-site">${escapeHtml(siteNm)}</span>`
           : (siteLabel && String(r.announcement_id || '') === String(annId) ? `<span class="pol-site pol-common">공통</span>` : '');
-        return `<div class="elig-item" data-zf-site="${zfAttr(String(siteNm || ''))}">
+        return `<div class="elig-item" data-zf-site="${zfAttr(String(siteNm || ''))}" data-zfe="${zfAttr(zfEgName(r))}">
           ${siteChip || headTxt ? `<div class="elig-head">${siteChip}${headTxt}</div>` : ''}
           ${income ? `<div class="elig-row"><span>소득기준</span><span>${income}${dual}</span></div>` : ''}
           ${asset ? `<div class="elig-row"><span>자산기준</span><span>${asset}</span></div>` : ''}
@@ -14208,7 +14258,7 @@ function loadPreciseEligibility(annId, detailEl, id, useGroup){
     wrap.innerHTML = `<summary class="elig-title">🎯 이 공고 정밀 자격기준 (${rows.length}건)${zfEligExemptChip(rows)}</summary>` + staleHtml +
       rows.map(eligItemHtml).join('') + otherEligHtml;
     const slot = document.getElementById('elig-slot-'+id);
-    if(slot) slot.appendChild(wrap);
+    if(slot){ slot.appendChild(wrap); zfEgInit(id, wrap, rows); }
   }).catch(err => {
     console.error('ZipFit 정밀자격기준 로드 실패:', err);
   });
@@ -14364,7 +14414,7 @@ function zfCardKey(aid){
 function zfPruneCardCaches(){
   const live = new Set();
   document.querySelectorAll('[data-card-id]').forEach(el => live.add(el.dataset.cardId));
-  [huUnitsCache, huGroupsCache, huGroupsAll, zfGuState, huActiveGroup, huRegionFallback, huMapTargetId, huMapState,
+  [huUnitsCache, huGroupsCache, huGroupsAll, zfGuState, zfEgState, huActiveGroup, huRegionFallback, huMapTargetId, huMapState,
    blockAnnIds, blockInfo, blockSites, zfSiteFilter, huFoldOn].forEach(cache => {
     Object.keys(cache).forEach(k => { if(!live.has(k.split('-blk')[0])) delete cache[k]; });
   });
