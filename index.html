@@ -11744,27 +11744,50 @@ function zfGroupIdsRpc(fn, annId){
     body: JSON.stringify({ p_announcement_id: annId })
   });
 }
+// 🔵 2026-12-31(우편함 「1231 표시층 13」) — 같은 공고 번호의 사슬 답은 함께 쓴다. 종전에는 상세 절마다, 다시 펼칠 때마다 따로 물어
+//    링크로 카드 하나를 열면 같은 요청이 11~16건 함께 나갔고, 12-30에 그중 15건이 3초 한도로 끊겼다.
+//    ① 진행 중인 요청은 나눠 쓴다 ② 온전한 답만 기억한다(목록을 새로 받는 기준과 같은 NOTICE_REFETCH_MS 동안 — 그 뒤에는 다시 묻는다)
+//    ③ 실패·빈 답은 기억하지 않는다 ④ 실패는 한 번 더 묻고 내려간다 — 답을 함께 쓰므로, 한 건이 끊긴 탓에 모든 절에서 지난 회차가 빠지지 않게.
+//    ⑤ 종전 함수(get_announcement_group_ids)로 내려간 답은 진행 중일 때만 나눠 쓴다 — 사슬이 살아나면 다시 온전한 답을 받는다.
+const zfChainAsk = new Map(), zfGroupAsk = new Map();   // 공고 번호 → { p, at }(at 0 = 진행 중) · 공고 번호 → 진행 중인 약속
+function zfChainRows(annId){   // 행 배열(기억한 것 그대로 — 고치지 않는다) 또는 null(실패 · 빈 답 · 함수 없음)
+  const k = String(annId), hit = zfChainAsk.get(k);
+  if(hit && (!hit.at || Date.now() - hit.at < NOTICE_REFETCH_MS)) return hit.p;
+  const once = () => zfGroupIdsRpc('get_announcement_round_chain_ids', annId).then(r => {
+    zfRoundChainKnown = true;
+    if(r.status === 404){ zfRoundChainOff = true; return []; }
+    return r.ok ? r.json() : null;
+  }).catch(() => { zfRoundChainKnown = true; return null; });
+  const ask = { at: 0, p: null };
+  ask.p = once().then(rows => Array.isArray(rows) ? rows : once()).then(rows => {
+    if(!Array.isArray(rows) || rows.length === 0){ zfChainAsk.delete(k); return null; }
+    ask.at = Date.now();
+    const hm = new Map(); rows.forEach(r => { if(!r || !r.announcement_id) return; const x = String(r.announcement_id), h = Number(r.hop) || 0; if(!hm.has(x) || h < hm.get(x)) hm.set(x, h); }); zfChainHop.set(k, hm);
+    return rows;
+  });
+  zfChainAsk.set(k, ask);
+  return ask.p;
+}
 // curOnly = 이번 묶음(hop 0)만 — 회차로 거르지 않는 쓰임(정정 사유 고르기 · 블록 밖 세대 대체)은 지난 회차 id 를 받지 않는다.
 function resolveAnnouncementIds(annId, useGroup, curOnly){
   if(!useGroup) return Promise.resolve([annId]);
   const guess = () => Object.assign([annId], { zfGuess: true });   // 묶음을 못 받았다 — 자기 id 만으로 묻는다는 표지(zfRowsOrFail)
-  const group = () => zfGroupIdsRpc('get_announcement_group_ids', annId).then(r => r.ok ? r.json() : null).then(rows => {
-    if(Array.isArray(rows) && rows.length > 0) return rows.map(r => r.announcement_id);
-    return Array.isArray(rows) ? [annId] : guess();
-  }).catch(guess);
+  const group = () => {
+    const k = String(annId);
+    if(!zfGroupAsk.has(k)) zfGroupAsk.set(k, zfGroupIdsRpc('get_announcement_group_ids', annId).then(r => r.ok ? r.json() : null).catch(() => null).then(rows => { zfGroupAsk.delete(k); return rows; }));
+    return zfGroupAsk.get(k).then(rows => {
+      if(Array.isArray(rows) && rows.length > 0) return rows.map(r => r.announcement_id);
+      return Array.isArray(rows) ? [annId] : guess();
+    }).catch(guess);
+  };
   if(zfRoundChainOff) return group();
-  // 함수가 있는지 아직 모르면 첫 요청의 답을 기다린다 — 카드 하나를 열 때 로더 넷이 함께 불러 404 가 넷 나지 않게.
-  if(zfRoundChainProbe && !zfRoundChainKnown) return zfRoundChainProbe.then(() => resolveAnnouncementIds(annId, useGroup, curOnly));
-  const req = zfGroupIdsRpc('get_announcement_round_chain_ids', annId).then(r => {
-    zfRoundChainKnown = true;
-    if(r.status === 404){ zfRoundChainOff = true; return null; }
-    return r.ok ? r.json() : null;
-  });
-  if(!zfRoundChainKnown) zfRoundChainProbe = req.catch(() => { zfRoundChainKnown = true; });
+  // 함수가 있는지 아직 모르면 첫 요청의 답을 기다린다 — 다른 카드가 함께 물어 404 가 여럿 나지 않게(같은 번호는 zfChainRows 가 나눠 쓴다).
+  if(zfRoundChainProbe && !zfRoundChainKnown && !zfChainAsk.has(String(annId))) return zfRoundChainProbe.then(() => resolveAnnouncementIds(annId, useGroup, curOnly));
+  const req = zfChainRows(annId);
+  if(!zfRoundChainKnown && !zfRoundChainProbe) zfRoundChainProbe = req;
   return req.then(rows => {
-    if(!Array.isArray(rows) || rows.length === 0) return group();
-    if(!curOnly){ const hm = new Map(); rows.forEach(r => { if(!r || !r.announcement_id) return; const k = String(r.announcement_id), h = Number(r.hop) || 0; if(!hm.has(k) || h < hm.get(k)) hm.set(k, h); }); zfChainHop.set(String(annId), hm); }
-    const ids = [...new Set(rows.filter(r => r && (!curOnly || Number(r.hop) === 0)).map(r => r.announcement_id).filter(Boolean))];
+    if(!rows) return group();
+    const ids = [...new Set(rows.filter(r => r && (!curOnly || Number(r.hop) === 0)).map(r => r.announcement_id).filter(Boolean))];   // 부를 때마다 새 배열 — 받은 쪽이 고쳐도 번지지 않는다
     if(!ids.includes(annId)) ids.unshift(annId);
     return ids;
   }).catch(() => group());
