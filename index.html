@@ -8249,6 +8249,7 @@ function renderPersonalizedRecommendations(){
     return;
   }
 
+  const recOffType = [];   // 저장한 유형에 없어 빠진 공고(다른 조건은 맞음) — 아래에서 소득·총자산을 모두 배제한 공고만 되살린다
   let filtered=recBase.filter(n=>{
     // 🔴 날짜 축이다. 'unknown'(접수기간 미상)은 남긴다 — 마감된 것이 아니다.
     if(isHiddenAsClosed(n)) return false;
@@ -8257,7 +8258,7 @@ function renderPersonalizedRecommendations(){
     // 🔴 칩이 region_top이 됐으므로 여기도 같은 값을 본다 — noticeData가 이미 담고 있다(1181행).
     // 다시 파싱하면 저장된 「서울특별시」가 region='서울'인 73행을 조용히 걸러낸다.
     if(!zfInRegions(n, savedRegions)) return false;   // 🔵 2026-09-30 — 걸친 시도까지(zfInRegions 한 벌)
-    if(savedTypes.length && !savedTypes.some(t=>zfTypeMatch(n, t))) return false;   // 🔵 2026-12-02 분양 칩 오분류 — 하위 유형 축
+    if(savedTypes.length && !savedTypes.some(t=>zfTypeMatch(n, t))){ recOffType.push(n); return false; }   // 🔵 2026-12-02 분양 칩 오분류 — 하위 유형 축
     return true;
   });
 
@@ -8286,10 +8287,25 @@ function renderPersonalizedRecommendations(){
   if(!_urbanIncome || !_medianIncome){ if(!zfRecIncomeAsked){ zfRecIncomeAsked = true; Promise.all([loadUrbanIncome(), loadMedianIncome()]).then(([u, m]) => { if(u && m) renderPersonalizedRecommendations(); }); } }
   const recM = { src: 'profile', income: (parseFloat(currentUser.income) || 0) * 10000, assets: (parseFloat(currentUser.assets) || 0) * 10000, car: 0, members: Math.min(parseInt(currentUser.members) || 0, 8), dualApplied: false, birthTierApplied: 0 };
   const recTables = (_urbanIncome && _medianIncome) ? { '도시근로자': _urbanIncome, '기준중위소득': _medianIncome } : null;
+  // 🔵 2026-12-31(우편함 「1231 표시층 10」 1 · 다운님 승인 14:59) — 진단이 한도로 끈 유형이 저장 조건으로 나가, 소득·총자산을 모두 배제한 공고(군산 …20453 꼴)까지 추천에서 빠졌다.
+  //    저장한 소득·자산이 그 유형 한도를 넘을 때만 매칭 탭과 같은 자격 행(zfLoadNoMoneyRows)을 보고 남긴다. 저장 조건에 자동차 값이 없어 자동차로는 거르지 못한다 — 카드에 한 줄(zfNoMoneyNote)을 꼭 단다.
+  //    재료는 한 번만 받아 다시 그린다(못 받으면 종전대로 빠진 채).
+  const recNoMoney = new Set();
+  if(recOffType.length && recTables && (recM.income > 0 || recM.assets > 0)){
+    if(!_eligibilityCriteria){ if(!zfRecCritAsked){ zfRecCritAsked = true; loadEligibilityCriteria().then(c => { if(c) renderPersonalizedRecommendations(); }); } }
+    else {
+      const over = recOffType.filter(n => zfOverTypeLimit(n['공급유형'], recM, recTables));
+      const need = over.map(n => String(n['announcement_id'] || '')).filter(id => id && !zfNoMoneyRows.has(id) && !zfRecNoMoneyAsked.has(id));
+      if(need.length){ need.forEach(id => zfRecNoMoneyAsked.add(id)); zfLoadNoMoneyRows(need).then(() => { if(need.some(id => zfNoMoneyRows.get(id))) renderPersonalizedRecommendations(); }); }
+      over.forEach(n => { if(zfNoMoneyRows.get(String(n['announcement_id']))) recNoMoney.add(n); });
+      if(recNoMoney.size) filtered = recBase.filter(n => recNoMoney.has(n) || filtered.includes(n));   // 목록 차례 그대로
+    }
+  }
   const recKeep = n => {
     if(!recDepOk(n)) return false;
     const v = zfTargetIncomeGate(zfTargetVerdictFor(n['announcement_id'], recTf, n['공고명'] || n['name']), n['announcement_id'], n['공고명'] || n['name'], recTf, recM, recTables);
     n._zfTarget = v;
+    if(v && v.state === 'no' && recNoMoney.has(n)) return false;   // 유형으로 빠진 채로 둔다(👥 상자에도 넣지 않음 — 매칭 탭과 같다)
     if(v && v.state === 'no'){ recOut.push({ id: n['announcement_id'], title: n['공고명'] || n['name'], v }); return false; }
     return true;
   };
@@ -8324,7 +8340,7 @@ function renderPersonalizedRecommendations(){
         <p class="hname">${escapeHtml(n['공고명']||n['name']||'')||'(공고명 없음)'}</p>
         ${(t => `<span class="htag ${t.closed?'tag-mix':'tag-apt'}">${escapeHtml(t.text)}</span>`)(zfStatusTag(n))}
       </div>
-      <p class="haddr">${zfCoverPlace(n['region_names'], zfComplexCount(n), n['sido_nm'], n['sigungu_nm'], n['지역'], n['announcement_id'])} · ${zfTypeHtml(n['source'], n['공급유형'], n['공고명']||n['name'])}</p>${zfOrgSupplyHtml(n['공고명']||n['name'])}
+      <p class="haddr">${zfCoverPlace(n['region_names'], zfComplexCount(n), n['sido_nm'], n['sigungu_nm'], n['지역'], n['announcement_id'])} · ${zfTypeHtml(n['source'], n['공급유형'], n['공고명']||n['name'])}</p>${zfOrgSupplyHtml(n['공고명']||n['name'])}${recNoMoney.has(n) ? `<p class="zf-nomoney" style="margin:6px 0 0;font-size:var(--t-sub);color:var(--ink-2);line-height:1.45">${escapeHtml(zfNoMoneyNote(n['announcement_id'], recTf, recM, recTf.children > 0))}</p>` : ''}
       <div class="chip-row" style="margin:6px 0;gap:5px">
         ${hasCancel?cancelNoticeBadge(n['공고명']||'', n['apply_end']):''}
         ${isNewNotice(n)?'<span class="chip sel zf-chip-new" style="cursor:default;padding:4px 10px;font-size:var(--t-xs);background:#D85A30;border-color:#D85A30">🆕 NEW</span>':''}
@@ -8878,6 +8894,7 @@ function goStep(n){
 // 표는 해마다 바뀐다 — 새 연도 행을 넣으면 아래 로직이 가장 큰 standard_year를 자동으로 고른다.
 let _urbanIncome = null;
 let zfRecAllAsked = false;      // 추천 후보 전량(칩이 걸린 채 전량이 없을 때만) — 한 번만 묻는다
+let zfRecCritAsked = false; const zfRecNoMoneyAsked = new Set();   // 추천 — 진단 기준 · 소득·총자산 배제 자격 행을 한 번만 받는다
 let zfRecIncomeAsked = false;   // 추천 소득 관문 — 기준액 표를 한 번만 받아 다시 그린다
 async function loadUrbanIncome(){
   if(_urbanIncome) return _urbanIncome;
@@ -10446,6 +10463,25 @@ function zfNoMoneyCarOk(id, f, m){
     return !(m.car > 0) || L.carLim == null || m.car <= L.carLim;
   });
 }
+// 🔵 2026-12-31(우편함 「1231 표시층 10」 3 · 다운님 승인 14:59) — 유형으로 빠졌다가 남은 카드에만 다는 한 줄. 금액은 그 공고의 자격 행 값(zfLimitsFor — 출산 가산까지 그 사람 한도).
+//    행마다 한도가 다르거나 비었으면, 또 출산 여부를 모르는데(birthUnknown) 가산 한도가 따로 있으면 둘째 문장을 뺀다.
+function zfNoMoneyNote(id, f, m, birthUnknown){
+  const g = (zfNoMoneyRows.get(String(id)) || []).filter(c => !(c.gk && zfTargetRowState(c.gk, f) === 'no'));
+  const lim = tier => g.map(c => zfLimitsFor(c, tier, m.dualApplied, m.members || 1, {}).carLim);
+  const cars = [...new Set((birthUnknown ? [0, 1, 2] : [m.birthTierApplied]).flatMap(lim))];
+  const car = cars.length === 1 && cars[0] > 0 && cars[0] % 10000 === 0 ? cars[0] / 10000 : 0;
+  return '이 공고는 소득과 총자산을 보지 않아요.' + (car ? ` 자동차는 ${car.toLocaleString()}만원 이하` : '');
+}
+// 추천 탭 — 저장한 유형에 없는 공고가 「진단이 한도로 뺀 것」인가. 그 유형의 기본기준 행을 저장한 소득·자산이 모두 넘을 때만 참이다
+//    (한 행이라도 안이면 본인이 끈 것으로 본다 · 확인 필요 행(manual_check_note)은 진단처럼 뺀다 · 기준 행이 없는 유형은 거짓).
+function zfOverTypeLimit(housingType, m, tables){
+  const ht = zfSubType(housingType || '') || housingType || '';
+  const base = (Array.isArray(_eligibilityCriteria) ? _eligibilityCriteria : []).filter(c => c.housing_type && ht.includes(c.housing_type) && !c.manual_check_note);
+  return base.length > 0 && base.every(c => {
+    const L = zfLimitsFor(c, 0, false, m.members, tables);
+    return (m.income > 0 && L.incLim != null && m.income > L.incLim) || (m.assets > 0 && L.assetLim > 0 && m.assets > L.assetLim);
+  });
+}
 async function zfMatchCollect(stale, getAll){
   const regions = [...selectedRegions];
   const activeTypes = [...selectedTypes].filter(t => t !== '전체');
@@ -10551,6 +10587,7 @@ async function zfMatchCollect(stale, getAll){
       const v = zfTargetIncomeGate(zfTargetVerdictFor(r.announcement_id, tf, r.title), r.announcement_id, r.title, tf, tm, tTables);
       if(noMoneyOnly.has(r) && ((v && v.state === 'no') || !zfNoMoneyCarOk(r.announcement_id, tf, tm))) return false;   // 유형으로 빠진 채로 둔다(👥 상자에도 넣지 않음)
       if(reliefOnly.has(r) && !(v && v.state === 'ok' && v.reliefRank)) return false;   // 🔵 2026-12-22 — 완화 순위 ✓ 가 아니면 종전처럼 유형에서 빠진 것(👥 상자에도 넣지 않음)
+      if(noMoneyOnly.has(r)) r._zfNoMoneyNote = zfNoMoneyNote(r.announcement_id, tf, tm);
       r._zfTarget = v;
       // 🔴 2026-12-01(판 X 2) — 진단 기준이 없는 유형(_zfTypeCheck · 전세임대 …19551 · …19546)에 「대상 조건에 맞아요」를 함께 세우지 않는다 —
       //    「📄 이 유형 기준이 없어요」와 어긋난다. 기준 없는 유형이면 그 쪽 한 줄만(✓ 배지·👥 줄·제목 📄 없음 · 'check'·'no' 갈래는 종전).
@@ -20890,6 +20927,7 @@ function zf12Front(card, n){
   const tc = orig ? zfTightCondOf(n) : '';
   if(tc){ const t = document.createElement('p'); t.className = 'zf13-tcond'; t.innerHTML = `<span class="zf13-tcond-k">원문 조건</span> ${escapeHtml(tc)}`; who.after(t); }
   else if(orig === false){ const t = document.createElement('p'); t.className = 'zf13-tcond zf13-anyc'; t.innerHTML = '<span class="zf13-anyc-k">계층 구분 없음</span> 누구나 신청하는 공고예요 — 소득·자산 기준은 공고문에서 확인해 주세요'; who.after(t); }
+  if(n._zfNoMoneyNote){ const t = document.createElement('p'); t.className = 'zf13-tcond zf-nomoney'; t.textContent = n._zfNoMoneyNote; who.after(t); }   // 2026-12-31 — 유형으로 빠졌다가 남은 매칭 카드만(zfNoMoneyNote)
   const when = zf12WhenHTML(n);
   const sum = card.querySelector('[data-sum-for]');
   if(when){
